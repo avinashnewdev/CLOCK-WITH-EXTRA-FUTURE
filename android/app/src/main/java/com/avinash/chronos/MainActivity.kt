@@ -94,6 +94,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -785,9 +786,23 @@ private fun ClockTab(
     onWeather: () -> Unit, onVoice: () -> Unit,
     alarms: List<AlarmItem>, onAddAlarm: () -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
     onDeleteAlarm: (AlarmItem) -> Unit, onSkipAlarm: (AlarmItem) -> Unit,
-    timers: List<TimerItem>, timerMinutes: String, onTimerMinutes: (String) -> Unit,
-    onAddTimer: (Int) -> Unit, onPauseTimer: (TimerItem) -> Unit, onResumeTimer: (TimerItem) -> Unit,
-    onDeleteTimer: (TimerItem) -> Unit, stopwatchElapsed: Long, stopwatchRunning: Boolean,
+    timers: List<TimerItem>,
+    timerHours: String, onTimerHours: (String) -> Unit,
+    timerMinutes: String, onTimerMinutes: (String) -> Unit,
+    timerSeconds: String, onTimerSeconds: (String) -> Unit,
+    timerTone: String, onTimerTone: (String) -> Unit,
+    timerVibration: Boolean, onTimerVibration: (Boolean) -> Unit,
+    timerVolume: Int, onTimerVolume: (Int) -> Unit,
+    timerSoundDuration: Int, onTimerSoundDuration: (Int) -> Unit,
+    timerRepeat: Int, onTimerRepeat: (Int) -> Unit,
+    timerPresets: List<Int>, customPresetMinutes: String, onCustomPresetMinutes: (String) -> Unit,
+    onSavePreset: () -> Unit,
+    onAddTimer: (Long) -> Unit,
+    onPauseTimer: (TimerItem) -> Unit, onResumeTimer: (TimerItem) -> Unit,
+    onResetTimer: (TimerItem) -> Unit, onExtendTimer: (TimerItem) -> Unit,
+    onUpdateTimer: (TimerItem) -> Unit, onDeleteTimer: (TimerItem) -> Unit,
+    onPreviewTimerTone: (String, Int) -> Unit,
+    stopwatchElapsed: Long, stopwatchRunning: Boolean,
     stopwatchLaps: List<Long>, stopwatchSaved: List<StopwatchResult>,
     onStopwatchStart: () -> Unit, onStopwatchPause: () -> Unit, onStopwatchLap: () -> Unit,
     onStopwatchReset: () -> Unit, onStopwatchStopSave: () -> Unit, onStopwatchShare: () -> Unit,
@@ -863,22 +878,97 @@ private fun ClockTab(
                 Text("For reliable delivery, allow Alarms & reminders and notification access in Android settings.", color = AppMuted, fontSize = 11.sp)
             }
             "Timer" -> {
+                val h = timerHours.toIntOrNull() ?: -1
+                val minute = timerMinutes.toIntOrNull() ?: -1
+                val second = timerSeconds.toIntOrNull() ?: -1
+                val totalSeconds = h * 3600L + minute * 60L + second
+                val validTimer = h in 0..24 && minute in 0..59 && second in 0..59 &&
+                    totalSeconds in 1L..86_400L && (h < 24 || (minute == 0 && second == 0))
                 CardSurface {
-                    Text("New timer", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(value = timerMinutes, onValueChange = { onTimerMinutes(it.filter(Char::isDigit).take(4)) }, label = { Text("Minutes (1–1440)") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(1, 5, 10, 25).forEach { n -> OutlinedButton(onClick = { onTimerMinutes(n.toString()) }) { Text("$n min") } } }
-                    PrimaryButton("Start timer", accent, onClick = { onAddTimer(timerMinutes.toIntOrNull() ?: 5) })
-                    Text("Timers use an end-time deadline so the countdown does not depend on screen refreshes.", fontSize = 11.sp, color = AppMuted)
+                    Text("Custom timer (1 second to 24 hours)", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(timerHours, onTimerHours, label = { Text("Hours") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                        OutlinedTextField(timerMinutes, onTimerMinutes, label = { Text("Minutes") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                        OutlinedTextField(timerSeconds, onTimerSeconds, label = { Text("Seconds") }, singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                    }
+                    if (!validTimer) Text("Hours 0–24, minutes/seconds 0–59. Minimum 1 second; maximum 24 hours.",
+                        color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+
+                    Text("Tune", fontSize = 12.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
+                            FilterChip(label, timerTone == key, accent) { onTimerTone(key) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { onPreviewTimerTone(timerTone, timerVolume) }) { Text("Preview tune") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Vibration", fontSize = 12.sp)
+                            Switch(checked = timerVibration, onCheckedChange = onTimerVibration)
+                        }
+                    }
+
+                    Text("Sound duration", fontSize = 12.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(10 to "10 sec", 30 to "30 sec", 60 to "1 min", 0 to "Until stop").forEach { (value, label) ->
+                            FilterChip(label, timerSoundDuration == value, accent) { onTimerSoundDuration(value) }
+                        }
+                    }
+                    Text("Volume · $timerVolume%", fontSize = 12.sp, color = AppMuted)
+                    Slider(value = timerVolume.toFloat(), onValueChange = { onTimerVolume(it.roundToInt()) }, valueRange = 10f..100f, steps = 17)
+                    Text("Repeat timer", fontSize = 12.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0 to "No repeat", 1 to "1 more", 3 to "3 more", -1 to "Forever").forEach { (value, label) ->
+                            FilterChip(label, timerRepeat == value, accent) { onTimerRepeat(value) }
+                        }
+                    }
+                    PrimaryButton("Start timer", accent, enabled = validTimer, onClick = { onAddTimer(totalSeconds * 1000L) })
                 }
+
+                CardSurface {
+                    Text("Presets (minutes)", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        timerPresets.forEach { minutes -> FilterChip("$minutes min", false, accent) { onAddTimer(minutes * 60_000L) } }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(customPresetMinutes, onCustomPresetMinutes, label = { Text("Custom minutes (1–1440)") },
+                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                        OutlinedButton(onClick = onSavePreset, enabled = (customPresetMinutes.toIntOrNull() ?: 0) in 1..1440) { Text("Save") }
+                    }
+                }
+
                 timers.forEach { timer ->
                     val rem = if (timer.running) (timer.endAtMs - now).coerceAtLeast(0L) else timer.remainingMs
+                    val repeatLabel = when (timer.repeatRemaining) {
+                        -1 -> "Repeats continuously"
+                        0 -> "No repeat"
+                        else -> "${timer.repeatRemaining} repeats left"
+                    }
                     CardSurface {
-                        Text(timer.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(formatCountdown(rem), fontSize = 34.sp, fontWeight = FontWeight.Light)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f)) {
+                                Text(timer.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(repeatLabel, fontSize = 11.sp, color = AppMuted)
+                            }
+                            Text(formatCountdown(rem), fontSize = 30.sp, fontWeight = FontWeight.Light)
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
+                                FilterChip(label, timer.tone == key, accent) { onUpdateTimer(timer.copy(tone = key)) }
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (timer.running) OutlinedButton(onClick = { onPauseTimer(timer) }) { Icon(Icons.Rounded.Pause, null); Text("Pause") }
-                            else PrimaryButton("Resume", accent, onClick = { onResumeTimer(timer) }, compact = true)
+                            OutlinedButton(onClick = { onPreviewTimerTone(timer.tone, timer.volume) }) { Text("Preview") }
+                            OutlinedButton(onClick = { onExtendTimer(timer) }) { Text("+1 min") }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = { onResetTimer(timer) }, modifier = Modifier.weight(1f)) { Text("Reset") }
+                            if (timer.running) OutlinedButton(onClick = { onPauseTimer(timer) }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Rounded.Pause, null); Text("Pause")
+                            } else PrimaryButton("Resume", accent, modifier = Modifier.weight(1f), onClick = { onResumeTimer(timer) }, compact = true)
                             TextButton(onClick = { onDeleteTimer(timer) }) { Text("Delete", color = accent) }
                         }
                     }
