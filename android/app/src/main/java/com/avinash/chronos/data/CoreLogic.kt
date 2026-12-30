@@ -62,7 +62,7 @@ object CoreLogic {
             daysInWindow++
             if (day in validDays) doneInWindow++
         }
-        val percent = if (daysInWindow == 0) 0 else (doneInWindow * 100.0 / daysInWindow).toInt().let { kotlin.math.round(doneInWindow * 100.0 / daysInWindow).toInt() }
+        val percent = if (daysInWindow == 0) 0 else kotlin.math.round(doneInWindow * 100.0 / daysInWindow).toInt()
         return HabitStreakStats(current, longest, percent, completedToday)
     }
 }
