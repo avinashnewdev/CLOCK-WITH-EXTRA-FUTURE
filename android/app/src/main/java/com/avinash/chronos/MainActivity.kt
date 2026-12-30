@@ -171,7 +171,19 @@ private val DarkInk = Color(0xFFF3F2EE)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ChronosApp() }
+        renderForIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        renderForIntent(intent)
+    }
+
+    private fun renderForIntent(source: Intent?) {
+        val tab = source?.getStringExtra("widget_tab") ?: "Clock"
+        val page = source?.getStringExtra("widget_page") ?: "Clock"
+        setContent { ChronosApp(initialTab = tab, initialPage = page) }
     }
 
     override fun onResume() {
@@ -187,12 +199,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ChronosApp() {
+private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Clock") {
     val context = LocalContext.current
     val activity = context as? Activity
-    var selectedTab by remember { mutableStateOf("Clock") }
-    var clockPage by remember { mutableStateOf("Clock") }
-    var healthPage by remember { mutableStateOf("Steps") }
+    var selectedTab by remember { mutableStateOf(initialTab) }
+    var clockPage by remember { mutableStateOf(if (initialTab == "Clock") initialPage else "Clock") }
+    var healthPage by remember { mutableStateOf(if (initialTab == "Health") initialPage else "Steps") }
     var language by remember { mutableStateOf(LocalStore.getString(context, "language", "hi")) }
     var theme by remember { mutableStateOf(LocalStore.getString(context, "theme", "light")) }
     var accentHex by remember { mutableStateOf(LocalStore.getString(context, "accent", "#F2601F")) }
