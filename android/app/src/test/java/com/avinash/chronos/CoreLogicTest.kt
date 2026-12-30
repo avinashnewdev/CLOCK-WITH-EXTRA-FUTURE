@@ -22,4 +22,13 @@ class CoreLogicTest {
     @Test fun caloriesAreEstimatedFromMetWeightAndDuration() {
         assertEquals(68.25, CoreLogic.estimatedCalories(3.5, 65.0, 18.0), 0.001)
     }
+    
+    @Test fun stopwatchLapTotalsBecomeSplitDurations() {
+        assertEquals(listOf(1200L, 950L, 1300L), CoreLogic.stopwatchLapSplits(listOf(1200L, 2150L, 3450L)))
+    }
+
+    @Test fun stopwatchEmptyLapHistoryStaysEmpty() {
+        assertEquals(emptyList<Long>(), CoreLogic.stopwatchLapSplits(emptyList()))
+    }
+
 }
