@@ -133,6 +133,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import com.avinash.chronos.health.HealthConnectRepository
 import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
 import com.avinash.chronos.alarm.RingingActivity
@@ -301,6 +304,9 @@ private fun ChronosApp(
     var runningSeconds by remember { mutableLongStateOf(LocalStore.getLong(context, "step_run_seconds", 0L)) }
     var stepActivityState by remember { mutableStateOf(LocalStore.getString(context, "step_activity_state", "idle")) }
     var stepDetectorAvailable by remember { mutableStateOf(LocalStore.getBoolean(context, "step_detector_available", false)) }
+    var healthConnectSteps by remember { mutableStateOf<Long?>(null) }
+    var healthConnectStatus by remember { mutableStateOf("Not connected") }
+    var healthConnectBusy by remember { mutableStateOf(false) }
     var defaultTimerTone by remember { mutableStateOf(LocalStore.getString(context, "defaultTimerTone", "chime")) }
     var defaultTimerVibration by remember { mutableStateOf(LocalStore.getBoolean(context, "defaultTimerVibration", true)) }
     var defaultTimerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "defaultTimerVolume", 50)) }
@@ -352,6 +358,58 @@ private fun ChronosApp(
     var pendingBackupUri by remember { mutableStateOf<Uri?>(null) }
 
     val appScope = rememberCoroutineScope()
+    val loadHealthConnectSteps: () -> Unit = {
+        appScope.launch {
+            healthConnectBusy = true
+            val result = runCatching { HealthConnectRepository.readTodaySteps(context) }
+            result.onSuccess { count ->
+                healthConnectSteps = count
+                healthConnectStatus = "Updated from Health Connect"
+            }.onFailure { error ->
+                healthConnectStatus = error.message ?: "Unable to read Health Connect steps."
+            }
+            healthConnectBusy = false
+        }
+    }
+    val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (HealthConnectRepository.stepReadPermissions.all { it in granted }) {
+            healthConnectStatus = "Permission granted. Reading today's steps..."
+            loadHealthConnectSteps()
+        } else {
+            healthConnectStatus = "Step access was not granted. Phone step tracking remains separate."
+            healthConnectBusy = false
+        }
+    }
+    val connectHealthConnect: () -> Unit = {
+        appScope.launch {
+            when (HealthConnectRepository.sdkStatus(context)) {
+                HealthConnectClient.SDK_AVAILABLE -> {
+                    val permissionCheck = runCatching {
+                        HealthConnectRepository.hasStepReadPermission(context)
+                    }
+                    permissionCheck.onSuccess { hasPermission ->
+                        if (hasPermission) {
+                            loadHealthConnectSteps()
+                        } else {
+                            healthConnectBusy = true
+                            healthConnectStatus = "Choose Allow for Steps in the Health Connect permission screen."
+                            healthConnectPermissionLauncher.launch(HealthConnectRepository.stepReadPermissions)
+                        }
+                    }.onFailure { error ->
+                        healthConnectStatus = error.message ?: "Unable to check Health Connect permission."
+                    }
+                }
+                HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
+                    healthConnectStatus = "Install or update Health Connect, then try again."
+                }
+                else -> {
+                    healthConnectStatus = "Health Connect is not available on this Android device."
+                }
+            }
+        }
+    }
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
     val isDark = theme == "dark" || (theme == "system" && isSystemDark) || nightMode
     val accent = remember(accentHex) {
@@ -734,6 +792,10 @@ private fun ChronosApp(
                             page = healthPage,
                             onPage = { healthPage = it },
                             stepCount = stepCount,
+                            healthConnectSteps = healthConnectSteps,
+                            healthConnectStatus = healthConnectStatus,
+                            healthConnectBusy = healthConnectBusy,
+                            onConnectHealthConnect = connectHealthConnect,
                             goal = dailyGoal.toIntOrNull() ?: 8000,
                             stepHistory = stepHistory,
                             walkingSeconds = walkingSeconds,
@@ -1855,7 +1917,9 @@ private fun WalkRoutePreview(
 
 @Composable
 private fun HealthTab(
-    page: String, onPage: (String) -> Unit, stepCount: Long, goal: Int,
+    page: String, onPage: (String) -> Unit, stepCount: Long,
+    healthConnectSteps: Long?, healthConnectStatus: String, healthConnectBusy: Boolean,
+    onConnectHealthConnect: () -> Unit, goal: Int,
     stepHistory: List<StepDayRecord>,
     walkingSeconds: Long, runningSeconds: Long,
     currentStepActivity: String, stepDetectorAvailable: Boolean,
@@ -2034,6 +2098,27 @@ private fun HealthTab(
                     if (tracking) Text("Tracking service is active. Android may show an ongoing notification.", fontSize = 11.sp, color = accent)
                     else Text("Carry your phone with you. If this device has no step-counter sensor, tracking remains unavailable.", fontSize = 11.sp, color = AppMuted)
                 }
+                CardSurface {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Health Connect", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Today's aggregated steps · read-only", fontSize = 11.sp, color = AppMuted)
+                        }
+                        TextButton(onClick = onConnectHealthConnect, enabled = !healthConnectBusy) {
+                            Text(if (healthConnectBusy) "Syncing..." else if (healthConnectSteps == null) "Connect" else "Refresh", color = accent)
+                        }
+                    }
+                    Text(
+                        healthConnectSteps?.let { "$it steps" } ?: "No Health Connect total loaded",
+                        fontSize = 24.sp, fontWeight = FontWeight.Medium
+                    )
+                    Text(healthConnectStatus, color = AppMuted, fontSize = 11.sp)
+                    Text(
+                        "This is a separate Health Connect total. It is not added to the phone sensor count, preventing duplicate counting.",
+                        color = AppMuted, fontSize = 10.sp
+                    )
+                }
+
                 val weightKg = weight.toDoubleOrNull() ?: 65.0
                 val strideMeters = (height.toDoubleOrNull() ?: 170.0) * 0.415 / 100.0
                 val estimatedDistanceKm = stepCount * strideMeters / 1000.0
