@@ -12,7 +12,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 | Weather | Implemented foundation | Forecast detail, cache and failure-state polish |
 | Voice | Partial | Microphone permission UX and full command grammar |
 | Steps | Implemented foundation | Boot restoration, daily archive/reports, walk/run cadence, phone accelerometer fallback, minute-bucket watch merge and calibration |
-| Fitness | Partial | Workout session timer, history summaries and estimates review |
+| Fitness | Expanded native parity — device checks pending | Age/weight/height profile, validated BMI category and step-length estimate, Start/Finish elapsed-time workout sessions, custom workout names, MET-based calorie estimates, persistent active session and workout history, rolling 7-day workout calories. Device UX and parity checks remain |
 | Breathing | Implemented foundation | Accessibility and animation polish |
 | Sleep | Partial | Bedtime/wake schedule, reminders and licensed sleep sounds |
 | Reminders | Partial | WorkManager scheduling, edit/delete and hydration notifications |
@@ -38,6 +38,7 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - **Reminders:** daily scheduled reminders and recurring hydration notifications, restored after reboot.
 - **Sleep:** bedtime/wake schedule, sleep goal, bedtime notification, daily wake-up alarm, white/brown/rain noise in a foreground service and night-mode control.
 - **Walking:** foreground GPS session, hardware step detector, pause/resume/finish, distance and time tracking, saved sessions and GPS outlier filtering.
+- **Fitness:** age/weight/height profile, BMI category and stride estimate; persisted Start/Finish workout sessions (Walking/Running/Cycling/Custom); MET-based calorie calculation, exact duration history and rolling 7-day workout summary.
 
 ### Important verification limits
 - CI compilation/unit tests do not replace emulator/physical-device tests.
