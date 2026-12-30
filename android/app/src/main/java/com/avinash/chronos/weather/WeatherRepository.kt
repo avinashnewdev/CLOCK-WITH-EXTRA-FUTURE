@@ -70,6 +70,25 @@ object WeatherRepository {
         }
     }
 
+    /** Returns a previously fetched value for widgets without starting network work. */
+    fun cachedForCity(
+        context: Context,
+        query: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): WeatherResult? {
+        val cached = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(cacheKey(query.trim()), null)
+            ?.let { runCatching { JSONObject(it) }.getOrNull() }
+            ?: return null
+        val fetchedAt = cached.optLong("fetchedAtMs", 0L)
+        if (!isCacheUsableOffline(fetchedAt, nowMs)) return null
+        return decode(
+            cached,
+            fromCache = true,
+            isStale = !isCacheFresh(fetchedAt, nowMs)
+        )
+    }
+
     internal fun isCacheFresh(fetchedAtMs: Long, nowMs: Long): Boolean =
         fetchedAtMs > 0L && nowMs >= fetchedAtMs && nowMs - fetchedAtMs <= FRESH_CACHE_MS
 
