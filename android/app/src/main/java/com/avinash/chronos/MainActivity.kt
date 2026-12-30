@@ -171,6 +171,8 @@ import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
 
+private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024
+
 private val AppBg = Color(0xFFECEBE7)
 private val AppSurface = Color(0xFFF7F6F3)
 private val AppInk = Color(0xFF151515)
@@ -1070,9 +1072,19 @@ private fun ChronosApp(
                     pendingBackupUri = null
                     val result = runCatching {
                         val backupText = uri?.let { selected ->
-                            context.contentResolver.openInputStream(selected)
-                                ?.bufferedReader()
-                                ?.use { it.readText() }
+                            context.contentResolver.openInputStream(selected)?.use { input ->
+                                val output = ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    require(output.size() + count <= MAX_BACKUP_BYTES) {
+                                        "Backup files must be 10 MB or smaller."
+                                    }
+                                    output.write(buffer, 0, count)
+                                }
+                                output.toString(Charsets.UTF_8.name())
+                            }
                         } ?: error("Could not read the selected backup file.")
 
                         val oldAlarms = LocalStore.alarms(context)
