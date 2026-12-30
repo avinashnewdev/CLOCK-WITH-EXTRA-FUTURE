@@ -10,6 +10,11 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
@@ -20,6 +25,7 @@ import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.localization.localizeChronosText
 import com.avinash.chronos.steps.StepTrackingService
+import com.avinash.chronos.weather.WeatherRepository
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -68,10 +74,16 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.chronos_clock_widget)
             val now = System.currentTimeMillis()
             val dateText = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(now))
-            val clock24 = if (design.showSeconds) "HH:mm:ss" else "HH:mm"
-            val clock12 = if (design.showSeconds) "h:mm:ss a" else "h:mm a"
-            views.setCharSequence(R.id.widget_clock, "setFormat12Hour", clock12)
-            views.setCharSequence(R.id.widget_clock, "setFormat24Hour", clock24)
+            val configuredClockPattern = when {
+                design.format24Hour && design.showSeconds -> "HH:mm:ss"
+                design.format24Hour -> "HH:mm"
+                design.showSeconds -> "h:mm:ss a"
+                else -> "h:mm a"
+            }
+            // Set both format slots so this widget follows its saved design instead of
+            // silently inheriting the phone-wide 12/24-hour preference.
+            views.setCharSequence(R.id.widget_clock, "setFormat12Hour", configuredClockPattern)
+            views.setCharSequence(R.id.widget_clock, "setFormat24Hour", configuredClockPattern)
 
             val clockDesign = design.type in listOf("digital", "analog", "clockdate", "clockwx")
             val useAnalog = clockDesign && design.design == "analog"
@@ -95,7 +107,19 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                 }
                 "clockwx" -> {
                     primary = ""
-                    if (design.showWeather) secondary = "Weather · open FITCLOCK"
+                    if (design.showDate) secondary = dateText
+                    if (design.showWeather) {
+                        val weatherEnabled = LocalStore.getBoolean(context, "privacyWeather", true)
+                        val city = LocalStore.getString(context, "weatherCity", "Pune")
+                        val cachedWeather = if (weatherEnabled) WeatherRepository.cachedForCity(context, city) else null
+                        val weatherLine = when {
+                            !weatherEnabled -> "Weather off in Privacy"
+                            cachedWeather == null -> "Weather not loaded"
+                            else -> "${cachedWeather.temperatureC}°C · ${cachedWeather.condition}" +
+                                if (cachedWeather.isStale) " · cached" else ""
+                        }
+                        secondary = listOf(secondary, weatherLine).filter(String::isNotBlank).joinToString(" · ")
+                    }
                 }
                 "alarm" -> {
                     primary = "Next alarm"
@@ -153,6 +177,11 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                 }
             }
 
+            if (design.showSteps && design.type in listOf("digital", "analog", "date", "clockdate", "clockwx")) {
+                val steps = LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L).coerceAtLeast(0L)
+                val stepLine = "Steps · ${steps.toString()}"
+                secondary = listOf(secondary, stepLine).filter(String::isNotBlank).joinToString(" · ")
+            }
             val localizedPrimary = localizeChronosText(context, primary)
             val localizedSecondary = localizeChronosText(context, secondary)
             views.setTextViewText(R.id.widget_primary, localizedPrimary)
@@ -176,18 +205,13 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             views.setTextViewTextSize(R.id.widget_primary, 2, mainSize)
             views.setTextViewTextSize(R.id.widget_date, 2, if (design.size == "S") 10f else 12f)
 
-            val bg = parseColor(design.background, Color.WHITE)
-            val alpha = design.backgroundAlpha.coerceIn(0, 100) * 255 / 100
-            val backgroundWithAlpha = Color.argb(alpha, Color.red(bg), Color.green(bg), Color.blue(bg))
             val imageBitmap = decodeWidgetBackground(context, design.backgroundImageUri)
-            views.setInt(R.id.widget_root, "setBackgroundColor", if (imageBitmap == null) backgroundWithAlpha else bg)
-            if (imageBitmap != null) {
-                views.setImageViewBitmap(R.id.widget_background, imageBitmap)
-                views.setInt(R.id.widget_background, "setImageAlpha", alpha)
-                views.setViewVisibility(R.id.widget_background, View.VISIBLE)
-            } else {
-                views.setViewVisibility(R.id.widget_background, View.GONE)
-            }
+            val backgroundBitmap = createWidgetBackgroundBitmap(context, appWidgetId, design, imageBitmap)
+            imageBitmap?.recycle()
+            views.setInt(R.id.widget_root, "setBackgroundColor", Color.TRANSPARENT)
+            views.setImageViewBitmap(R.id.widget_background, backgroundBitmap)
+            views.setViewVisibility(R.id.widget_background, View.VISIBLE)
+            backgroundBitmap.recycle()
             views.setInt(
                 R.id.widget_content,
                 "setOrientation",
@@ -237,6 +261,97 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                     BitmapFactory.decodeStream(it, null, options)
                 }
             }.getOrNull()
+        }
+
+        private fun createWidgetBackgroundBitmap(
+            context: Context,
+            appWidgetId: Int,
+            design: WidgetDesignItem,
+            image: Bitmap?
+        ): Bitmap {
+            val density = context.resources.displayMetrics.density
+            val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
+            val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 320).takeIf { it > 0 } ?: 320
+            val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180).takeIf { it > 0 } ?: 180
+            var width = (widthDp * density).toInt().coerceAtLeast(240)
+            var height = (heightDp * density).toInt().coerceAtLeast(120)
+            val pixelLimit = 1_200_000.0
+            val scale = minOf(1.0, kotlin.math.sqrt(pixelLimit / (width.toDouble() * height.toDouble())))
+            width = (width * scale).toInt().coerceAtLeast(1)
+            height = (height * scale).toInt().coerceAtLeast(1)
+
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val shadowInset = if (design.shadow) 10f * density else 2f * density
+            val bounds = RectF(
+                shadowInset,
+                shadowInset,
+                width - shadowInset,
+                height - shadowInset
+            )
+            val radius = design.radius.coerceIn(0, 64) * density
+            val backgroundColor = parseColor(design.background, Color.WHITE)
+            val alpha = design.backgroundAlpha.coerceIn(0, 100) * 255 / 100
+            val shapePath = Path().apply {
+                addRoundRect(bounds, radius, radius, Path.Direction.CW)
+            }
+
+            if (design.shadow) {
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = backgroundColor
+                    setShadowLayer(7f * density, 0f, 2f * density, Color.argb(65, 0, 0, 0))
+                }
+                canvas.drawRoundRect(bounds, radius, radius, shadowPaint)
+                shadowPaint.clearShadowLayer()
+            }
+
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = backgroundColor
+                this.alpha = if (image == null) alpha else 255
+            }
+            canvas.drawRoundRect(bounds, radius, radius, fillPaint)
+
+            if (image != null && !image.isRecycled) {
+                val srcWidth = image.width
+                val srcHeight = image.height
+                val targetWidth = bounds.width()
+                val targetHeight = bounds.height()
+                val sourceAspect = srcWidth.toFloat() / srcHeight.coerceAtLeast(1)
+                val targetAspect = targetWidth / targetHeight.coerceAtLeast(1f)
+                val source = if (sourceAspect > targetAspect) {
+                    val cropWidth = (srcHeight * targetAspect).toInt().coerceAtLeast(1)
+                    val left = ((srcWidth - cropWidth) / 2).coerceAtLeast(0)
+                    Rect(left, 0, (left + cropWidth).coerceAtMost(srcWidth), srcHeight)
+                } else {
+                    val cropHeight = (srcWidth / targetAspect).toInt().coerceAtLeast(1)
+                    val top = ((srcHeight - cropHeight) / 2).coerceAtLeast(0)
+                    Rect(0, top, srcWidth, (top + cropHeight).coerceAtMost(srcHeight))
+                }
+                val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    this.alpha = alpha
+                }
+                val save = canvas.save()
+                canvas.clipPath(shapePath)
+                canvas.drawBitmap(image, source, bounds, imagePaint)
+                canvas.restoreToCount(save)
+            }
+
+            val borderWidth = design.borderWidth.coerceIn(0, 12) * density
+            if (borderWidth > 0f) {
+                val borderBounds = RectF(bounds).apply { inset(borderWidth / 2f, borderWidth / 2f) }
+                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = parseColor(design.borderColor, Color.TRANSPARENT)
+                    style = Paint.Style.STROKE
+                    strokeWidth = borderWidth
+                }
+                canvas.drawRoundRect(
+                    borderBounds,
+                    (radius - borderWidth / 2f).coerceAtLeast(0f),
+                    (radius - borderWidth / 2f).coerceAtLeast(0f),
+                    borderPaint
+                )
+            }
+            return bitmap
         }
 
         private fun worldCityName(zone: String): String =
