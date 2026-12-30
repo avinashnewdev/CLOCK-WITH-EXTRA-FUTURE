@@ -65,7 +65,7 @@ object VoiceCommandParser {
         }
 
         if (words.any(alarmWords::contains)) {
-            val match = Regex("""(?:^|\\s)(\\d{1,2})(?::([0-5]\\d))?(?:\\s*(am|pm))?(?:$|\\s)""")
+            val match = Regex("""(?:^|\s)(\d{1,2})(?::([0-5]\d))?(?:\s*(am|pm))?(?:$|\s)""")
                 .find(normalized) ?: return null
             var hour = match.groupValues[1].toIntOrNull() ?: return null
             val minute = match.groupValues[2].takeIf(String::isNotBlank)?.toIntOrNull() ?: 0
