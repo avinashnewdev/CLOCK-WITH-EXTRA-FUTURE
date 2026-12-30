@@ -139,6 +139,7 @@ import com.avinash.chronos.reminders.ReminderScheduler
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
 import com.avinash.chronos.data.WorkoutSession
+import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.weather.WeatherRepository
 import kotlinx.coroutines.Dispatchers
@@ -195,6 +196,7 @@ private fun ChronosApp() {
     var habits by remember { mutableStateOf(LocalStore.habits(context)) }
     var events by remember { mutableStateOf(LocalStore.events(context)) }
     var workouts by remember { mutableStateOf(LocalStore.workouts(context)) }
+    var widgetDesigns by remember { mutableStateOf(LocalStore.widgetDesigns(context)) }
     var activeWorkout by remember { mutableStateOf(LocalStore.workoutSession(context)) }
     var sleepHistory by remember { mutableStateOf(LocalStore.sleepHistory(context)) }
     var sleepSettings by remember { mutableStateOf(LocalStore.sleepSchedule(context)) }
@@ -746,10 +748,32 @@ private fun ChronosApp() {
                             }
                         )
                         "Widgets" -> WidgetsTab(
-                            onAdd = {
+                            widgets = widgetDesigns,
+                            nowMs = now,
+                            stepCount = stepCount,
+                            goal = dailyGoal.toIntOrNull() ?: 8000,
+                            alarms = alarms,
+                            timers = timers,
+                            stopwatchElapsed = stopwatchElapsed,
+                            weatherText = weatherText,
+                            worldCities = worldCities,
+                            heightCm = bodyHeight,
+                            onWidgetsChange = { updated ->
+                                widgetDesigns = updated
+                                LocalStore.saveWidgetDesigns(context, updated)
+                            },
+                            onTapAction = { action ->
+                                when (action) {
+                                    "alarm" -> { selectedTab = "Clock"; clockPage = "Alarm" }
+                                    "timer" -> { selectedTab = "Clock"; clockPage = "Timer" }
+                                    "sw" -> { selectedTab = "Clock"; clockPage = "Stopwatch" }
+                                    "walk" -> { selectedTab = "Health"; healthPage = "Steps" }
+                                }
+                            },
+                            onAddNative = {
                                 Toast.makeText(
                                     context,
-                                    "Long-press the Android home screen and choose the Chronos clock widget.",
+                                    "Long-press the Android home screen and choose the FITCLOCK clock widget.",
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
