@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.localization.localizeChronosText
 
 class BedtimeReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -17,15 +18,15 @@ class BedtimeReminderReceiver : BroadcastReceiver() {
         SleepScheduleScheduler.rescheduleNextDay(context)
         if (Build.VERSION.SDK_INT >= 26) {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Bedtime reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "FITCLOCK bedtime and sleep schedule reminders"
+                NotificationChannel(CHANNEL_ID, localizeChronosText(context, "Bedtime reminders"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = localizeChronosText(context, "FITCLOCK bedtime and sleep schedule reminders")
                 }
             )
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("FITCLOCK · Wind down")
-            .setContentText("Bedtime is approaching. Your target bedtime is ${settings.bedtime}.")
+            .setContentTitle(localizeChronosText(context, "FITCLOCK · Wind down"))
+            .setContentText(localizeChronosText(context, "Bedtime is approaching. Your target bedtime is ${settings.bedtime}."))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
