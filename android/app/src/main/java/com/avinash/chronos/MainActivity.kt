@@ -1553,7 +1553,7 @@ private fun ClockTab(
                     Text(if (weatherAllowed) weatherText else "Weather access is off in Privacy settings.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
                     if (weatherAllowed && weatherForecastText.isNotBlank()) {
                         Text("7-day forecast", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(weatherForecastText, fontSize = 12.sp, lineHeight = 18.sp,
+                        Text(weatherForecastText, fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = .78f))
                     }
                     Text("Weather data: Open-Meteo", fontSize = 10.sp, color = AppMuted)
