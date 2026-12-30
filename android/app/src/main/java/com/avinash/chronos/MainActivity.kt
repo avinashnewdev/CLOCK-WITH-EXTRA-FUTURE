@@ -382,7 +382,7 @@ private fun ChronosApp() {
                                 val updated = alarms.filterNot { it.id == item.id }
                                 alarms = updated; LocalStore.saveAlarms(context, updated)
                             }, onSkipAlarm = { item ->
-                                updateAlarm(context, item.copy(skipNext = true), alarms) { alarms = it }
+                                updateAlarm(context, item.copy(skipNext = !item.skipNext), alarms) { alarms = it }
                             }, timers = timers,
                             timerHours = timerHours, onTimerHours = { timerHours = it.filter(Char::isDigit).take(2) },
                             timerMinutes = timerMinutes, onTimerMinutes = { timerMinutes = it.filter(Char::isDigit).take(2) },
