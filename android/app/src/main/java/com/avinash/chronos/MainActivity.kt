@@ -1376,6 +1376,8 @@ private fun HealthTab(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    var stepReportDays by remember { mutableIntStateOf(7) }
+    var showClearStepHistory by remember { mutableStateOf(false) }
     var walkSnapshot by remember { mutableStateOf(LocalStore.walkSnapshot(context)) }
     var walkHistory by remember { mutableStateOf(LocalStore.walkHistory(context)) }
     val walkPermissionLauncher = rememberLauncherForActivityResult(
@@ -1523,6 +1525,100 @@ private fun HealthTab(
                 CardSurface {
                     Text("Activity data", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text("Steps are provided by the phone sensor. Calories and pace are not presented as medical measurements.", fontSize = 12.sp, color = AppMuted)
+                }
+
+                val reportRows = (0 until stepReportDays).map { offset ->
+                    val day = LocalDate.now().minusDays(offset.toLong())
+                    val count = if (offset == 0) stepCount else {
+                        stepHistory.firstOrNull { it.date == day.toString() }?.steps ?: 0L
+                    }
+                    day to count
+                }.reversed()
+                val reportTotal = reportRows.sumOf { it.second }
+                val reportAverage = if (reportRows.isEmpty()) 0L else reportTotal / reportRows.size
+                val reportGoalDays = reportRows.count { it.second >= goal }
+                val reportMax = maxOf(goal.toLong(), reportRows.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+                CardSurface {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Reports", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            FilterChip("Weekly", stepReportDays == 7, accent) { stepReportDays = 7 }
+                            FilterChip("Monthly", stepReportDays == 30, accent) { stepReportDays = 30 }
+                        }
+                    }
+                    Text("Average ${reportAverage} steps · Total ${reportTotal} · Goal met ${reportGoalDays} days",
+                        color = AppMuted, fontSize = 11.sp)
+                    reportRows.forEach { (date, count) ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                date.format(DateTimeFormatter.ofPattern(if (stepReportDays == 7) "EEE" else "d")),
+                                color = AppMuted, fontSize = 10.sp, modifier = Modifier.width(28.dp)
+                            )
+                            Box(
+                                Modifier.weight(1f).height(9.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth((count.toFloat() / reportMax).coerceIn(0f, 1f))
+                                        .fillMaxHeight().clip(CircleShape).background(accent)
+                                )
+                            }
+                            Text(count.toString(), fontSize = 10.sp, color = AppMuted, modifier = Modifier.width(48.dp), textAlign = TextAlign.End)
+                        }
+                    }
+                    Text("Only recorded phone-sensor days are shown; missing days are zero, not estimated.",
+                        color = AppMuted, fontSize = 10.sp)
+                }
+
+                CardSurface {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Activity history", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { showClearStepHistory = true }, enabled = stepHistory.isNotEmpty()) {
+                            Text("Clear history", color = accent)
+                        }
+                    }
+                    val activityRows = listOf(LocalDate.now().toString() to stepCount) + stepHistory.take(6).map { it.date to it.steps }
+                    if (activityRows.all { it.second == 0L }) EmptyHint("No recorded activity history yet.")
+                    activityRows.forEach { (dateText, count) ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                runCatching { LocalDate.parse(dateText).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(dateText),
+                                fontSize = 12.sp
+                            )
+                            Text("$count steps", color = AppMuted, fontSize = 12.sp)
+                        }
+                        Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                    }
+                }
+
+                CardSurface {
+                    Text("Reset", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = onResetTodaySteps, modifier = Modifier.fillMaxWidth()) {
+                        Text("Reset today's steps")
+                    }
+                    Text("Only today's count resets. Previous daily history stays saved.",
+                        color = AppMuted, fontSize = 10.sp)
+                }
+
+                if (showClearStepHistory) {
+                    AlertDialog(
+                        onDismissRequest = { showClearStepHistory = false },
+                        title = { Text("Clear activity history?") },
+                        text = { Text("Past daily step records will be deleted. Today's live count will remain.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                onClearStepHistory()
+                                showClearStepHistory = false
+                            }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showClearStepHistory = false }) { Text("Cancel") }
+                        }
+                    )
                 }
             }
             "Fitness" -> {
