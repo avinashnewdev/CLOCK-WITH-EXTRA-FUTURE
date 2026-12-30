@@ -1262,6 +1262,7 @@ private fun HealthTab(
     onHydrationSettings: (Boolean, Int) -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val context = LocalContext.current
     val pages = listOf("Steps", "Fitness", "Breathing", "Sleep", "Reminders")
     var workoutType by remember { mutableStateOf("Walking") }
     var workoutMinutes by remember { mutableStateOf("20") }
@@ -1371,7 +1372,7 @@ private fun HealthTab(
                         }
                         OutlinedButton(onClick = {
                             val parsed = runCatching { java.time.LocalTime.parse(reminderTime) }.getOrDefault(java.time.LocalTime.of(13, 0))
-                            TimePickerDialog(context = LocalContext.current, { _, hour, minute ->
+                            TimePickerDialog(context, { _, hour, minute ->
                                 reminderTime = "%02d:%02d".format(hour, minute)
                             }, parsed.hour, parsed.minute, true).show()
                         }) { Text(reminderTime) }
