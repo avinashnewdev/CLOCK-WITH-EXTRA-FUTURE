@@ -512,15 +512,18 @@ fun localizeChronosText(text: String, language: String): String {
 
     if (text.endsWith("% complete")) return "${text.removeSuffix(" complete")} poora"
 
+    Regex("""(\d+) / 4 shakes""").matchEntire(text)?.let {
+        return "${it.groupValues[1]} / 4 baar hilaayein"
+    }
+    Regex("""(\d+) / 20 steps""").matchEntire(text)?.let {
+        return "${it.groupValues[1]} / 20 steps chalein"
+    }
+
     return when {
         text.startsWith("Every day · ") ->
             "Har din · ${text.substringAfter("Every day · ")}"
         text.startsWith("Solve: ") ->
             "Solve karein: ${text.substringAfter("Solve: ")}"
-        Regex("""(\\d+) / 4 shakes""").matchEntire(text)?.let { "${it.groupValues[1]} / 4 baar hilaayein" }
-            ?.let { return it }
-        Regex("""(\\d+) / 20 steps""").matchEntire(text)?.let { "${it.groupValues[1]} / 20 steps" }
-            ?.let { return it }
         text.startsWith("Starts in ") ->
             "${text.substringAfter("Starts in ")} mein shuru"
         text.startsWith("Important · ") ->
