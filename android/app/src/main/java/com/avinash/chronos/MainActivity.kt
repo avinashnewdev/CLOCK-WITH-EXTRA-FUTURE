@@ -208,6 +208,16 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
     var language by remember { mutableStateOf(LocalStore.getString(context, "language", "hi")) }
     var theme by remember { mutableStateOf(LocalStore.getString(context, "theme", "light")) }
     var accentHex by remember { mutableStateOf(LocalStore.getString(context, "accent", "#F2601F")) }
+    var clockFont by remember { mutableStateOf(LocalStore.getString(context, "clockFont", "Manrope")) }
+    var clockSize by remember { mutableIntStateOf(LocalStore.getInt(context, "clockSize", 64).coerceIn(40, 96)) }
+    var timeFormat by remember { mutableStateOf(LocalStore.getString(context, "clockFormat", "12")) }
+    var showSeconds by remember { mutableStateOf(LocalStore.getBoolean(context, "clockSeconds", true)) }
+    var emergencyMessage by remember { mutableStateOf(LocalStore.getString(context, "emergencyMessage", "")) }
+    var batterySaver by remember { mutableStateOf(LocalStore.getBoolean(context, "batterySaver", false)) }
+    var privacyMotion by remember { mutableStateOf(LocalStore.getBoolean(context, "privacyMotion", true)) }
+    var privacyGps by remember { mutableStateOf(LocalStore.getBoolean(context, "privacyGps", true)) }
+    var privacyWeather by remember { mutableStateOf(LocalStore.getBoolean(context, "privacyWeather", true)) }
+    var privacyVoice by remember { mutableStateOf(LocalStore.getBoolean(context, "privacyVoice", true)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var alarms by remember { mutableStateOf(LocalStore.alarms(context)) }
     var timers by remember { mutableStateOf(LocalStore.timers(context)) }
@@ -387,34 +397,45 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
                     when (selectedTab) {
                         "Clock" -> ClockTab(
                             page = clockPage, onPage = { clockPage = it }, now = now,
+                            clockFont = clockFont, clockSize = clockSize,
+                            timeFormat = timeFormat, showSeconds = showSeconds,
+                            weatherAllowed = privacyWeather, voiceAllowed = privacyVoice,
                             isDark = isDark, accent = accent, fullScreen = fullScreenClock,
                             onFullScreen = { fullScreenClock = !fullScreenClock },
                             nightMode = nightMode, onNightMode = { nightMode = !nightMode },
                             weatherCity = weatherCity, onWeatherCity = { weatherCity = it },
                             weatherText = weatherText, weatherBusy = weatherBusy,
                             onWeather = {
-                                weatherBusy = true
-                                // Open-Meteo is a public API; no secret key is embedded in the app.
-                                val city = weatherCity
-                                appScope.launch(Dispatchers.IO) {
-                                    val result = runCatching { WeatherRepository.currentForCity(city) }
-                                    withContext(Dispatchers.Main) {
-                                        weatherText = result.fold(
-                                            { "${it.city}: ${it.temperatureC}°C · ${it.condition} · Wind ${it.windKmh} km/h" },
-                                            { it.message ?: "Weather unavailable. Check internet and try again." }
-                                        )
-                                        weatherBusy = false
+                                if (!privacyWeather) {
+                                    Toast.makeText(context, "Weather is disabled in Privacy settings", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    weatherBusy = true
+                                    // Open-Meteo is a public API; no secret key is embedded in the app.
+                                    val city = weatherCity
+                                    appScope.launch(Dispatchers.IO) {
+                                        val result = runCatching { WeatherRepository.currentForCity(city) }
+                                        withContext(Dispatchers.Main) {
+                                            weatherText = result.fold(
+                                                { "${it.city}: ${it.temperatureC}°C · ${it.condition} · Wind ${it.windKmh} km/h" },
+                                                { it.message ?: "Weather unavailable. Check internet and try again." }
+                                            )
+                                            weatherBusy = false
+                                        }
                                     }
                                 }
                             },
                             onVoice = {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: timer 5 minutes, alarm 7 am, stopwatch start")
-                                }
-                                runCatching { voiceLauncher.launch(intent) }.onFailure {
-                                    Toast.makeText(context, "Speech recognition is not available", Toast.LENGTH_LONG).show()
+                                if (!privacyVoice) {
+                                    Toast.makeText(context, "Voice is disabled in Privacy settings", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: timer 5 minutes, alarm 7 am, stopwatch start")
+                                    }
+                                    runCatching { voiceLauncher.launch(intent) }.onFailure {
+                                        Toast.makeText(context, "Speech recognition is not available", Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             },
                             alarms = alarms, alarmHistory = LocalStore.alarmHistory(context), onAddAlarm = { editingAlarm = null; showAlarmDialog = true }, onEditAlarm = { editingAlarm = it; showAlarmDialog = true },
@@ -798,6 +819,55 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
                             }
                         )
                         "Settings" -> SettingsTab(
+                            clockFont = clockFont,
+                            onClockFont = { clockFont = it; LocalStore.putString(context, "clockFont", it) },
+                            clockSize = clockSize,
+                            onClockSize = { clockSize = it; LocalStore.putInt(context, "clockSize", it) },
+                            timeFormat = timeFormat,
+                            onTimeFormat = { timeFormat = it; LocalStore.putString(context, "clockFormat", it) },
+                            showSeconds = showSeconds,
+                            onShowSeconds = { showSeconds = it; LocalStore.putBoolean(context, "clockSeconds", it) },
+                            emergencyMessage = emergencyMessage,
+                            onEmergencyMessage = { emergencyMessage = it; LocalStore.putString(context, "emergencyMessage", it) },
+                            batterySaver = batterySaver,
+                            onBatterySaver = { batterySaver = it; LocalStore.putBoolean(context, "batterySaver", it) },
+                            privacyMotion = privacyMotion,
+                            onPrivacyMotion = { enabled ->
+                                privacyMotion = enabled
+                                LocalStore.putBoolean(context, "privacyMotion", enabled)
+                                if (enabled) {
+                                    if (Build.VERSION.SDK_INT >= 29 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+                                    ) stepPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                                    else {
+                                        tracking = true
+                                        LocalStore.putBoolean(context, "tracking", true)
+                                        ContextCompat.startForegroundService(context, Intent(context, StepTrackingService::class.java))
+                                    }
+                                } else {
+                                    tracking = false
+                                    LocalStore.putBoolean(context, "tracking", false)
+                                    context.stopService(Intent(context, StepTrackingService::class.java))
+                                }
+                            },
+                            privacyGps = privacyGps,
+                            onPrivacyGps = { enabled ->
+                                privacyGps = enabled
+                                LocalStore.putBoolean(context, "privacyGps", enabled)
+                                if (!enabled && LocalStore.walkSnapshot(context).active) {
+                                    context.startService(Intent(context, WalkTrackingService::class.java).setAction(WalkTrackingService.ACTION_PAUSE))
+                                }
+                            },
+                            privacyWeather = privacyWeather,
+                            onPrivacyWeather = { enabled ->
+                                privacyWeather = enabled
+                                LocalStore.putBoolean(context, "privacyWeather", enabled)
+                            },
+                            privacyVoice = privacyVoice,
+                            onPrivacyVoice = { enabled ->
+                                privacyVoice = enabled
+                                LocalStore.putBoolean(context, "privacyVoice", enabled)
+                            },
                             defaultTimerTone = defaultTimerTone,
                             onDefaultTimerTone = { defaultTimerTone = it; LocalStore.putString(context, "defaultTimerTone", it) },
                             defaultTimerVibration = defaultTimerVibration,
