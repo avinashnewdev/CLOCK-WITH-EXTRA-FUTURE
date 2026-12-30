@@ -161,6 +161,9 @@ import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.data.WalkRoutePoint
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.weather.WeatherRepository
+import com.avinash.chronos.voice.VoiceCommand
+import com.avinash.chronos.voice.VoiceCommandParser
+import com.avinash.chronos.voice.StopwatchAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -329,6 +332,7 @@ private fun ChronosApp(
     var nightMode by remember { mutableStateOf(false) }
     var weatherCity by remember { mutableStateOf("Pune") }
     var weatherText by remember { mutableStateOf("Weather has not been loaded") }
+    var weatherForecastText by remember { mutableStateOf("") }
     var weatherBusy by remember { mutableStateOf(false) }
     var worldInput by remember { mutableStateOf("") }
     var worldCities by remember { mutableStateOf(LocalStore.worldCities(context)) }
@@ -436,31 +440,75 @@ private fun ChronosApp(
         }
     }
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.lowercase(Locale.getDefault()).orEmpty()
-        if (spoken.isNotBlank()) {
-            when {
-                spoken.contains("timer") -> {
-                    val mins = (Regex("(\\d+)").find(spoken)?.value?.toIntOrNull() ?: 5).coerceIn(1, 1440)
-                    addTimer(
-                        context, mins * 60_000L, timers, timerRepeat, timerTone, timerVibrationMode,
-                        timerVolume, timerSoundDuration
-                    ) { timers = it }
-                    selectedTab = "Clock"; clockPage = "Timer"
-                }
-                spoken.contains("alarm") -> {
-                    val match = Regex("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?").find(spoken)
-                    if (match != null) {
-                        var h = match.groupValues[1].toIntOrNull() ?: 7
-                        val m = match.groupValues[2].toIntOrNull() ?: 0
-                        when (match.groupValues[3]) { "pm" -> if (h < 12) h += 12; "am" -> if (h == 12) h = 0 }
-                        addAlarm(context, AlarmItem(hour = h % 24, minute = m, label = "Voice alarm", repeat = "once"), alarms) { alarms = it }
-                        selectedTab = "Clock"; clockPage = "Alarm"
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()?.lowercase(Locale.getDefault()).orEmpty()
+        when (val command = VoiceCommandParser.parse(spoken)) {
+            is VoiceCommand.StartTimer -> {
+                addTimer(
+                    context, command.durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
+                    timerVolume, timerSoundDuration
+                ) { timers = it }
+                selectedTab = "Clock"
+                clockPage = "Timer"
+                showLocalizedToast(context, "Voice timer started", Toast.LENGTH_SHORT)
+            }
+            is VoiceCommand.SetAlarm -> {
+                addAlarm(
+                    context,
+                    AlarmItem(hour = command.hour, minute = command.minute, label = "Voice alarm", repeat = "once"),
+                    alarms
+                ) { alarms = it }
+                selectedTab = "Clock"
+                clockPage = "Alarm"
+                showLocalizedToast(context, "Voice alarm set", Toast.LENGTH_SHORT)
+            }
+            is VoiceCommand.Stopwatch -> {
+                selectedTab = "Clock"
+                clockPage = "Stopwatch"
+                when (command.action) {
+                    StopwatchAction.START -> {
+                        if (!stopwatchRunning) {
+                            stopwatchBase = SystemClock.elapsedRealtime()
+                            stopwatchRunning = true
+                        }
+                        showLocalizedToast(context, "Stopwatch started", Toast.LENGTH_SHORT)
+                    }
+                    StopwatchAction.PAUSE -> {
+                        if (stopwatchRunning) {
+                            val elapsed = stopwatchAccumulated +
+                                (SystemClock.elapsedRealtime() - stopwatchBase).coerceAtLeast(0L)
+                            stopwatchElapsed = elapsed
+                            stopwatchAccumulated = elapsed
+                            stopwatchRunning = false
+                            LocalStore.saveStopwatchDraft(context, elapsed, laps)
+                        }
+                        showLocalizedToast(context, "Stopwatch paused", Toast.LENGTH_SHORT)
+                    }
+                    StopwatchAction.LAP -> {
+                        if (stopwatchRunning) {
+                            val elapsed = stopwatchAccumulated +
+                                (SystemClock.elapsedRealtime() - stopwatchBase).coerceAtLeast(0L)
+                            stopwatchElapsed = elapsed
+                            laps = laps + elapsed
+                            LocalStore.saveStopwatchDraft(context, elapsed, laps)
+                            showLocalizedToast(context, "Lap recorded", Toast.LENGTH_SHORT)
+                        } else {
+                            showLocalizedToast(context, "Start the stopwatch before recording a lap", Toast.LENGTH_SHORT)
+                        }
+                    }
+                    StopwatchAction.RESET -> {
+                        stopwatchRunning = false
+                        stopwatchBase = 0L
+                        stopwatchAccumulated = 0L
+                        stopwatchElapsed = 0L
+                        laps = emptyList()
+                        LocalStore.clearStopwatchDraft(context)
+                        showLocalizedToast(context, "Stopwatch reset", Toast.LENGTH_SHORT)
                     }
                 }
-                spoken.contains("stopwatch") && spoken.contains("start") -> {
-                    stopwatchBase = SystemClock.elapsedRealtime(); stopwatchRunning = true
-                }
-                else -> showLocalizedToast(context, "Command not understood", Toast.LENGTH_SHORT)
+            }
+            null -> if (spoken.isNotBlank()) {
+                showLocalizedToast(context, "Command not understood", Toast.LENGTH_SHORT)
             }
         }
     }
@@ -485,7 +533,7 @@ private fun ChronosApp(
                             onFullScreen = { fullScreenClock = !fullScreenClock },
                             nightMode = nightMode, onNightMode = { nightMode = !nightMode },
                             weatherCity = weatherCity, onWeatherCity = { weatherCity = it },
-                            weatherText = weatherText, weatherBusy = weatherBusy,
+                            weatherText = weatherText, weatherForecastText = weatherForecastText, weatherBusy = weatherBusy,
                             onWeather = {
                                 if (!privacyWeather) {
                                     showLocalizedToast(context, "Weather is disabled in Privacy settings", Toast.LENGTH_SHORT)
@@ -494,12 +542,21 @@ private fun ChronosApp(
                                     // Open-Meteo is a public API; no secret key is embedded in the app.
                                     val city = weatherCity
                                     appScope.launch(Dispatchers.IO) {
-                                        val result = runCatching { WeatherRepository.currentForCity(city) }
+                                        val result = runCatching { WeatherRepository.currentForCity(context, city) }
                                         withContext(Dispatchers.Main) {
-                                            weatherText = result.fold(
-                                                { "${it.city}: ${it.temperatureC}°C · ${it.condition} · Wind ${it.windKmh} km/h" },
-                                                { it.message ?: "Weather unavailable. Check internet and try again." }
-                                            )
+                                            result.onSuccess { weather ->
+                                                val cacheNote = when {
+                                                    weather.isStale -> " · offline cached"
+                                                    weather.fromCache -> " · cached"
+                                                    else -> ""
+                                                }
+                                                weatherText = "${weather.city}: ${weather.temperatureC}°C · ${weather.condition} · Wind ${weather.windKmh} km/h$cacheNote"
+                                                weatherForecastText = weather.forecast.take(5).joinToString("\n") { day ->
+                                                    "${day.date} · ${day.condition} · ${day.lowC}°–${day.highC}°C · Rain ${day.precipitationChance?.let { "$it%" } ?: "—"}"
+                                                }
+                                            }.onFailure { error ->
+                                                weatherText = error.message ?: "Weather unavailable. Check internet and try again."
+                                            }
                                             weatherBusy = false
                                         }
                                     }
@@ -511,8 +568,8 @@ private fun ChronosApp(
                                 } else {
                                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: timer 5 minutes, alarm 7 am, stopwatch start")
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (language == "en") "en-IN" else "hi-IN")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Try: timer five minutes, paanch minute ka timer, alarm 7 am, subah 7 baje alarm, stopwatch start")
                                     }
                                     runCatching { voiceLauncher.launch(intent) }.onFailure {
                                         showLocalizedToast(context, "Speech recognition is not available", Toast.LENGTH_LONG)
@@ -1359,7 +1416,7 @@ private fun ClockTab(
     clockFont: String, clockSize: Int, timeFormat: String, showSeconds: Boolean,
     weatherAllowed: Boolean, voiceAllowed: Boolean,
     fullScreen: Boolean, onFullScreen: () -> Unit, nightMode: Boolean, onNightMode: () -> Unit,
-    weatherCity: String, onWeatherCity: (String) -> Unit, weatherText: String, weatherBusy: Boolean,
+    weatherCity: String, onWeatherCity: (String) -> Unit, weatherText: String, weatherForecastText: String, weatherBusy: Boolean,
     onWeather: () -> Unit, onVoice: () -> Unit,
     alarms: List<AlarmItem>, alarmHistory: List<AlarmHistoryItem>, onAddAlarm: () -> Unit, onEditAlarm: (AlarmItem) -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
     onDeleteAlarm: (AlarmItem) -> Unit, onSkipAlarm: (AlarmItem) -> Unit,
@@ -1432,6 +1489,11 @@ private fun ClockTab(
                     OutlinedTextField(value = weatherCity, onValueChange = onWeatherCity, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     PrimaryButton(label = if (!weatherAllowed) "Weather disabled" else if (weatherBusy) "Loading weather..." else "Get weather", accent = accent, enabled = weatherAllowed && !weatherBusy, onClick = onWeather)
                     Text(if (weatherAllowed) weatherText else "Weather access is off in Privacy settings.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
+                    if (weatherAllowed && weatherForecastText.isNotBlank()) {
+                        Text("7-day forecast", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(weatherForecastText, fontSize = 12.sp, lineHeight = 18.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = .78f))
+                    }
                     Text("Weather data: Open-Meteo", fontSize = 10.sp, color = AppMuted)
                 }
                 CardSurface {
@@ -1439,7 +1501,7 @@ private fun ClockTab(
                         Icon(Icons.Rounded.Mic, contentDescription = null, tint = accent)
                         Spacer(Modifier.width(8.dp)); Text("Voice commands", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Text("Try: ‘timer 5 minutes’, ‘alarm 7 am’, ‘stopwatch start’. Speech recognition availability depends on the Android device.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
+                    Text("English, Hinglish and Hindi: timer five minutes / paanch minute ka timer, alarm 7 am / subah 7 baje alarm, stopwatch start, pause, lap or reset. Speech recognition availability depends on the Android device.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
                     PrimaryButton(if (voiceAllowed) "Speak a command" else "Voice disabled", accent, enabled = voiceAllowed, onClick = onVoice)
                 }
             }
