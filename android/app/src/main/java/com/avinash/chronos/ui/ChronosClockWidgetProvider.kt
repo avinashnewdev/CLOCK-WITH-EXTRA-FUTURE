@@ -180,8 +180,16 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             views.setViewPadding(R.id.widget_root, padding.toInt(), padding.toInt(), padding.toInt(), padding.toInt())
 
             val launch = Intent(context, MainActivity::class.java).apply {
-                putExtra("widget_tap_action", design.tapAction)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                val (tab, page) = when (design.tapAction) {
+                    "alarm" -> "Clock" to "Alarm"
+                    "timer" -> "Clock" to "Timer"
+                    "sw" -> "Clock" to "Stopwatch"
+                    "walk" -> "Health" to "Steps"
+                    else -> "Clock" to "Clock"
+                }
+                putExtra("widget_tab", tab)
+                putExtra("widget_page", page)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             val pending = PendingIntent.getActivity(
                 context,
