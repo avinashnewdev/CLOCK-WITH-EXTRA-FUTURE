@@ -1,6 +1,7 @@
 package com.avinash.chronos
 
 import com.avinash.chronos.data.CoreLogic
+import com.avinash.chronos.data.TimerItem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -54,6 +55,28 @@ class CoreLogicTest {
         )
         assertEquals(2, stats.currentStreak)
         assertEquals(false, stats.completedToday)
+    }
+
+    @Test fun oneRepeatCreatesOneMoreTimerCycle() {
+        val timer = TimerItem(id = 7L, label = "01:00", durationMs = 60_000L, repeatRemaining = 1)
+        val next = CoreLogic.completeTimer(timer, 1_000_000L)
+        assertEquals(true, next.running)
+        assertEquals(1_060_000L, next.endAtMs)
+        assertEquals(60_000L, next.remainingMs)
+        assertEquals(0, next.repeatRemaining)
+    }
+
+    @Test fun noRepeatStopsTimerAfterCompletion() {
+        val timer = TimerItem(id = 8L, label = "01:00", durationMs = 60_000L)
+        val next = CoreLogic.completeTimer(timer, 1_000_000L)
+        assertEquals(false, next.running)
+        assertEquals(0L, next.endAtMs)
+        assertEquals(0L, next.remainingMs)
+    }
+
+    @Test fun continuousRepeatKeepsRepeatFlag() {
+        val timer = TimerItem(id = 9L, label = "01:00", durationMs = 60_000L, repeatRemaining = -1)
+        assertEquals(-1, CoreLogic.completeTimer(timer, 1_000_000L).repeatRemaining)
     }
 
 }
