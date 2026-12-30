@@ -1131,6 +1131,8 @@ private fun BottomNavigation(selected: String, accent: Color, isDark: Boolean, o
 @Composable
 private fun ClockTab(
     page: String, onPage: (String) -> Unit, now: Long, isDark: Boolean, accent: Color,
+    clockFont: String, clockSize: Int, timeFormat: String, showSeconds: Boolean,
+    weatherAllowed: Boolean, voiceAllowed: Boolean,
     fullScreen: Boolean, onFullScreen: () -> Unit, nightMode: Boolean, onNightMode: () -> Unit,
     weatherCity: String, onWeatherCity: (String) -> Unit, weatherText: String, weatherBusy: Boolean,
     onWeather: () -> Unit, onVoice: () -> Unit,
@@ -1168,11 +1170,22 @@ private fun ClockTab(
         when (page) {
             "Clock" -> {
                 val date = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(java.util.Date(now))
+                val timePattern = when (timeFormat) {
+                    "24" -> if (showSeconds) "HH:mm:ss" else "HH:mm"
+                    else -> if (showSeconds) "hh:mm:ss a" else "hh:mm a"
+                }
+                val clockFamily = when (clockFont) {
+                    "Georgia" -> FontFamily.Serif
+                    "monospace" -> FontFamily.Monospace
+                    "system-ui" -> FontFamily.Default
+                    else -> FontFamily.SansSerif
+                }
                 CardSurface {
                     Text(date, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 13.sp)
                     Spacer(Modifier.height(18.dp))
-                    Text(java.text.SimpleDateFormat("hh:mm:ss a", Locale.getDefault()).format(java.util.Date(now)),
-                        fontSize = 46.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp, textAlign = TextAlign.Center,
+                    Text(java.text.SimpleDateFormat(timePattern, Locale.getDefault()).format(java.util.Date(now)),
+                        fontSize = clockSize.coerceIn(40, 96).sp, fontWeight = FontWeight.Light,
+                        fontFamily = clockFamily, letterSpacing = (-2).sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1192,8 +1205,8 @@ private fun ClockTab(
                         Spacer(Modifier.width(8.dp)); Text("Weather", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedTextField(value = weatherCity, onValueChange = onWeatherCity, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    PrimaryButton(label = if (weatherBusy) "Loading weather..." else "Get weather", accent = accent, enabled = !weatherBusy, onClick = onWeather)
-                    Text(weatherText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
+                    PrimaryButton(label = if (!weatherAllowed) "Weather disabled" else if (weatherBusy) "Loading weather..." else "Get weather", accent = accent, enabled = weatherAllowed && !weatherBusy, onClick = onWeather)
+                    Text(if (weatherAllowed) weatherText else "Weather access is off in Privacy settings.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
                     Text("Weather data: Open-Meteo", fontSize = 10.sp, color = AppMuted)
                 }
                 CardSurface {
@@ -1202,7 +1215,7 @@ private fun ClockTab(
                         Spacer(Modifier.width(8.dp)); Text("Voice commands", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Text("Try: ‘timer 5 minutes’, ‘alarm 7 am’, ‘stopwatch start’. Speech recognition availability depends on the Android device.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
-                    PrimaryButton("Speak a command", accent, onClick = onVoice)
+                    PrimaryButton(if (voiceAllowed) "Speak a command" else "Voice disabled", accent, enabled = voiceAllowed, onClick = onVoice)
                 }
             }
             "Alarm" -> {
