@@ -30,3 +30,24 @@
 ## Still required
 
 See [FEATURE_STATUS.md](FEATURE_STATUS.md). Key remaining areas include advanced alarms and timers, calendar recurrence/reminders, native reminder scheduling, GPS walking sessions/reports, fitness and sleep schedules, full widget designer, settings/privacy parity, localization, visual comparison, emulator/physical-device testing, restore backup, release signing and public release.
+
+
+## Native parity progress — 30 December 2026
+
+The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetpack Compose; no WebView conversion or main-branch changes.
+
+### Expanded native modules
+- **Stopwatch:** persisted sessions and draft, lap splits, best/worst/average lap details, save/share and history.
+- **Habits:** create/edit/delete, categories, priority, frequency, reminder time, colour, active/archive filters, streaks, 30-day completion and monthly grid.
+- **Timer/Pomodoro:** 1 second–24 hours, tune preview, volume, vibration, auto-stop, repeat/continuous repeat, custom presets, pause/resume/reset/+1 minute, inherited defaults, 25/50-minute work and 5-minute break cycles.
+- **Calendar:** day/week/month, search, upcoming events, recurrence, all-day, time, reminders, category, importance, description, colour and scheduled notifications.
+- **Alarm:** per-alarm tune/custom audio, volume/fade, vibration pattern, snooze, auto-stop, Smart Wake motion window, Math/Shake/20-step dismissal challenge and persistent alarm history.
+- **Reminders:** daily scheduled reminders and recurring hydration notifications, restored after reboot.
+- **Sleep:** bedtime/wake schedule, sleep goal, bedtime notification, daily wake-up alarm, white/brown/rain noise in a foreground service and night-mode control.
+- **Walking:** foreground GPS session, hardware step detector, pause/resume/finish, distance and time tracking, saved sessions and GPS outlier filtering.
+
+### Important verification limits
+- CI compilation/unit tests do not replace emulator/physical-device tests.
+- GPS accuracy, step sensors, permissions, background service behavior, alarm delivery, notification restrictions and audio playback still need device/OEM verification.
+- Pixel-level comparison against the original HTML has not yet been completed.
+- Remaining major parity areas include full Fitness/profile metrics, GPS route map/report visuals, custom widget designer parity, world clocks, voice/weather behavior, remaining settings/localization, and release signing.
