@@ -57,11 +57,12 @@ data class TimerItem(
     val running: Boolean = false,
     /** 0 = no repeat, positive = remaining repeats, -1 = repeat forever. */
     val repeatRemaining: Int = 0,
-    val tone: String = "chime",
-    val vibration: Boolean = true,
+    val tone: String = "def",
+    /** def inherits the app default; otherwise on/off. */
+    val vibrationMode: String = "def",
     val volume: Int = 50,
-    /** 0 = continue until stopped; otherwise auto-stop sound after this many seconds. */
-    val soundDurationSeconds: Int = 30
+    /** -1 inherits app default, 0 means until stopped, otherwise auto-stop seconds. */
+    val soundDurationSeconds: Int = -1
 )
 
 data class WorkoutItem(
@@ -135,17 +136,17 @@ object LocalStore {
             remainingMs = a.optLong("remainingMs"),
             running = a.optBoolean("running"),
             repeatRemaining = a.optInt("repeatRemaining", 0),
-            tone = a.optString("tone", "chime"),
-            vibration = a.optBoolean("vibration", true),
+            tone = a.optString("tone", "def"),
+            vibrationMode = a.optString("vibrationMode", "def"),
             volume = a.optInt("volume", 50),
-            soundDurationSeconds = a.optInt("soundDurationSeconds", 30)
+            soundDurationSeconds = a.optInt("soundDurationSeconds", -1)
         )
     }
     fun saveTimers(context: Context, list: List<TimerItem>) = encode(context, "timers", list.map { t ->
         JSONObject().put("id", t.id).put("label", t.label).put("durationMs", t.durationMs)
             .put("endAtMs", t.endAtMs).put("remainingMs", t.remainingMs).put("running", t.running)
             .put("repeatRemaining", t.repeatRemaining).put("tone", t.tone)
-            .put("vibration", t.vibration).put("volume", t.volume)
+            .put("vibrationMode", t.vibrationMode).put("volume", t.volume)
             .put("soundDurationSeconds", t.soundDurationSeconds)
     })
     fun timer(context: Context, id: Long) = timers(context).firstOrNull { it.id == id }
