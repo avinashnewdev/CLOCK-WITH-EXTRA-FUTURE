@@ -137,6 +137,7 @@ import com.avinash.chronos.walk.WalkTrackingService
 import com.avinash.chronos.reminders.ReminderScheduler
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
+import com.avinash.chronos.data.WorkoutSession
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.weather.WeatherRepository
 import kotlinx.coroutines.Dispatchers
@@ -192,6 +193,7 @@ private fun ChronosApp() {
     var habits by remember { mutableStateOf(LocalStore.habits(context)) }
     var events by remember { mutableStateOf(LocalStore.events(context)) }
     var workouts by remember { mutableStateOf(LocalStore.workouts(context)) }
+    var activeWorkout by remember { mutableStateOf(LocalStore.workoutSession(context)) }
     var sleepHistory by remember { mutableStateOf(LocalStore.sleepHistory(context)) }
     var sleepSettings by remember { mutableStateOf(LocalStore.sleepSchedule(context)) }
     var sleepSoundPlaying by remember { mutableStateOf(false) }
@@ -237,6 +239,7 @@ private fun ChronosApp() {
     var newEventName by remember { mutableStateOf("") }
     var eventDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var sleepStart by remember { mutableLongStateOf(LocalStore.getLong(context, "sleepStart", 0L)) }
+    var bodyAge by remember { mutableStateOf(LocalStore.getString(context, "age", "25")) }
     var bodyHeight by remember { mutableStateOf(LocalStore.getString(context, "height", "170")) }
     var bodyWeight by remember { mutableStateOf(LocalStore.getString(context, "weight", "65")) }
     var dailyGoal by remember { mutableStateOf(LocalStore.getString(context, "goal", "8000")) }
@@ -561,19 +564,52 @@ private fun ChronosApp() {
                                     context.stopService(Intent(context, StepTrackingService::class.java))
                                 }
                             },
+                            age = bodyAge,
                             weight = bodyWeight,
                             height = bodyHeight,
-                            onProfile = { weight, height ->
+                            onProfile = { age, weight, height ->
+                                bodyAge = age
                                 bodyWeight = weight
                                 bodyHeight = height
+                                LocalStore.putString(context, "age", age)
                                 LocalStore.putString(context, "weight", weight)
                                 LocalStore.putString(context, "height", height)
                             },
                             workouts = workouts,
-                            onAddWorkout = { type, duration, calories ->
-                                val entry = WorkoutItem(type = type, durationMinutes = duration, calories = calories)
-                                workouts = listOf(entry) + workouts
-                                LocalStore.saveWorkouts(context, workouts)
+                            activeWorkout = activeWorkout,
+                            nowMs = now,
+                            onStartWorkout = { type, label, met ->
+                                val session = WorkoutSession(
+                                    type = type,
+                                    label = label,
+                                    met = met,
+                                    startedAtMs = System.currentTimeMillis()
+                                )
+                                activeWorkout = session
+                                LocalStore.saveWorkoutSession(context, session)
+                            },
+                            onFinishWorkout = {
+                                activeWorkout?.let { session ->
+                                    val elapsedMs = (System.currentTimeMillis() - session.startedAtMs).coerceAtLeast(0L)
+                                    val minutes = (elapsedMs / 60_000.0).roundToInt().toLong()
+                                    val kcal = CoreLogic.estimateWorkoutCalories(
+                                        bodyWeight.toDoubleOrNull() ?: 65.0,
+                                        elapsedMs / 60_000.0,
+                                        session.met
+                                    )
+                                    val entry = WorkoutItem(
+                                        type = session.type,
+                                        label = session.label,
+                                        durationMinutes = minutes,
+                                        calories = kcal,
+                                        startedAtMs = session.startedAtMs,
+                                        durationMs = elapsedMs
+                                    )
+                                    workouts = listOf(entry) + workouts
+                                    LocalStore.saveWorkouts(context, workouts)
+                                }
+                                activeWorkout = null
+                                LocalStore.saveWorkoutSession(context, null)
                             },
                             breathMinutes = breathMinutes,
                             onBreathMinutes = { value ->
@@ -1305,8 +1341,10 @@ private fun ClockTab(
 @Composable
 private fun HealthTab(
     page: String, onPage: (String) -> Unit, stepCount: Long, goal: Int, tracking: Boolean, onTracking: (Boolean) -> Unit,
-    weight: String, height: String, onProfile: (String, String) -> Unit, workouts: List<WorkoutItem>,
-    onAddWorkout: (String, Long, Int) -> Unit, breathMinutes: Int, onBreathMinutes: (Int) -> Unit,
+    age: String, weight: String, height: String, onProfile: (String, String, String) -> Unit,
+    workouts: List<WorkoutItem>, activeWorkout: WorkoutSession?, nowMs: Long,
+    onStartWorkout: (String, String, Double) -> Unit, onFinishWorkout: () -> Unit,
+    breathMinutes: Int, onBreathMinutes: (Int) -> Unit,
     breathRunning: Boolean, breathSeconds: Long, onBreathToggle: () -> Unit,
     sleepStart: Long, sleepHistory: List<SleepItem>,
     sleepSettings: SleepScheduleSettings,
@@ -1346,8 +1384,8 @@ private fun HealthTab(
         }
     }
     val pages = listOf("Steps", "Fitness", "Breathing", "Sleep", "Reminders")
-    var workoutType by remember { mutableStateOf("Walking") }
-    var workoutMinutes by remember { mutableStateOf("20") }
+    var workoutType by remember { mutableStateOf("walking") }
+    var workoutCustomName by remember { mutableStateOf("") }
     var reminderText by remember { mutableStateOf("") }
     var reminderTime by remember { mutableStateOf("13:00") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
@@ -1472,27 +1510,122 @@ private fun HealthTab(
                 }
             }
             "Fitness" -> {
+                var localAge by remember(age) { mutableStateOf(age) }
+                var localWeight by remember(weight) { mutableStateOf(weight) }
+                var localHeight by remember(height) { mutableStateOf(height) }
+                val parsedWeight = localWeight.toDoubleOrNull()
+                val parsedHeight = localHeight.toDoubleOrNull()
+                val bmi = if (parsedWeight != null && parsedHeight != null) CoreLogic.bmiValue(parsedWeight, parsedHeight) else null
+                val stepLength = parsedHeight?.let(CoreLogic::estimatedStepLengthCm)
                 CardSurface {
                     Text("Body profile", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    var localWeight by remember(weight) { mutableStateOf(weight) }
-                    var localHeight by remember(height) { mutableStateOf(height) }
-                    OutlinedTextField(localWeight, { localWeight = it }, label = { Text("Weight (kg)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(localHeight, { localHeight = it }, label = { Text("Height (cm)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    val bmi = (localWeight.toDoubleOrNull() ?: 0.0) / ((localHeight.toDoubleOrNull()?.div(100.0) ?: 1.0).let { it * it }).coerceAtLeast(.01)
-                    Text("BMI estimate: ${"%.1f".format(bmi)}", fontSize = 14.sp)
-                    PrimaryButton("Save profile", accent, onClick = { onProfile(localWeight, localHeight) })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            localAge, { localAge = it.filter(Char::isDigit).take(3) },
+                            label = { Text("Age") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            localWeight, { localWeight = it.filter { c -> c.isDigit() || c == '.' }.take(6) },
+                            label = { Text("Weight (kg)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        localHeight, { localHeight = it.filter(Char::isDigit).take(3) },
+                        label = { Text("Height (cm)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (bmi != null) {
+                        Text("BMI estimate: ${"%.1f".format(bmi)} · ${CoreLogic.bmiCategory(bmi)}",
+                            fontSize = 14.sp)
+                    } else {
+                        Text("Enter a valid weight and height to calculate BMI.", color = AppMuted, fontSize = 12.sp)
+                    }
+                    if (stepLength != null) {
+                        Text("Estimated step length: ${"%.0f".format(stepLength)} cm (height based)",
+                            color = AppMuted, fontSize = 11.sp)
+                    }
+                    PrimaryButton(
+                        "Save profile", accent,
+                        enabled = (localAge.toIntOrNull() ?: 0) in 1..120 && bmi != null,
+                        onClick = { onProfile(localAge, localWeight, localHeight) }
+                    )
+                    Text("BMI is an estimate and not a medical diagnosis.", color = AppMuted, fontSize = 10.sp)
                 }
+
+                val activeElapsedMs = activeWorkout?.let { (nowMs - it.startedAtMs).coerceAtLeast(0L) } ?: 0L
+                val weekStart = LocalDate.now().minusDays(6)
+                val weeklyWorkouts = workouts.filter { item ->
+                    runCatching { LocalDate.parse(item.date) }.getOrNull()?.let { !it.isBefore(weekStart) } == true
+                }
+                val weeklyWorkoutCalories = weeklyWorkouts.sumOf { it.calories }
                 CardSurface {
-                    Text("Workout log", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Walking", "Running", "Cycling").forEach { tag -> FilterChip(tag, workoutType == tag, accent) { workoutType = tag } } }
-                    OutlinedTextField(workoutMinutes, { workoutMinutes = it.filter(Char::isDigit).take(3) }, label = { Text("Duration (minutes)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    PrimaryButton("Save workout", accent, onClick = {
-                        val minutes = (workoutMinutes.toLongOrNull() ?: 20).coerceIn(1, 600)
-                        val kcal = (minutes * (when (workoutType) { "Running" -> 9.8; "Cycling" -> 7.5; else -> 3.5 }) * (weight.toDoubleOrNull() ?: 65.0) / 60).roundToInt()
-                        onAddWorkout(workoutType, minutes, kcal)
-                    })
+                    Text("Workout", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    if (activeWorkout == null) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("walking" to "Walking", "running" to "Running", "cycling" to "Cycling", "custom" to "Custom").forEach { (key, label) ->
+                                FilterChip(label, workoutType == key, accent) { workoutType = key }
+                            }
+                        }
+                        if (workoutType == "custom") {
+                            OutlinedTextField(
+                                workoutCustomName, { workoutCustomName = it },
+                                label = { Text("Custom workout name") },
+                                singleLine = true, modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        val defaultLabel = when (workoutType) {
+                            "walking" -> "Walking"
+                            "running" -> "Running"
+                            "cycling" -> "Cycling"
+                            else -> workoutCustomName.trim().ifBlank { "Custom workout" }
+                        }
+                        val met = when (workoutType) {
+                            "walking" -> 3.5
+                            "running" -> 9.8
+                            "cycling" -> 7.5
+                            else -> 5.0
+                        }
+                        Text("Calories are estimated from MET, body weight and elapsed time.", color = AppMuted, fontSize = 11.sp)
+                        PrimaryButton(
+                            "Start workout", accent,
+                            enabled = workoutType != "custom" || workoutCustomName.isNotBlank(),
+                            onClick = { onStartWorkout(workoutType, defaultLabel, met) }
+                        )
+                    } else {
+                        Text(activeWorkout.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Workout in progress", color = AppMuted, fontSize = 12.sp)
+                        Text(formatStopwatch(activeElapsedMs), fontSize = 36.sp, fontWeight = FontWeight.Light)
+                        Text("MET ${"%.1f".format(activeWorkout.met)} · ${activeWorkout.type.replaceFirstChar(Char::uppercase)}",
+                            color = AppMuted, fontSize = 11.sp)
+                        PrimaryButton("Finish & save workout", accent, onClick = onFinishWorkout)
+                    }
                 }
-                workouts.take(10).forEach { CardSurface { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(it.type); Text("${it.durationMinutes} min · ~${it.calories} kcal", color = AppMuted) } } }
+
+                CardSurface {
+                    Text("Weekly calories · last 7 days", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("$weeklyWorkoutCalories kcal", fontSize = 28.sp, fontWeight = FontWeight.Light, color = accent)
+                    Text("${weeklyWorkouts.size} workouts recorded", color = AppMuted, fontSize = 11.sp)
+                }
+
+                CardSurface {
+                    Text("Workout history", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    if (workouts.isEmpty()) EmptyHint("No workouts recorded yet.")
+                    workouts.take(10).forEach { item ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                            Text(item.label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                "${item.date} · ${(item.durationMs / 60_000.0).roundToInt()} min · ${item.calories} kcal",
+                                color = AppMuted, fontSize = 11.sp
+                            )
+                        }
+                        Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                    }
+                }
             }
             "Breathing" -> {
                 val phase = ((breathSeconds % 12L) / 4L).toInt()
