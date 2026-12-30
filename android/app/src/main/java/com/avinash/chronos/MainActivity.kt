@@ -128,6 +128,9 @@ import com.avinash.chronos.data.HabitItem
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.SleepItem
 import com.avinash.chronos.data.StopwatchResult
+import com.avinash.chronos.data.ReminderItem
+import com.avinash.chronos.data.HydrationSettings
+import com.avinash.chronos.reminders.ReminderScheduler
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
 import com.avinash.chronos.steps.StepTrackingService
@@ -182,6 +185,8 @@ private fun ChronosApp() {
     var events by remember { mutableStateOf(LocalStore.events(context)) }
     var workouts by remember { mutableStateOf(LocalStore.workouts(context)) }
     var sleepHistory by remember { mutableStateOf(LocalStore.sleepHistory(context)) }
+    var reminders by remember { mutableStateOf(LocalStore.reminders(context)) }
+    var hydrationSettings by remember { mutableStateOf(LocalStore.hydrationSettings(context)) }
     var tracking by remember { mutableStateOf(LocalStore.getBoolean(context, "tracking", false)) }
     var stepCount by remember { mutableLongStateOf(LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)) }
     var defaultTimerTone by remember { mutableStateOf(LocalStore.getString(context, "defaultTimerTone", "chime")) }
@@ -595,6 +600,34 @@ private fun ChronosApp() {
                                     sleepStart = 0L
                                     LocalStore.putLong(context, "sleepStart", 0L)
                                 }
+                            },
+                            reminders = reminders,
+                            hydrationSettings = hydrationSettings,
+                            onAddReminder = { item ->
+                                reminders = reminders + item
+                                LocalStore.saveReminders(context, reminders)
+                                ReminderScheduler.scheduleDaily(context, item)
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            },
+                            onDeleteReminder = { item ->
+                                ReminderScheduler.cancelDaily(context, item.id)
+                                reminders = reminders.filterNot { it.id == item.id }
+                                LocalStore.saveReminders(context, reminders)
+                            },
+                            onHydrationSettings = { enabled, interval ->
+                                hydrationSettings = if (enabled) HydrationSettings(
+                                    enabled = true,
+                                    intervalMinutes = interval,
+                                    nextAtMs = System.currentTimeMillis() + interval * 60_000L
+                                ) else HydrationSettings(enabled = false, intervalMinutes = interval)
+                                LocalStore.saveHydrationSettings(context, hydrationSettings)
+                                if (enabled) ReminderScheduler.scheduleHydration(context, hydrationSettings)
+                                else ReminderScheduler.cancelHydration(context)
+                                if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                         )
                         "Habits" -> HabitsTab(
