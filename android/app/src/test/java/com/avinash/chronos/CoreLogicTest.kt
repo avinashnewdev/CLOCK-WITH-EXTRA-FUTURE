@@ -145,4 +145,36 @@ class CoreLogicTest {
         assertEquals(null, CoreLogic.nextEventReminderAtMillis(event, now))
     }
 
+    @Test fun smartWakeRequiresRecentMotionInsideWindow() {
+        val target = 1_000_000L
+        assertEquals(true, CoreLogic.shouldSmartWakeFire(
+            nowMs = target - 10_000L,
+            scheduledAtMs = target,
+            lastMotionAtMs = target - 40_000L,
+            windowMinutes = 20
+        ))
+        assertEquals(false, CoreLogic.shouldSmartWakeFire(
+            nowMs = target - 10_000L,
+            scheduledAtMs = target,
+            lastMotionAtMs = target - 5L * 60_000L,
+            windowMinutes = 20
+        ))
+    }
+
+    @Test fun smartWakeFallsBackToOriginalAlarmTimeWithoutMotion() {
+        val target = 1_000_000L
+        assertEquals(false, CoreLogic.shouldSmartWakeFire(
+            nowMs = target - 60_000L,
+            scheduledAtMs = target,
+            lastMotionAtMs = 0L,
+            windowMinutes = 30
+        ))
+        assertEquals(true, CoreLogic.shouldSmartWakeFire(
+            nowMs = target,
+            scheduledAtMs = target,
+            lastMotionAtMs = 0L,
+            windowMinutes = 30
+        ))
+    }
+
 }
