@@ -165,21 +165,26 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
             val previous = previousLocation
             if (previous == null) {
                 appendRoutePoint(location)
+                previousLocation = location
             } else {
-                val acceptedDelta = CoreLogic.acceptedWalkDistanceDelta(
-                    previous.latitude, previous.longitude,
-                    location.latitude, location.longitude,
-                    location.accuracy
-                )
-                if (acceptedDelta > 0.0) {
-                    currentDistance += acceptedDelta
-                    val elapsed = android.os.SystemClock.elapsedRealtime()
-                    if (acceptedDelta >= 2.5 || elapsed - lastRoutePointElapsedMs >= ROUTE_SAMPLE_INTERVAL_MS) {
-                        appendRoutePoint(location)
+                // Keep the last trusted fix when a GPS jump exceeds the service's 80 m spike limit.
+                val rawDistance = previous.distanceTo(location)
+                if (rawDistance <= 80f) {
+                    val acceptedDelta = CoreLogic.acceptedWalkDistanceDelta(
+                        previous.latitude, previous.longitude,
+                        location.latitude, location.longitude,
+                        location.accuracy
+                    )
+                    if (acceptedDelta > 0.0) {
+                        currentDistance += acceptedDelta
+                        val elapsed = android.os.SystemClock.elapsedRealtime()
+                        if (acceptedDelta >= 2.5 || elapsed - lastRoutePointElapsedMs >= ROUTE_SAMPLE_INTERVAL_MS) {
+                            appendRoutePoint(location)
+                        }
                     }
+                    previousLocation = location
                 }
             }
-            previousLocation = location
         }
         persistSnapshot()
         updateNotification(
