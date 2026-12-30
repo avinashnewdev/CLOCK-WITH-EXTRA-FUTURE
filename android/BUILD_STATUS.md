@@ -22,14 +22,15 @@
 
 ## Build and test status
 
-- Previous CI build before the latest parity edits passed: [run #19](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/52736993639).
-- Latest changes must pass a fresh Android CI run before they are treated as build-verified.
+- Latest localization commit `e72c42b0c03aecf482bc397f515df8f4fb7f4259` passed Android CI run [#168](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/52763049051) on 30 December 2026.
+- Run #168 completed Kotlin/Compose compilation, unit tests, debug APK assembly and artifact upload successfully. The `chronos-debug-apk` artifact is 22,148,073 bytes, SHA-256 `78a4926e09d074ac36c30e0fecaa9bc568f1a90806f203e9327769fe1b2c5ce3`, and expires 13 January 2027.
+- Localization regression coverage includes Hinglish, English, unchanged unknown/user-entered content, dynamic progress percentages and reminder labels. This remains source-level/CI verification, not visual device acceptance.
 - A CI green build proves compilation/unit tests and debug APK assembly only. It does **not** prove real-device alarms, sensors, notifications, visual parity, or background behavior.
 - No final signed release APK/AAB is claimed.
 
 ## Still required
 
-See [FEATURE_STATUS.md](FEATURE_STATUS.md). Key remaining areas include advanced alarms and timers, calendar recurrence/reminders, native reminder scheduling, GPS walking sessions/reports, fitness and sleep schedules, full widget designer, settings/privacy parity, localization, visual comparison, emulator/physical-device testing, restore backup, release signing and public release.
+See [FEATURE_STATUS.md](FEATURE_STATUS.md). Key remaining areas include advanced alarms and timers, calendar recurrence/reminders, native reminder scheduling, GPS walking sessions/reports, fitness and sleep schedules, full widget designer, settings/privacy parity, remaining localization strings/toasts and dynamic labels, visual comparison, emulator/physical-device testing, restore backup, release signing and public release.
 
 
 ## Native parity progress — 30 December 2026
@@ -51,3 +52,12 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - GPS accuracy, step sensors, permissions, background service behavior, alarm delivery, notification restrictions and audio playback still need device/OEM verification.
 - Pixel-level comparison against the original HTML has not yet been completed.
 - Remaining major parity areas include full Fitness/profile metrics, GPS route map/report visuals, custom widget designer parity, world clocks, voice/weather behavior, remaining settings/localization, and release signing.
+
+
+## Hindi/English localization — 30 December 2026
+
+- Added a shared Compose language provider and translated Material3 text wrapper. Existing Settings selection remains persisted locally and now triggers recomposition across native screens and Compose dialogs.
+- Added the HTML prototype's English-to-Hinglish dictionary plus native-only labels (400+ translation entries), while preserving unknown strings and user-entered names.
+- Added five unit regression tests for both languages, unchanged user text, dynamic progress percentage and reminder labels.
+- Latest source commit: `e72c42b0c03aecf482bc397f515df8f4fb7f4259`; Android CI run #168 passed unit tests and debug APK assembly.
+- Remaining: Android Toast/system speech UI copy, unlisted/dynamic strings, launcher RemoteViews translation, accessibility semantics and actual on-device visual/language acceptance.
