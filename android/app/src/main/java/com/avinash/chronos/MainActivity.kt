@@ -405,6 +405,17 @@ private fun ChronosApp(
                 }
                 HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
                     healthConnectStatus = "Install or update Health Connect, then try again."
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setPackage("com.android.vending")
+                        data = Uri.parse(
+                            "market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding"
+                        )
+                        putExtra("overlay", true)
+                        putExtra("callerId", context.packageName)
+                    }
+                    runCatching { context.startActivity(installIntent) }.onFailure {
+                        healthConnectStatus = "Health Connect is missing or needs an update. Install it from Google Play."
+                    }
                 }
                 else -> {
                     healthConnectStatus = "Health Connect is not available on this Android device."
