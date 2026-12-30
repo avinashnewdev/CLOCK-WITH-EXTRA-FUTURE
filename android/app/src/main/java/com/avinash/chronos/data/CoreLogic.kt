@@ -29,6 +29,33 @@ object CoreLogic {
             (total - (if (index == 0) 0L else cumulativeTotalsMs[index - 1])).coerceAtLeast(0L)
         }
     
+    /** HTML-compatible MET calorie estimate: MET × body weight (kg) × duration (hours). */
+    fun estimateWorkoutCalories(weightKg: Double, durationMinutes: Double, met: Double): Int {
+        val safeWeight = weightKg.takeIf { it.isFinite() && it in 20.0..350.0 } ?: return 0
+        val safeMinutes = durationMinutes.takeIf { it.isFinite() && it > 0.0 } ?: return 0
+        val safeMet = met.takeIf { it.isFinite() && it in 1.0..20.0 } ?: return 0
+        return kotlin.math.round(safeMet * safeWeight * safeMinutes / 60.0).toInt().coerceAtLeast(0)
+    }
+
+    fun bmiValue(weightKg: Double, heightCm: Double): Double? {
+        if (!weightKg.isFinite() || !heightCm.isFinite() ||
+            weightKg !in 20.0..350.0 || heightCm !in 80.0..250.0
+        ) return null
+        val heightMeters = heightCm / 100.0
+        return weightKg / (heightMeters * heightMeters)
+    }
+
+    fun bmiCategory(bmi: Double): String = when {
+        !bmi.isFinite() || bmi <= 0.0 -> "Unavailable"
+        bmi < 18.5 -> "Underweight"
+        bmi < 25.0 -> "Normal"
+        bmi < 30.0 -> "Overweight"
+        else -> "Obese"
+    }
+
+    fun estimatedStepLengthCm(heightCm: Double): Double? =
+        if (heightCm.isFinite() && heightCm in 80.0..250.0) heightCm * 0.415 else null
+
     /** Haversine distance for GPS walk samples; ignores inaccurate fixes and teleport spikes. */
     fun acceptedWalkDistanceDelta(
         previousLatitude: Double,
