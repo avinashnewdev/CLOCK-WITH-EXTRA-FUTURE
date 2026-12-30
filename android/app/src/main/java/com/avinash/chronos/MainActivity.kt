@@ -130,6 +130,9 @@ import com.avinash.chronos.data.SleepItem
 import com.avinash.chronos.data.StopwatchResult
 import com.avinash.chronos.data.ReminderItem
 import com.avinash.chronos.data.HydrationSettings
+import com.avinash.chronos.data.SleepScheduleSettings
+import com.avinash.chronos.sleep.SleepScheduleScheduler
+import com.avinash.chronos.sleep.SleepSoundService
 import com.avinash.chronos.reminders.ReminderScheduler
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
@@ -188,6 +191,8 @@ private fun ChronosApp() {
     var events by remember { mutableStateOf(LocalStore.events(context)) }
     var workouts by remember { mutableStateOf(LocalStore.workouts(context)) }
     var sleepHistory by remember { mutableStateOf(LocalStore.sleepHistory(context)) }
+    var sleepSettings by remember { mutableStateOf(LocalStore.sleepSchedule(context)) }
+    var sleepSoundPlaying by remember { mutableStateOf(false) }
     var reminders by remember { mutableStateOf(LocalStore.reminders(context)) }
     var hydrationSettings by remember { mutableStateOf(LocalStore.hydrationSettings(context)) }
     var tracking by remember { mutableStateOf(LocalStore.getBoolean(context, "tracking", false)) }
@@ -586,6 +591,48 @@ private fun ChronosApp() {
                             },
                             sleepStart = sleepStart,
                             sleepHistory = sleepHistory,
+                            sleepSettings = sleepSettings,
+                            nightMode = nightMode,
+                            onNightMode = { nightMode = it },
+                            onSaveSleepSettings = { settings ->
+                                sleepSettings = settings
+                                LocalStore.saveSleepSchedule(context, settings)
+                                SleepScheduleScheduler.schedule(context, settings)
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            },
+                            onCreateWakeAlarm = { time ->
+                                val parts = time.split(":")
+                                val hour = parts.getOrNull(0)?.toIntOrNull() ?: 6
+                                val minute = parts.getOrNull(1)?.toIntOrNull() ?: 30
+                                if (!AlarmScheduler.canSchedule(context)) {
+                                    AlarmScheduler.requestPermission(context)
+                                    Toast.makeText(context, "Allow exact alarms before adding the wake-up alarm", Toast.LENGTH_LONG).show()
+                                } else {
+                                    val wakeAlarm = AlarmItem(
+                                        hour = hour, minute = minute, label = "Sleep wake-up",
+                                        repeat = "daily", tone = "rise", vibration = true,
+                                        smartWakeMinutes = 20, snoozeMinutes = 5, autoStopMinutes = 10
+                                    )
+                                    val existing = alarms.firstOrNull { it.label == "Sleep wake-up" }
+                                    if (existing == null) addAlarm(context, wakeAlarm, alarms) { alarms = it }
+                                    else updateAlarm(context, wakeAlarm.copy(id = existing.id), alarms) { alarms = it }
+                                    Toast.makeText(context, "Daily wake-up alarm saved", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            sleepSoundPlaying = sleepSoundPlaying,
+                            onSleepSoundStart = { kind, minutes ->
+                                val intent = Intent(context, SleepSoundService::class.java)
+                                    .putExtra(SleepSoundService.EXTRA_KIND, kind)
+                                    .putExtra(SleepSoundService.EXTRA_MINUTES, minutes)
+                                ContextCompat.startForegroundService(context, intent)
+                                sleepSoundPlaying = true
+                            },
+                            onSleepSoundStop = {
+                                SleepSoundService.stop(context)
+                                sleepSoundPlaying = false
+                            },
                             onSleepStart = {
                                 sleepStart = System.currentTimeMillis()
                                 LocalStore.putLong(context, "sleepStart", sleepStart)
