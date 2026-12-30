@@ -29,6 +29,27 @@ object CoreLogic {
             (total - (if (index == 0) 0L else cumulativeTotalsMs[index - 1])).coerceAtLeast(0L)
         }
     
+    /** Haversine distance for GPS walk samples; ignores inaccurate fixes and teleport spikes. */
+    fun acceptedWalkDistanceDelta(
+        previousLatitude: Double,
+        previousLongitude: Double,
+        latitude: Double,
+        longitude: Double,
+        accuracyMeters: Float
+    ): Double {
+        if (!accuracyMeters.isFinite() || accuracyMeters > 35f) return 0.0
+        val earthRadius = 6_371_000.0
+        val lat1 = Math.toRadians(previousLatitude)
+        val lat2 = Math.toRadians(latitude)
+        val deltaLat = Math.toRadians(latitude - previousLatitude)
+        val deltaLon = Math.toRadians(longitude - previousLongitude)
+        val a = kotlin.math.sin(deltaLat / 2) * kotlin.math.sin(deltaLat / 2) +
+            kotlin.math.cos(lat1) * kotlin.math.cos(lat2) *
+            kotlin.math.sin(deltaLon / 2) * kotlin.math.sin(deltaLon / 2)
+        val distance = 2 * earthRadius * kotlin.math.asin(kotlin.math.sqrt(a.coerceIn(0.0, 1.0)))
+        return if (distance in 0.5..80.0) distance else 0.0
+    }
+
     /** Smart wake only fires early when real step activity is recent and inside the configured window. */
     fun shouldSmartWakeFire(
         nowMs: Long,
