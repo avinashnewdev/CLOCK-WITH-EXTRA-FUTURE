@@ -123,6 +123,25 @@ data class StopwatchResult(
     val worstLapMs: Long? get() = lapSplitsMs.takeIf { it.size > 1 }?.maxOrNull()
 }
 
+data class WalkSessionSnapshot(
+    val active: Boolean = false,
+    val paused: Boolean = false,
+    val startedAtMs: Long = 0L,
+    val elapsedMs: Long = 0L,
+    val distanceMeters: Double = 0.0,
+    val steps: Long = 0L
+)
+
+data class WalkHistoryItem(
+    val id: Long = System.currentTimeMillis(),
+    val startedAtMs: Long,
+    val finishedAtMs: Long,
+    val elapsedMs: Long,
+    val distanceMeters: Double,
+    val steps: Long,
+    val calories: Double
+)
+
 data class SleepScheduleSettings(
     val bedtime: String = "23:00",
     val wakeTime: String = "06:30",
@@ -334,6 +353,44 @@ object LocalStore {
     fun saveWorkouts(context: Context, list: List<WorkoutItem>) = encode(context, "workouts", list.map { w ->
         JSONObject().put("id", w.id).put("type", w.type).put("durationMinutes", w.durationMinutes)
             .put("calories", w.calories).put("date", w.date)
+    })
+
+    fun walkSnapshot(context: Context) = WalkSessionSnapshot(
+        active = getBoolean(context, "walkActive", false),
+        paused = getBoolean(context, "walkPaused", false),
+        startedAtMs = getLong(context, "walkStartedAtMs", 0L),
+        elapsedMs = getLong(context, "walkElapsedMs", 0L) +
+            if (getBoolean(context, "walkActive", false) && !getBoolean(context, "walkPaused", false)) {
+                (android.os.SystemClock.elapsedRealtime() - getLong(context, "walkSegmentStartElapsed", 0L)).coerceAtLeast(0L)
+            } else 0L,
+        distanceMeters = getLong(context, "walkDistanceCm", 0L) / 100.0,
+        steps = getLong(context, "walkSteps", 0L)
+    )
+    fun saveWalkSnapshot(context: Context, value: WalkSessionSnapshot, segmentStartElapsed: Long = 0L) {
+        putBoolean(context, "walkActive", value.active)
+        putBoolean(context, "walkPaused", value.paused)
+        putLong(context, "walkStartedAtMs", value.startedAtMs)
+        putLong(context, "walkElapsedMs", value.elapsedMs)
+        putLong(context, "walkSegmentStartElapsed", segmentStartElapsed)
+        putLong(context, "walkDistanceCm", (value.distanceMeters * 100.0).toLong())
+        putLong(context, "walkSteps", value.steps)
+    }
+    fun walkHistory(context: Context): List<WalkHistoryItem> = decode(context, "walkHistory") { a ->
+        WalkHistoryItem(
+            id = a.optLong("id"),
+            startedAtMs = a.optLong("startedAtMs"),
+            finishedAtMs = a.optLong("finishedAtMs"),
+            elapsedMs = a.optLong("elapsedMs"),
+            distanceMeters = a.optDouble("distanceMeters"),
+            steps = a.optLong("steps"),
+            calories = a.optDouble("calories")
+        )
+    }
+    fun saveWalkHistory(context: Context, history: List<WalkHistoryItem>) = encode(context, "walkHistory", history.take(100).map { item ->
+        JSONObject().put("id", item.id).put("startedAtMs", item.startedAtMs)
+            .put("finishedAtMs", item.finishedAtMs).put("elapsedMs", item.elapsedMs)
+            .put("distanceMeters", item.distanceMeters).put("steps", item.steps)
+            .put("calories", item.calories)
     })
 
     fun sleepSchedule(context: Context) = SleepScheduleSettings(
