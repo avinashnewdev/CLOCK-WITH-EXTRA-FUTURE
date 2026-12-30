@@ -79,4 +79,34 @@ class CoreLogicTest {
         assertEquals(-1, CoreLogic.completeTimer(timer, 1_000_000L).repeatRemaining)
     }
 
+    @Test fun pomodoroWorkCompletesIntoFiveMinuteBreak() {
+        val work = TimerItem(
+            id = 10L, label = "Focus · Work", durationMs = 25L * 60_000L,
+            repeatRemaining = -1, focusMode = true, focusPhase = "work",
+            focusWorkMinutes = 25, focusCycles = 0
+        )
+        val next = CoreLogic.completeTimer(work, 2_000_000L)
+        assertEquals(true, next.running)
+        assertEquals("break", next.focusPhase)
+        assertEquals("Focus · Break", next.label)
+        assertEquals(5L * 60_000L, next.durationMs)
+        assertEquals(2_300_000L, next.endAtMs)
+        assertEquals(1, next.focusCycles)
+    }
+
+    @Test fun pomodoroBreakCompletesIntoSelectedWorkDuration() {
+        val pause = TimerItem(
+            id = 11L, label = "Focus · Break", durationMs = 5L * 60_000L,
+            repeatRemaining = -1, focusMode = true, focusPhase = "break",
+            focusWorkMinutes = 50, focusCycles = 2
+        )
+        val next = CoreLogic.completeTimer(pause, 3_000_000L)
+        assertEquals(true, next.running)
+        assertEquals("work", next.focusPhase)
+        assertEquals("Focus · Work", next.label)
+        assertEquals(50L * 60_000L, next.durationMs)
+        assertEquals(6_000_000L, next.endAtMs)
+        assertEquals(2, next.focusCycles)
+    }
+
 }
