@@ -133,6 +133,7 @@ class StepTrackingService : Service(), SensorEventListener {
         recentStepEvents.clear()
         if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
         LocalStore.putString(this, "step_activity_state", "idle")
+        LocalStore.putBoolean(this, "step_detector_available", false)
         super.onDestroy()
     }
 
