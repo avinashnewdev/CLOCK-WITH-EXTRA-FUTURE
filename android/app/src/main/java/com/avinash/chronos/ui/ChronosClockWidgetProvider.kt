@@ -173,7 +173,7 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                     secondary = cities.take(2).joinToString(" · ") { worldCityName(it) }
                 }
                 else -> {
-                    primary = SimpleDateFormat(clock12, Locale.getDefault()).format(Date(now))
+                    primary = SimpleDateFormat(configuredClockPattern, Locale.getDefault()).format(Date(now))
                 }
             }
 
