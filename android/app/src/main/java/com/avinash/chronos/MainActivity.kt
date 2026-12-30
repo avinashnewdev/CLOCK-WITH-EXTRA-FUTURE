@@ -810,8 +810,8 @@ private fun ClockTab(
                 val lapSplits = stopwatchLaps.mapIndexed { index, total ->
                     CoreLogic.stopwatchLapSplits(stopwatchLaps)[index]
                 }
-                val bestLap = lapSplits.minOrNull()
-                val worstLap = lapSplits.maxOrNull()
+                val bestLap = lapSplits.takeIf { it.size > 1 }?.minOrNull()
+                val worstLap = lapSplits.takeIf { it.size > 1 }?.maxOrNull()
                 CardSurface {
                     Text("Stopwatch", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Text(formatStopwatch(stopwatchElapsed), fontSize = 48.sp, fontWeight = FontWeight.Light,
@@ -831,6 +831,9 @@ private fun ClockTab(
                 }
                 CardSurface {
                     Text("Lap details", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    if (lapSplits.size > 1) {
+                        Text("Average lap · ${formatStopwatch(lapSplits.average().toLong())}", color = AppMuted, fontSize = 11.sp)
+                    }
                     if (stopwatchLaps.isEmpty()) EmptyHint("Lap times will appear here.")
                     stopwatchLaps.forEachIndexed { index, total ->
                         val split = lapSplits[index]
