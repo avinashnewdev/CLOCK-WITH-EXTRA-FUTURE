@@ -267,8 +267,10 @@ class AlarmRingService : Service() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setFullScreenIntent(screen, true)
-            .apply { if (allowSnooze) addAction(android.R.drawable.ic_media_pause, "Snooze", snoozeIntent) }
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop)
+            .apply {
+                if (allowSnooze) addAction(android.R.drawable.ic_media_pause, "Snooze", snoozeIntent)
+                if (challenge == "none") addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop)
+            }
             .build()
     }
 
