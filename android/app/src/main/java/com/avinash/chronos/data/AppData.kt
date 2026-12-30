@@ -61,6 +61,16 @@ data class WorkoutItem(
     val date: String = LocalDate.now().toString()
 )
 
+data class StopwatchResult(
+    val id: Long = System.currentTimeMillis(),
+    val elapsedMs: Long,
+    val lapSplitsMs: List<Long> = emptyList(),
+    val savedAtMs: Long = System.currentTimeMillis()
+) {
+    val bestLapMs: Long? get() = lapSplitsMs.minOrNull()
+    val worstLapMs: Long? get() = lapSplitsMs.maxOrNull()
+}
+
 data class SleepItem(
     val id: Long = System.currentTimeMillis(),
     val startAtMs: Long,
@@ -152,6 +162,34 @@ object LocalStore {
             .put("durationMinutes", s.durationMinutes)
     })
 
+    fun stopwatchHistory(context: Context): List<StopwatchResult> = decode(context, "stopwatchHistory") { a ->
+        val laps = a.optJSONArray("lapSplitsMs") ?: JSONArray()
+        StopwatchResult(
+            id = a.optLong("id"),
+            elapsedMs = a.optLong("elapsedMs"),
+            lapSplitsMs = (0 until laps.length()).map { laps.optLong(it) },
+            savedAtMs = a.optLong("savedAtMs")
+        )
+    }
+    fun saveStopwatchHistory(context: Context, list: List<StopwatchResult>) = encode(context, "stopwatchHistory", list.map { result ->
+        val laps = JSONArray(); result.lapSplitsMs.forEach(laps::put)
+        JSONObject().put("id", result.id).put("elapsedMs", result.elapsedMs)
+            .put("lapSplitsMs", laps).put("savedAtMs", result.savedAtMs)
+    })
+    fun stopwatchDraftElapsed(context: Context) = getLong(context, "stopwatchDraftElapsed", 0L)
+    fun stopwatchDraftLaps(context: Context): List<Long> = try {
+        val array = JSONArray(getString(context, "stopwatchDraftLaps", "[]"))
+        (0 until array.length()).map { array.optLong(it) }
+    } catch (_: Exception) { emptyList() }
+    fun saveStopwatchDraft(context: Context, elapsedMs: Long, lapTotalsMs: List<Long>) {
+        putLong(context, "stopwatchDraftElapsed", elapsedMs)
+        val array = JSONArray(); lapTotalsMs.forEach(array::put)
+        putString(context, "stopwatchDraftLaps", array.toString())
+    }
+    fun clearStopwatchDraft(context: Context) {
+        prefs(context).edit().remove("stopwatchDraftElapsed").remove("stopwatchDraftLaps").apply()
+    }
+
     fun reset(context: Context) { prefs(context).edit().clear().apply() }
     fun exportJson(context: Context): String = JSONObject().apply {
         put("schemaVersion", 1)
@@ -162,6 +200,7 @@ object LocalStore {
         put("events", JSONArray(getString(context, "events", "[]")))
         put("workouts", JSONArray(getString(context, "workouts", "[]")))
         put("sleepHistory", JSONArray(getString(context, "sleepHistory", "[]")))
+        put("stopwatchHistory", JSONArray(getString(context, "stopwatchHistory", "[]")))
     }.toString(2)
 
     private inline fun <T> decode(context: Context, key: String, transform: (JSONObject) -> T): List<T> {
