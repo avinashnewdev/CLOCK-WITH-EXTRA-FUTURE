@@ -26,6 +26,26 @@ object CoreLogic {
             (total - (if (index == 0) 0L else cumulativeTotalsMs[index - 1])).coerceAtLeast(0L)
         }
     
+    /** Computes the next persisted timer state when its deadline is delivered. */
+    fun completeTimer(timer: TimerItem, nowMs: Long): TimerItem {
+        val repeatsAgain = timer.repeatRemaining != 0
+        val repeatsLeft = when {
+            timer.repeatRemaining == -1 -> -1
+            timer.repeatRemaining > 0 -> timer.repeatRemaining - 1
+            else -> 0
+        }
+        return if (repeatsAgain) {
+            timer.copy(
+                running = true,
+                endAtMs = nowMs + timer.durationMs,
+                remainingMs = timer.durationMs,
+                repeatRemaining = repeatsLeft
+            )
+        } else {
+            timer.copy(running = false, endAtMs = 0L, remainingMs = 0L)
+        }
+    }
+    
     /** Mirrors the HTML habit streak and rolling 30-day completion calculation. */
     fun habitStreakStats(
         completedDays: Set<String>,
