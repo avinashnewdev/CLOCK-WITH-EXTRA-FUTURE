@@ -885,7 +885,7 @@ private fun ClockTab(
     fullScreen: Boolean, onFullScreen: () -> Unit, nightMode: Boolean, onNightMode: () -> Unit,
     weatherCity: String, onWeatherCity: (String) -> Unit, weatherText: String, weatherBusy: Boolean,
     onWeather: () -> Unit, onVoice: () -> Unit,
-    alarms: List<AlarmItem>, onAddAlarm: () -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
+    alarms: List<AlarmItem>, onAddAlarm: () -> Unit, onEditAlarm: (AlarmItem) -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
     onDeleteAlarm: (AlarmItem) -> Unit, onSkipAlarm: (AlarmItem) -> Unit,
     timers: List<TimerItem>,
     timerHours: String, onTimerHours: (String) -> Unit,
@@ -968,12 +968,26 @@ private fun ClockTab(
                             Column(Modifier.weight(1f)) {
                                 Text("%02d:%02d".format(item.hour, item.minute), fontSize = 30.sp, fontWeight = FontWeight.Light)
                                 Text(item.label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
-                                Text(item.repeat.replaceFirstChar { it.uppercase() } + if (item.skipNext) " · Next skipped" else "", fontSize = 11.sp, color = AppMuted)
+                                Text(
+                                    (when (item.repeat) {
+                                        "daily" -> "Daily"
+                                        "date" -> "Once · ${item.date}"
+                                        "weekdays" -> "Weekdays"
+                                        "custom" -> "Custom days"
+                                        else -> "Once"
+                                    }) + if (item.skipNext) " · Next skipped" else "",
+                                    fontSize = 11.sp, color = AppMuted
+                                )
+                                Text(
+                                    "${item.tone.replaceFirstChar { it.uppercase() }} · ${if (item.vibration) "Vibration" else "No vibration"} · ${item.challenge}",
+                                    fontSize = 10.sp, color = AppMuted
+                                )
                             }
                             Switch(checked = item.enabled, onCheckedChange = { onToggleAlarm(item) })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { onSkipAlarm(item) }) { Text("Skip next", color = accent) }
+                            TextButton(onClick = { onSkipAlarm(item) }) { Text(if (item.skipNext) "Cancel skip" else "Skip next", color = accent) }
+                            TextButton(onClick = { onEditAlarm(item) }) { Text("Edit", color = accent) }
                             TextButton(onClick = { onDeleteAlarm(item) }) { Text("Delete", color = accent) }
                         }
                     }
