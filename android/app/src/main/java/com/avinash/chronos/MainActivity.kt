@@ -168,6 +168,21 @@ private val DarkBg = Color(0xFF121211)
 private val DarkSurface = Color(0xFF1C1C1B)
 private val DarkInk = Color(0xFFF3F2EE)
 
+private val WorldCityOptions = listOf(
+    "Pune" to "Asia/Kolkata",
+    "London" to "Europe/London",
+    "New York" to "America/New_York",
+    "Tokyo" to "Asia/Tokyo",
+    "Sydney" to "Australia/Sydney",
+    "Dubai" to "Asia/Dubai",
+    "Berlin" to "Europe/Berlin",
+    "Singapore" to "Asia/Singapore"
+)
+
+private fun worldCityName(zone: String): String =
+    WorldCityOptions.firstOrNull { it.second == zone }?.first
+        ?: zone.substringAfterLast('/').replace('_', ' ')
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -267,7 +282,7 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
     var weatherText by remember { mutableStateOf("Weather has not been loaded") }
     var weatherBusy by remember { mutableStateOf(false) }
     var worldInput by remember { mutableStateOf("") }
-    var worldCities by remember { mutableStateOf(listOf("Asia/Kolkata", "Europe/London", "America/New_York", "Asia/Tokyo")) }
+    var worldCities by remember { mutableStateOf(LocalStore.worldCities(context)) }
     var newHabitName by remember { mutableStateOf("") }
     var newEventName by remember { mutableStateOf("") }
     var eventDate by remember { mutableStateOf(LocalDate.now().toString()) }
@@ -569,12 +584,18 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
                                 LocalStore.saveStopwatchHistory(context, emptyList())
                             },
                             worldInput = worldInput, onWorldInput = { worldInput = it },
-                            worldCities = worldCities, onAddWorld = {
-                                val key = ZoneId.getAvailableZoneIds().firstOrNull { it.equals(worldInput.trim(), true) || it.endsWith("/${worldInput.trim()}", true) }
-                                if (key != null && key !in worldCities) worldCities = worldCities + key
-                                else if (key == null) Toast.makeText(context, "Use a city time-zone such as Europe/Paris", Toast.LENGTH_SHORT).show()
+                            worldCities = worldCities,
+                            onAddWorld = { zone ->
+                                if (zone !in worldCities && worldCities.size < WorldCityOptions.size) {
+                                    worldCities = worldCities + zone
+                                    LocalStore.saveWorldCities(context, worldCities)
+                                }
                                 worldInput = ""
-                            }, onRemoveWorld = { worldCities = worldCities - it }
+                            },
+                            onRemoveWorld = { zone ->
+                                worldCities = worldCities - zone
+                                LocalStore.saveWorldCities(context, worldCities)
+                            }
                         )
                         "Calendar" -> CalendarTab(
                             events = events,
@@ -1165,7 +1186,7 @@ private fun ClockTab(
     onStopwatchReset: () -> Unit, onStopwatchStopSave: () -> Unit, onStopwatchShare: () -> Unit,
     onClearStopwatchHistory: () -> Unit,
     worldInput: String, onWorldInput: (String) -> Unit, worldCities: List<String>,
-    onAddWorld: () -> Unit, onRemoveWorld: (String) -> Unit
+    onAddWorld: (String) -> Unit, onRemoveWorld: (String) -> Unit
 ) {
     val pages = listOf("Clock", "Alarm", "Timer", "Stopwatch", "World")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
@@ -1454,23 +1475,75 @@ private fun ClockTab(
                 }
             }
             "World" -> {
+                val query = worldInput.trim()
+                val suggestions = WorldCityOptions.filter { (city, zone) ->
+                    zone !in worldCities && (
+                        query.isBlank() ||
+                        city.contains(query, ignoreCase = true) ||
+                        zone.contains(query, ignoreCase = true)
+                    )
+                }
                 CardSurface {
                     Text("World clock", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(value = worldInput, onValueChange = onWorldInput, label = { Text("City or IANA time zone") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    PrimaryButton("Add city", accent, onClick = onAddWorld)
-                    Text("Use a time-zone ID, for example Europe/Paris or Asia/Singapore.", fontSize = 11.sp, color = AppMuted)
+                    OutlinedTextField(
+                        value = worldInput,
+                        onValueChange = onWorldInput,
+                        label = { Text("Search city") },
+                        placeholder = { Text("Pune, London, New York...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Supported cities", color = AppMuted, fontSize = 11.sp)
+                    if (suggestions.isEmpty()) {
+                        EmptyHint(if (worldCities.size >= WorldCityOptions.size) "All supported cities are added." else "No matching city in the supported list.")
+                    } else {
+                        suggestions.forEach { (city, zone) ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onAddWorld(zone) }.padding(vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(city, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                    Text(zone, color = AppMuted, fontSize = 10.sp)
+                                }
+                                TextButton(onClick = { onAddWorld(zone) }) { Text("Add", color = accent) }
+                            }
+                            Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .06f))
+                        }
+                    }
+                    Text("Times use Android's current time-zone rules, including daylight-saving changes.",
+                        fontSize = 10.sp, color = AppMuted)
                 }
+                if (worldCities.isEmpty()) EmptyHint("Add a city to start your world clock.")
                 worldCities.forEach { zone ->
-                    val local = runCatching { java.time.ZonedDateTime.now(ZoneId.of(zone)) }.getOrNull()
+                    val instant = java.time.Instant.ofEpochMilli(now)
+                    val cityTime = runCatching { java.time.ZonedDateTime.ofInstant(instant, ZoneId.of(zone)) }.getOrNull()
+                    val localTime = java.time.ZonedDateTime.ofInstant(instant, ZoneId.systemDefault())
+                    val offsetHours = cityTime?.let {
+                        (it.offset.totalSeconds - localTime.offset.totalSeconds) / 3600.0
+                    } ?: 0.0
+                    val offsetLabel = if (offsetHours % 1.0 == 0.0) {
+                        String.format(Locale.getDefault(), "%+.0f h", offsetHours)
+                    } else {
+                        String.format(Locale.getDefault(), "%+.1f h", offsetHours)
+                    }
+                    val isDay = cityTime?.hour?.let { it in 6..17 } ?: false
                     CardSurface {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(zone.substringAfterLast('/').replace('_', ' '), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text(worldCityName(zone), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${if (isDay) "Day" else "Night"} · $offsetLabel vs local time",
+                                    color = AppMuted, fontSize = 11.sp
+                                )
                                 Text(zone, color = AppMuted, fontSize = 10.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(local?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "--:--", fontSize = 25.sp, fontWeight = FontWeight.Light)
-                                Text(local?.format(DateTimeFormatter.ofPattern("EEE, d MMM")) ?: "", color = AppMuted, fontSize = 10.sp)
+                                Text(cityTime?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "--:--",
+                                    fontSize = 25.sp, fontWeight = FontWeight.Light)
+                                Text(cityTime?.format(DateTimeFormatter.ofPattern("EEE, d MMM")) ?: "",
+                                    color = AppMuted, fontSize = 10.sp)
                             }
                             TextButton(onClick = { onRemoveWorld(zone) }) { Text("×", color = accent, fontSize = 20.sp) }
                         }
