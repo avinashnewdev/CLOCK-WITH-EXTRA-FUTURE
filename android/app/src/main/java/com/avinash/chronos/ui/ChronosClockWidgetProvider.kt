@@ -211,7 +211,6 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_root, "setBackgroundColor", Color.TRANSPARENT)
             views.setImageViewBitmap(R.id.widget_background, backgroundBitmap)
             views.setViewVisibility(R.id.widget_background, View.VISIBLE)
-            backgroundBitmap.recycle()
             views.setInt(
                 R.id.widget_content,
                 "setOrientation",
