@@ -8,9 +8,11 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.Bundle
@@ -105,11 +107,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -2356,20 +2360,383 @@ private fun HabitsTab(
 }
 
 @Composable
-private fun WidgetsTab(onAdd: () -> Unit) {
+private fun WidgetsTab(
+    widgets: List<WidgetDesignItem>,
+    nowMs: Long,
+    stepCount: Long,
+    goal: Int,
+    alarms: List<AlarmItem>,
+    timers: List<TimerItem>,
+    stopwatchElapsed: Long,
+    weatherText: String,
+    worldCities: List<String>,
+    heightCm: String,
+    onWidgetsChange: (List<WidgetDesignItem>) -> Unit,
+    onTapAction: (String) -> Unit,
+    onAddNative: () -> Unit
+) {
     val accent = MaterialTheme.colorScheme.primary
+    val types = listOf(
+        "digital" to "Digital clock", "analog" to "Analog clock", "date" to "Date",
+        "clockdate" to "Clock + Date", "clockwx" to "Clock + Weather", "alarm" to "Next alarm",
+        "timer" to "Timer countdown", "stopwatch" to "Stopwatch", "steps" to "Step counter",
+        "fitness" to "Steps + KM", "battery" to "Battery", "world" to "World clock"
+    )
+    val palette = listOf("#FFFFFF", "#F7F6F3", "#151515", "#252525", "#ECEBE7", "#DDE8E0", "#E8E2F2", "#F2601F")
+    var newType by remember { mutableStateOf("digital") }
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+    val selected = widgets.firstOrNull { it.id == selectedId } ?: widgets.firstOrNull()
+    val batteryIntent = remember { runCatching { LocalContext.current.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull() }
+    val batteryLevel = batteryIntent?.let {
+        val level = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+    }
+    fun changeSelected(transform: (WidgetDesignItem) -> WidgetDesignItem) {
+        val current = selected ?: return
+        onWidgetsChange(widgets.map { if (it.id == current.id) transform(it) else it })
+    }
+    val timePattern = if (selected?.format24Hour == true) {
+        if (selected.showSeconds) "HH:mm:ss" else "HH:mm"
+    } else {
+        if (selected?.showSeconds == true) "hh:mm:ss a" else "hh:mm a"
+    }
+    val timeText = java.text.SimpleDateFormat(timePattern, Locale.getDefault()).format(java.util.Date(nowMs))
+    val dateText = java.text.SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(java.util.Date(nowMs))
+    val background = selected?.let {
+        runCatching { Color(android.graphics.Color.parseColor(it.background)) }.getOrDefault(Color.White)
+    } ?: Color.White
+    val foreground = selected?.let {
+        runCatching { Color(android.graphics.Color.parseColor(it.textColor)) }.getOrDefault(Color.DarkGray)
+    } ?: Color.DarkGray
+    val borderColor = selected?.let {
+        runCatching { Color(android.graphics.Color.parseColor(it.borderColor)) }.getOrDefault(Color.Black)
+    } ?: Color.Black
+    val typeLabel = selected?.let { item -> types.firstOrNull { it.first == item.type }?.second ?: item.type } ?: ""
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         CardSurface {
-            Text("Home-screen widgets", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Text("A native digital clock widget is included. Add it from your Android launcher’s widget picker.", fontSize = 13.sp, color = AppMuted)
-            PrimaryButton("Open widget picker", accent, onClick = onAdd)
+            Text("Widgets · customization", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text("Create separate designs and keep each widget's settings independent.", color = AppMuted, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("New widget type", color = AppMuted, fontSize = 11.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        types.forEach { (key, label) -> FilterChip(label, newType == key, accent) { newType = key } }
+                    }
+                }
+            }
+            PrimaryButton("Add new widget", accent, onClick = {
+                val id = (widgets.maxOfOrNull { it.id } ?: 0L) + 1L
+                val item = WidgetDesignItem(id = id, type = newType)
+                onWidgetsChange(widgets + item)
+                selectedId = id
+            })
         }
+
         CardSurface {
-            Text("Clock widget preview", fontSize = 14.sp, color = AppMuted)
-            Text(java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date()), fontSize = 40.sp, fontWeight = FontWeight.Light)
-            Text(java.text.SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(java.util.Date()), fontSize = 12.sp, color = AppMuted)
+            Text("Saved designs", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            if (widgets.isEmpty()) EmptyHint("No widget designs yet. Add your first design above.")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                widgets.forEach { item ->
+                    FilterChip("#${item.id} · ${types.firstOrNull { it.first == item.type }?.second ?: item.type}",
+                        selected?.id == item.id, accent) { selectedId = item.id }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        selected?.let { current ->
+                            val id = (widgets.maxOfOrNull { it.id } ?: 0L) + 1L
+                            onWidgetsChange(widgets + current.copy(id = id))
+                            selectedId = id
+                        }
+                    },
+                    enabled = selected != null,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Duplicate") }
+                OutlinedButton(
+                    onClick = {
+                        selected?.let { current ->
+                            val remaining = widgets.filterNot { it.id == current.id }
+                            onWidgetsChange(remaining)
+                            selectedId = remaining.firstOrNull()?.id
+                        }
+                    },
+                    enabled = selected != null,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Delete") }
+            }
         }
-        Text("The original web designer offers multiple styles. Per-instance visual customization and the other widget types are still pending in native Android.", fontSize = 11.sp, color = AppMuted)
+
+        if (selected != null) {
+            val item = selected
+            val previewWidth = when (item.size) { "S" -> 150.dp; "L" -> 286.dp; else -> 250.dp }
+            val previewHeight = when (item.size) { "S" -> 140.dp; "L" -> 190.dp; else -> 135.dp }
+            val weight = when (item.fontWeight) {
+                200 -> FontWeight.ExtraLight
+                300 -> FontWeight.Light
+                500 -> FontWeight.Medium
+                700 -> FontWeight.Bold
+                else -> FontWeight.Normal
+            }
+            val font = when (item.font) {
+                "Georgia" -> FontFamily.Serif
+                "monospace" -> FontFamily.Monospace
+                "system-ui" -> FontFamily.Default
+                else -> FontFamily.SansSerif
+            }
+            val showAnalog = item.type == "analog" ||
+                (item.design == "analog" && item.type in listOf("digital", "clockdate", "clockwx"))
+            val activeAlarm = alarms.filter { it.enabled }.minByOrNull { it.hour * 60 + it.minute }
+            val activeTimer = timers.firstOrNull { it.running }
+            val primaryText: String
+            val secondaryText: String
+            when (item.type) {
+                "digital", "analog" -> {
+                    primaryText = timeText
+                    secondaryText = if (item.showDate) dateText else ""
+                }
+                "date" -> {
+                    primaryText = java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date(nowMs))
+                    secondaryText = ""
+                }
+                "clockdate" -> {
+                    primaryText = timeText
+                    secondaryText = if (item.showDate) dateText else ""
+                }
+                "clockwx" -> {
+                    primaryText = timeText
+                    secondaryText = if (item.showWeather) weatherText else ""
+                }
+                "alarm" -> {
+                    primaryText = "Next alarm"
+                    secondaryText = activeAlarm?.let { "%02d:%02d · %s".format(it.hour, it.minute, it.label) } ?: "No alarm scheduled"
+                }
+                "timer" -> {
+                    primaryText = activeTimer?.let { formatCountdown((it.endAtMs - nowMs).coerceAtLeast(0L)) } ?: "No timer"
+                    secondaryText = activeTimer?.label ?: "No active timer"
+                }
+                "stopwatch" -> {
+                    primaryText = formatStopwatch(stopwatchElapsed)
+                    secondaryText = "Stopwatch"
+                }
+                "steps" -> {
+                    primaryText = stepCount.toString()
+                    secondaryText = "Daily goal · $goal"
+                }
+                "fitness" -> {
+                    val km = stepCount * (heightCm.toDoubleOrNull()?.let { it * 0.415 } ?: 70.55) / 100000.0
+                    primaryText = stepCount.toString()
+                    secondaryText = "${"%.2f".format(km)} km estimated"
+                }
+                "battery" -> {
+                    primaryText = batteryLevel?.let { "$it%" } ?: "Unavailable"
+                    secondaryText = "Phone battery"
+                }
+                "world" -> {
+                    primaryText = worldCities.take(3).joinToString("   ") { city ->
+                        val localTime = runCatching {
+                            java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMs), ZoneId.of(city))
+                                .format(DateTimeFormatter.ofPattern("HH:mm"))
+                        }.getOrDefault("--:--")
+                        "$city $localTime"
+                    }
+                    secondaryText = "World clock"
+                }
+                else -> {
+                    primaryText = timeText
+                    secondaryText = ""
+                }
+            }
+            val secondary = buildList {
+                if (secondaryText.isNotBlank()) add(secondaryText)
+                if (item.showSteps && item.type in listOf("digital", "analog", "date", "clockdate", "clockwx")) add("$stepCount steps")
+            }
+            CardSurface {
+                Text("Live preview · $typeLabel", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(
+                        Modifier.width(previewWidth).height(previewHeight)
+                            .shadow(if (item.shadow) 8.dp else 0.dp, RoundedCornerShape(item.radius.dp))
+                            .clip(RoundedCornerShape(item.radius.dp))
+                            .background(background.copy(alpha = item.backgroundAlpha.coerceIn(0, 100) / 100f))
+                            .then(if (item.borderWidth > 0) Modifier.border(item.borderWidth.dp, borderColor, RoundedCornerShape(item.radius.dp)) else Modifier)
+                            .clickable { onTapAction(item.tapAction) }
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (showAnalog) {
+                            WidgetAnalogFace(nowMs = nowMs, color = foreground, size = if (item.size == "S") 82.dp else 94.dp)
+                        } else {
+                            Text(
+                                primaryText,
+                                color = foreground,
+                                fontSize = (if (item.type == "date") item.fontSize * .6f else item.fontSize.toFloat()).sp,
+                                fontWeight = weight,
+                                fontFamily = font,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
+                            )
+                        }
+                        secondary.take(if (item.size == "S") 1 else 2).forEach { line ->
+                            Text(line, color = foreground.copy(alpha = .8f), fontSize = 11.sp, fontFamily = font, textAlign = TextAlign.Center, maxLines = 2)
+                        }
+                    }
+                }
+                Text("Tap action: ${item.tapAction} · Refresh: ${item.refresh}", color = AppMuted, fontSize = 10.sp)
+            }
+
+            CardSurface {
+                Text("Size & design", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("S", "M", "L").forEach { value -> FilterChip(value, item.size == value, accent) { changeSelected { it.copy(size = value) } } }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("digital" to "Digital", "analog" to "Analog").forEach { (value, label) ->
+                        FilterChip(label, item.design == value, accent) { changeSelected { it.copy(design = value) } }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("stack" to "Stack", "row" to "Row").forEach { (value, label) ->
+                        FilterChip(label, item.layout == value, accent) { changeSelected { it.copy(layout = value) } }
+                    }
+                }
+            }
+
+            CardSurface {
+                Text("Colors & transparency", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Background", fontSize = 11.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    palette.forEach { hex ->
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
+                                .then(if (item.background.equals(hex, true)) Modifier.border(2.dp, accent, CircleShape) else Modifier)
+                                .clickable { changeSelected { it.copy(background = hex) } }
+                        )
+                    }
+                }
+                Text("Text colour", fontSize = 11.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    palette.forEach { hex ->
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
+                                .then(if (item.textColor.equals(hex, true)) Modifier.border(2.dp, accent, CircleShape) else Modifier)
+                                .clickable { changeSelected { it.copy(textColor = hex) } }
+                        )
+                    }
+                }
+                Text("Border colour", fontSize = 11.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    palette.forEach { hex ->
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex)))
+                                .then(if (item.borderColor.equals(hex, true)) Modifier.border(2.dp, accent, CircleShape) else Modifier)
+                                .clickable { changeSelected { it.copy(borderColor = hex) } }
+                        )
+                    }
+                }
+                Text("Background opacity · ${item.backgroundAlpha}%", color = AppMuted, fontSize = 11.sp)
+                Slider(value = item.backgroundAlpha.toFloat(), onValueChange = { value -> changeSelected { it.copy(backgroundAlpha = value.roundToInt()) } }, valueRange = 0f..100f)
+            }
+
+            CardSurface {
+                Text("Typography & shape", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("Font", color = AppMuted, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Manrope", "Georgia", "monospace", "system-ui").forEach { value ->
+                        FilterChip(value, item.font == value, accent) { changeSelected { it.copy(font = value) } }
+                    }
+                }
+                Text("Font size · ${item.fontSize}", color = AppMuted, fontSize = 11.sp)
+                Slider(value = item.fontSize.toFloat(), onValueChange = { value -> changeSelected { it.copy(fontSize = value.roundToInt()) } }, valueRange = 20f..96f)
+                Text("Font weight", color = AppMuted, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(200 to "Light", 300 to "Regular", 500 to "Medium", 700 to "Bold").forEach { (value, label) ->
+                        FilterChip(label, item.fontWeight == value, accent) { changeSelected { it.copy(fontWeight = value) } }
+                    }
+                }
+                Text("Corner radius · ${item.radius}", color = AppMuted, fontSize = 11.sp)
+                Slider(value = item.radius.toFloat(), onValueChange = { value -> changeSelected { it.copy(radius = value.roundToInt()) } }, valueRange = 0f..48f)
+                Text("Border width · ${item.borderWidth}", color = AppMuted, fontSize = 11.sp)
+                Slider(value = item.borderWidth.toFloat(), onValueChange = { value -> changeSelected { it.copy(borderWidth = value.roundToInt()) } }, valueRange = 0f..4f, steps = 3)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Shadow")
+                    Switch(checked = item.shadow, onCheckedChange = { value -> changeSelected { it.copy(shadow = value) } })
+                }
+            }
+
+            CardSurface {
+                Text("Content & behavior", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                listOf(
+                    "Show date" to item.showDate,
+                    "Show seconds" to item.showSeconds,
+                    "24-hour format" to item.format24Hour,
+                    "Show weather" to item.showWeather,
+                    "Show steps" to item.showSteps
+                ).forEach { (label, checked) ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, fontSize = 13.sp)
+                        Switch(checked = checked, onCheckedChange = { value ->
+                            changeSelected { current ->
+                                when (label) {
+                                    "Show date" -> current.copy(showDate = value)
+                                    "Show seconds" -> current.copy(showSeconds = value)
+                                    "24-hour format" -> current.copy(format24Hour = value)
+                                    "Show weather" -> current.copy(showWeather = value)
+                                    else -> current.copy(showSteps = value)
+                                }
+                            }
+                        })
+                    }
+                }
+                Text("Tap action", color = AppMuted, fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("none" to "None", "alarm" to "Alarm", "timer" to "Timer", "sw" to "Stopwatch", "walk" to "Steps").forEach { (value, label) ->
+                        FilterChip(label, item.tapAction == value, accent) { changeSelected { it.copy(tapAction = value) } }
+                    }
+                }
+                Text("Refresh", color = AppMuted, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("sec" to "Every second", "min" to "Every minute").forEach { (value, label) ->
+                        FilterChip(label, item.refresh == value, accent) { changeSelected { it.copy(refresh = value) } }
+                    }
+                }
+            }
+        }
+
+        CardSurface {
+            Text("Android home-screen widget", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text("The launcher widget is a separate Android AppWidget. Add it from the launcher widget picker; preview designs above are saved independently in FITCLOCK.",
+                color = AppMuted, fontSize = 11.sp)
+            PrimaryButton("How to add", accent, onClick = onAddNative)
+        }
+    }
+}
+
+@Composable
+private fun WidgetAnalogFace(nowMs: Long, color: Color, size: androidx.compose.ui.unit.Dp) {
+    val date = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+    val hour = date.get(java.util.Calendar.HOUR).toFloat() + date.get(java.util.Calendar.MINUTE) / 60f
+    val minute = date.get(java.util.Calendar.MINUTE).toFloat() + date.get(java.util.Calendar.SECOND) / 60f
+    val second = date.get(java.util.Calendar.SECOND).toFloat()
+    Canvas(Modifier.size(size)) {
+        val center = androidx.compose.ui.geometry.Offset(this.size.width / 2f, this.size.height / 2f)
+        val radius = this.size.minDimension * .46f
+        drawCircle(color.copy(alpha = .35f), radius = radius, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+        fun hand(angle: Float, length: Float, stroke: Float, tint: Color) {
+            val radians = Math.toRadians((angle - 90f).toDouble())
+            val end = androidx.compose.ui.geometry.Offset(
+                center.x + kotlin.math.cos(radians).toFloat() * radius * length,
+                center.y + kotlin.math.sin(radians).toFloat() * radius * length
+            )
+            drawLine(tint, center, end, strokeWidth = stroke.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        hand(hour * 30f, .53f, 4f, color)
+        hand(minute * 6f, .76f, 2.5f, color)
+        hand(second * 6f, .88f, 1f, Color(0xFFF2601F))
+        drawCircle(color, radius = 3.dp.toPx(), center = center)
     }
 }
 
