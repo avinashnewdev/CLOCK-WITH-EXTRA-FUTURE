@@ -133,6 +133,11 @@ data class StopwatchResult(
     val worstLapMs: Long? get() = lapSplitsMs.takeIf { it.size > 1 }?.maxOrNull()
 }
 
+data class StepDayRecord(
+    val date: String,
+    val steps: Long
+)
+
 data class WalkSessionSnapshot(
     val active: Boolean = false,
     val paused: Boolean = false,
@@ -394,6 +399,43 @@ object LocalStore {
                 .put("type", session.type).put("label", session.label)
                 .put("met", session.met).put("startedAtMs", session.startedAtMs).toString())
         }
+    }
+
+    fun stepHistory(context: Context): List<StepDayRecord> = decode(context, "stepHistory") { a ->
+        StepDayRecord(a.optString("date"), a.optLong("steps"))
+    }.sortedByDescending { it.date }
+
+    fun saveStepHistory(context: Context, records: List<StepDayRecord>) =
+        encode(context, "stepHistory", records.distinctBy { it.date }.sortedByDescending { it.date }.take(365).map { record ->
+            JSONObject().put("date", record.date).put("steps", record.steps)
+        })
+
+    /** Archives the previous local day before the sensor counter is reset by Android. */
+    fun archiveStepDayIfNeeded(context: Context, today: String = LocalDate.now().toString()) {
+        val storedDate = getString(context, "step_date", "")
+        if (storedDate.isBlank()) {
+            putString(context, "step_date", today)
+            return
+        }
+        if (storedDate == today) return
+        val previousSteps = getLong(context, "step_daily_total", 0L).coerceAtLeast(0L)
+        if (previousSteps > 0L) {
+            val existing = stepHistory(context).filterNot { it.date == storedDate }
+            saveStepHistory(context, listOf(StepDayRecord(storedDate, previousSteps)) + existing)
+        }
+        putLong(context, "step_daily_total", 0L)
+        putString(context, "step_date", today)
+        putBoolean(context, "step_needs_baseline", true)
+    }
+
+    fun resetTodaySteps(context: Context) {
+        putLong(context, "step_daily_total", 0L)
+        putString(context, "step_date", LocalDate.now().toString())
+        putBoolean(context, "step_needs_baseline", true)
+    }
+
+    fun clearStepHistory(context: Context) {
+        saveStepHistory(context, emptyList())
     }
 
     fun walkSnapshot(context: Context) = WalkSessionSnapshot(
