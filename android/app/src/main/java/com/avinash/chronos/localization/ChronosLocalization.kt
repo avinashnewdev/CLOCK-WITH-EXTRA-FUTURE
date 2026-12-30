@@ -1,6 +1,8 @@
 package com.avinash.chronos.localization
 
+import android.content.Context
 import androidx.compose.material3.Text as MaterialText
+import com.avinash.chronos.data.LocalStore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -440,7 +442,32 @@ private val chronosHinglish = mapOf(
     "Reminder time" to "Reminder ka time",
     "Pick" to "Chunein",
     "Important" to "Zaroori",
-    "Important event" to "Zaroori event"
+    "Important event" to "Zaroori event",
+    "Step tracking permission was not granted" to "Step tracking ki permission nahi mili",
+    "Chronos backup exported" to "Chronos backup export ho gaya",
+    "Backup could not be written" to "Backup file nahi likh paaye",
+    "Stopwatch result saved" to "Stopwatch result save ho gaya",
+    "Save a stopwatch result first" to "Pehle stopwatch ka result save karein",
+    "Allow exact alarms before adding the wake-up alarm" to "Wake-up alarm jodne se pehle exact alarms allow karein",
+    "Daily wake-up alarm saved" to "Daily wake-up alarm save ho gaya",
+    "Long-press the Android home screen and choose the FITCLOCK clock widget." to "Android home screen ko long-press karein aur FITCLOCK clock widget chunein.",
+    "Allow Alarms & reminders, then save the alarm again" to "Alarms & reminders allow karke alarm dobara save karein",
+    "Allow exact alarms to receive calendar reminders" to "Calendar reminders paane ke liye exact alarms allow karein",
+    "Backup restored. App data refreshed." to "Backup restore ho gaya. App data refresh ho gaya.",
+    "Invalid backup" to "Backup valid nahi hai",
+    "App data cleared" to "App data saaf ho gaya",
+    "Check title, reminder and event times" to "Title, reminder aur event ka time check karein",
+    "Widget background image saved" to "Widget background image save ho gayi",
+    "Image could not be added" to "Image add nahi ho paayi",
+    "No alarm scheduled" to "Koi alarm schedule nahi hai",
+    "No timer" to "Koi timer nahi",
+    "No active timer" to "Koi active timer nahi",
+    "Daily goal" to "Roz ka goal",
+    "Battery" to "Battery",
+    "Phone battery" to "Phone ki battery",
+    "Unavailable" to "Available nahi",
+    "World clock" to "Duniya ki ghadi",
+    "Timer" to "Timer"
 )
 
 /** Pure translation helper; unknown text and user-entered content remain unchanged. */
@@ -453,6 +480,16 @@ fun localizeChronosText(text: String, language: String): String {
     return when {
         text.startsWith("Every day · ") ->
             "Har din · ${text.substringAfter("Every day · ")}"
+        text.startsWith("Important · ") ->
+            "Zaroori · ${text.substringAfter("Important · ")}"
+        text.startsWith("Daily goal · ") ->
+            "Roz ka goal · ${text.substringAfter("Daily goal · ")}"
+        text.startsWith("Restore failed: ") ->
+            "Restore fail hua: ${text.substringAfter("Restore failed: ")}"
+        text.startsWith("Weather · ") ->
+            "Mausam · ${text.substringAfter("Weather · ")}"
+        text.startsWith("Bedtime is approaching. Your target bedtime is ") ->
+            "Sone ka time paas aa raha hai. Target bedtime ${text.substringAfter("Bedtime is approaching. Your target bedtime is ")}"
         text.startsWith("Interval selected: every ") ->
             "Interval: har ${text.substringAfter("Interval selected: every ")}"
         text.startsWith("Elapsed ") ->
@@ -474,6 +511,10 @@ fun localizeChronosText(text: String, language: String): String {
         else -> text
     }
 }
+
+/** Resolves the saved language for Android surfaces outside the Compose tree. */
+fun localizeChronosText(context: Context, text: String): String =
+    localizeChronosText(text, LocalStore.getString(context, "language", "hi"))
 
 /** Material3 Text wrapper that reacts immediately to the selected app language. */
 @Composable
