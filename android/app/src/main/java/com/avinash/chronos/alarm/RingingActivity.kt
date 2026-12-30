@@ -158,6 +158,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
 
     private fun dismiss() {
         if (!challengeDone) return
+        LocalStore.alarm(this, alarmId)?.let { LocalStore.recordAlarmHistory(this, it, "Dismissed") }
         AlarmRingService.stop(this)
         getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
         finish()
