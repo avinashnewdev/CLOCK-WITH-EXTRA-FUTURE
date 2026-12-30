@@ -490,7 +490,19 @@ private val chronosHinglish = mapOf(
     "FITCLOCK reminder" to "FITCLOCK reminder",
     "Time to drink some water." to "Paani peene ka time ho gaya.",
     "Starting now" to "Abhi shuru",
-    "Phone battery" to "Phone ki battery"
+    "Phone battery" to "Phone ki battery",
+    "Answer" to "Jawaab",
+    "Check answer" to "Jawaab check karein",
+    "Stop alarm" to "Alarm band karein",
+    "Dismiss timer" to "Timer band karein",
+    "Challenge completed" to "Challenge poora hua",
+    "Complete the challenge to dismiss" to "Band karne ke liye challenge poora karein",
+    "Shake your phone 4 times" to "Phone ko 4 baar hilaayein",
+    "Walk 20 steps" to "20 steps chalein",
+    "Activity recognition permission is required for the 20-step challenge." to "20-step challenge ke liye Activity recognition permission chahiye.",
+    "Accelerometer sensor is not available on this device." to "Is device mein accelerometer sensor available nahi hai.",
+    "Step detector sensor is not available on this device." to "Is device mein step detector sensor available nahi hai.",
+    "FITCLOCK bedtime and sleep schedule reminders" to "FITCLOCK ke bedtime aur sleep schedule reminders"
 )
 
 /** Pure translation helper; unknown text and user-entered content remain unchanged. */
@@ -503,6 +515,12 @@ fun localizeChronosText(text: String, language: String): String {
     return when {
         text.startsWith("Every day · ") ->
             "Har din · ${text.substringAfter("Every day · ")}"
+        text.startsWith("Solve: ") ->
+            "Solve karein: ${text.substringAfter("Solve: ")}"
+        Regex("""(\\d+) / 4 shakes""").matchEntire(text)?.let { "${it.groupValues[1]} / 4 baar hilaayein" }
+            ?.let { return it }
+        Regex("""(\\d+) / 20 steps""").matchEntire(text)?.let { "${it.groupValues[1]} / 20 steps" }
+            ?.let { return it }
         text.startsWith("Starts in ") ->
             "${text.substringAfter("Starts in ")} mein shuru"
         text.startsWith("Important · ") ->
