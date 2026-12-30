@@ -448,8 +448,7 @@ fun localizeChronosText(text: String, language: String): String {
     if (language != "hi") return text
     chronosHinglish[text]?.let { return it }
 
-    val completeMatch = Regex("""(\\d+)% complete""").matchEntire(text)
-    if (completeMatch != null) return "${completeMatch.groupValues[1]}% poora"
+    if (text.endsWith("% complete")) return "${text.removeSuffix(" complete")} poora"
 
     return when {
         text.startsWith("Every day · ") ->
