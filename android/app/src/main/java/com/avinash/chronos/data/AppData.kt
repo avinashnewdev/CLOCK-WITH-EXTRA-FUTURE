@@ -18,7 +18,14 @@ data class AlarmItem(
     val enabled: Boolean = true,
     val snoozeMinutes: Int = 5,
     val vibration: Boolean = true,
-    val skipNext: Boolean = false
+    val skipNext: Boolean = false,
+    val toneVolume: Int = 40,
+    val fadeInSeconds: Int = 30,
+    val vibrationPattern: String = "short",
+    val autoStopMinutes: Int = 10,
+    val smartWakeMinutes: Int = 0,
+    val challenge: String = "none",
+    val customAudioUri: String = ""
 )
 
 data class HabitItem(
@@ -120,8 +127,16 @@ object LocalStore {
             label = a.optString("label", "Alarm"), repeat = a.optString("repeat", "once"),
             daysMask = a.optInt("daysMask"), date = a.optString("date"),
             tone = a.optString("tone", "system"), enabled = a.optBoolean("enabled", true),
-            snoozeMinutes = a.optInt("snoozeMinutes", 5), vibration = a.optBoolean("vibration", true),
-            skipNext = a.optBoolean("skipNext", false)
+            snoozeMinutes = a.optInt("snoozeMinutes", 5),
+            vibration = a.optBoolean("vibration", true),
+            skipNext = a.optBoolean("skipNext", false),
+            toneVolume = a.optInt("toneVolume", 40),
+            fadeInSeconds = a.optInt("fadeInSeconds", 30),
+            vibrationPattern = a.optString("vibrationPattern", "short"),
+            autoStopMinutes = a.optInt("autoStopMinutes", 10),
+            smartWakeMinutes = a.optInt("smartWakeMinutes", 0),
+            challenge = a.optString("challenge", "none"),
+            customAudioUri = a.optString("customAudioUri")
         )
     }
     fun saveAlarms(context: Context, list: List<AlarmItem>) = encode(context, "alarms", list.map { a ->
@@ -129,6 +144,10 @@ object LocalStore {
             .put("repeat", a.repeat).put("daysMask", a.daysMask).put("date", a.date).put("tone", a.tone)
             .put("enabled", a.enabled).put("snoozeMinutes", a.snoozeMinutes).put("vibration", a.vibration)
             .put("skipNext", a.skipNext)
+            .put("toneVolume", a.toneVolume).put("fadeInSeconds", a.fadeInSeconds)
+            .put("vibrationPattern", a.vibrationPattern).put("autoStopMinutes", a.autoStopMinutes)
+            .put("smartWakeMinutes", a.smartWakeMinutes).put("challenge", a.challenge)
+            .put("customAudioUri", a.customAudioUri)
     })
     fun alarm(context: Context, id: Long) = alarms(context).firstOrNull { it.id == id }
     fun saveAlarm(context: Context, item: AlarmItem) {
