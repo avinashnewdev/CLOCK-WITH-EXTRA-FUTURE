@@ -32,4 +32,17 @@ class ChronosLocalizationTest {
     fun dynamicReminderTimeUsesHinglishPrefix() {
         assertEquals("Har din · 07:30", localizeChronosText("Every day · 07:30", "hi"))
     }
+
+    @Test
+    fun nativeToastAndWidgetLabelsUseHinglish() {
+        assertEquals("Chronos backup export ho gaya", localizeChronosText("Chronos backup exported", "hi"))
+        assertEquals("Agla alarm", localizeChronosText("Next alarm", "hi"))
+        assertEquals("Roz ka goal · 8000", localizeChronosText("Daily goal · 8000", "hi"))
+        assertEquals("Mausam · FITCLOCK kholein", localizeChronosText("Weather · FITCLOCK kholein", "hi"))
+    }
+
+    @Test
+    fun dynamicRestoreFailureKeepsTheUnderlyingErrorText() {
+        assertEquals("Restore fail hua: Invalid JSON", localizeChronosText("Restore failed: Invalid JSON", "hi"))
+    }
 }
