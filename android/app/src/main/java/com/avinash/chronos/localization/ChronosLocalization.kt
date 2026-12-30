@@ -467,7 +467,30 @@ private val chronosHinglish = mapOf(
     "Phone battery" to "Phone ki battery",
     "Unavailable" to "Available nahi",
     "World clock" to "Duniya ki ghadi",
-    "Timer" to "Timer"
+    "Timer" to "Timer",
+    "Snooze" to "Thoda rok dein",
+    "Alarms" to "Alarms",
+    "Scheduled FITCLOCK alarms and timers" to "FITCLOCK ke scheduled alarms aur timers",
+    "Calendar reminders" to "Calendar reminders",
+    "Scheduled reminders for FITCLOCK calendar events" to "FITCLOCK calendar events ke scheduled reminders",
+    "Reminders" to "Reminders",
+    "FITCLOCK personal and hydration reminders" to "FITCLOCK ke personal aur hydration reminders",
+    "FITCLOCK · Wind down" to "FITCLOCK · Sone ki taiyari",
+    "Bedtime reminders" to "Sone ke time ke reminders",
+    "FITCLOCK step tracking is on" to "FITCLOCK step tracking chalu hai",
+    "Daily steps and walking/running time use real phone sensors." to "Daily steps aur walking/running time asli phone sensors se milte hain.",
+    "Step tracking" to "Step tracking",
+    "FITCLOCK · Sleep sound" to "FITCLOCK · Sleep sound",
+    "White noise is playing" to "White noise chal raha hai",
+    "Brown noise is playing" to "Brown noise chal raha hai",
+    "Rain noise is playing" to "Rain noise chal raha hai",
+    "Sleep sounds" to "Sleep sounds",
+    "Background sleep sound playback" to "Background mein sleep sound chal raha hai",
+    "FITCLOCK · Hydration" to "FITCLOCK · Paani peene ka reminder",
+    "FITCLOCK reminder" to "FITCLOCK reminder",
+    "Time to drink some water." to "Paani peene ka time ho gaya.",
+    "Starting now" to "Abhi shuru",
+    "Phone battery" to "Phone ki battery"
 )
 
 /** Pure translation helper; unknown text and user-entered content remain unchanged. */
@@ -480,6 +503,8 @@ fun localizeChronosText(text: String, language: String): String {
     return when {
         text.startsWith("Every day · ") ->
             "Har din · ${text.substringAfter("Every day · ")}"
+        text.startsWith("Starts in ") ->
+            "${text.substringAfter("Starts in ")} mein shuru"
         text.startsWith("Important · ") ->
             "Zaroori · ${text.substringAfter("Important · ")}"
         text.startsWith("Daily goal · ") ->
