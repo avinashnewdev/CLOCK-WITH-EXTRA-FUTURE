@@ -54,7 +54,14 @@ data class TimerItem(
     val durationMs: Long,
     val endAtMs: Long = 0L,
     val remainingMs: Long = durationMs,
-    val running: Boolean = false
+    val running: Boolean = false,
+    /** 0 = no repeat, positive = remaining repeats, -1 = repeat forever. */
+    val repeatRemaining: Int = 0,
+    val tone: String = "chime",
+    val vibration: Boolean = true,
+    val volume: Int = 50,
+    /** 0 = continue until stopped; otherwise auto-stop sound after this many seconds. */
+    val soundDurationSeconds: Int = 30
 )
 
 data class WorkoutItem(
@@ -120,13 +127,34 @@ object LocalStore {
     }
 
     fun timers(context: Context): List<TimerItem> = decode(context, "timers") { a ->
-        TimerItem(a.optLong("id"), a.optString("label", "Timer"), a.optLong("durationMs"),
-            a.optLong("endAtMs"), a.optLong("remainingMs"), a.optBoolean("running"))
+        TimerItem(
+            id = a.optLong("id"),
+            label = a.optString("label", "Timer"),
+            durationMs = a.optLong("durationMs"),
+            endAtMs = a.optLong("endAtMs"),
+            remainingMs = a.optLong("remainingMs"),
+            running = a.optBoolean("running"),
+            repeatRemaining = a.optInt("repeatRemaining", 0),
+            tone = a.optString("tone", "chime"),
+            vibration = a.optBoolean("vibration", true),
+            volume = a.optInt("volume", 50),
+            soundDurationSeconds = a.optInt("soundDurationSeconds", 30)
+        )
     }
     fun saveTimers(context: Context, list: List<TimerItem>) = encode(context, "timers", list.map { t ->
         JSONObject().put("id", t.id).put("label", t.label).put("durationMs", t.durationMs)
             .put("endAtMs", t.endAtMs).put("remainingMs", t.remainingMs).put("running", t.running)
+            .put("repeatRemaining", t.repeatRemaining).put("tone", t.tone)
+            .put("vibration", t.vibration).put("volume", t.volume)
+            .put("soundDurationSeconds", t.soundDurationSeconds)
     })
+    fun timer(context: Context, id: Long) = timers(context).firstOrNull { it.id == id }
+    fun saveTimer(context: Context, item: TimerItem) {
+        val all = timers(context).toMutableList()
+        val index = all.indexOfFirst { it.id == item.id }
+        if (index >= 0) all[index] = item else all.add(item)
+        saveTimers(context, all)
+    }
 
     fun habits(context: Context): List<HabitItem> = decode(context, "habits") { a ->
         val days = a.optJSONArray("completedDays") ?: JSONArray()
