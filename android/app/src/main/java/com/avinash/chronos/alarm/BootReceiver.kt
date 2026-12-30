@@ -6,6 +6,7 @@ import android.content.Intent
 import com.avinash.chronos.calendar.EventScheduler
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.reminders.ReminderScheduler
+import com.avinash.chronos.sleep.SleepScheduleScheduler
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -24,5 +25,6 @@ class BootReceiver : BroadcastReceiver() {
         }
         val hydration = LocalStore.hydrationSettings(context)
         if (hydration.enabled) ReminderScheduler.scheduleHydration(context, hydration)
+        SleepScheduleScheduler.rescheduleNextDay(context)
     }
 }
