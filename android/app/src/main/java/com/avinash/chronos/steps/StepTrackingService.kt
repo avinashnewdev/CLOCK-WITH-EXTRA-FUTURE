@@ -68,6 +68,9 @@ class StepTrackingService : Service(), SensorEventListener {
             // Keep today's accumulated count and establish a fresh sensor baseline.
         }
         if (needsBaseline) LocalStore.putBoolean(this, "step_needs_baseline", false)
+        if (previousRaw < 0L || raw > previousRaw) {
+            LocalStore.putLong(this, "lastStepAtMs", System.currentTimeMillis())
+        }
         LocalStore.putLong(this, KEY_DAILY, daily)
         LocalStore.putLong(this, KEY_RAW, raw)
     }
