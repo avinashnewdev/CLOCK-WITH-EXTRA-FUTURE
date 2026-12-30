@@ -38,7 +38,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
           "$SDKMANAGER" "platform-tools" "platforms;android-37.2" "build-tools;36.0.0"
-      - name: Run unit tests and build debug APK
+      - name: Run unit tests and build debug and release artifacts
         run: gradle -p android :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:bundleRelease --stacktrace
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
