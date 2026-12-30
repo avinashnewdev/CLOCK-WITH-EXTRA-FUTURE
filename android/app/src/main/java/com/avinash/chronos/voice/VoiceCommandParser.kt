@@ -104,7 +104,7 @@ object VoiceCommandParser {
                 append(if (ch in '०'..'९') ('0'.code + (ch.code - '०'.code)).toChar() else ch)
             }
         }.lowercase()
-        val tokens = digits.replace(Regex("[^\\p{L}\\p{N}:]+"), " ").trim().split(Regex("\\s+"))
+        val tokens = digits.replace(Regex("[^\\p{L}\\p{M}\\p{N}:]+"), " ").trim().split(Regex("\\s+"))
         return tokens.joinToString(" ") { token ->
             when (token) {
                 "p.m.", "p.m" -> "pm"
