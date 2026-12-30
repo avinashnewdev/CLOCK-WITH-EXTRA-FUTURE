@@ -18,6 +18,7 @@ import com.avinash.chronos.R
 import com.avinash.chronos.alarm.AlarmScheduler
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.WidgetDesignItem
+import com.avinash.chronos.localization.localizeChronosText
 import com.avinash.chronos.steps.StepTrackingService
 import java.text.SimpleDateFormat
 import java.time.ZoneId
@@ -152,9 +153,15 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                 }
             }
 
-            views.setTextViewText(R.id.widget_primary, primary)
-            views.setTextViewText(R.id.widget_date, secondary)
-            views.setViewVisibility(R.id.widget_date, if (secondary.isBlank()) View.GONE else View.VISIBLE)
+            val localizedPrimary = localizeChronosText(context, primary)
+            val localizedSecondary = localizeChronosText(context, secondary)
+            views.setTextViewText(R.id.widget_primary, localizedPrimary)
+            views.setTextViewText(R.id.widget_date, localizedSecondary)
+            views.setViewVisibility(R.id.widget_date, if (localizedSecondary.isBlank()) View.GONE else View.VISIBLE)
+            val accessibilitySummary = listOf(localizedPrimary, localizedSecondary)
+                .filter { it.isNotBlank() }
+                .joinToString(separator = ". ")
+            views.setContentDescription(R.id.widget_root, accessibilitySummary)
 
             val textColor = parseColor(design.textColor, Color.DKGRAY)
             views.setTextColor(R.id.widget_clock, textColor)
