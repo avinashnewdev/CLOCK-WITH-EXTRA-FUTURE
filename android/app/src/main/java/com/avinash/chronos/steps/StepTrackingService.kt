@@ -16,6 +16,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.localization.localizeChronosText
 import java.time.LocalDate
 import java.util.ArrayDeque
 
@@ -33,8 +34,8 @@ class StepTrackingService : Service(), SensorEventListener {
         createChannel()
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("FITCLOCK step tracking is on")
-            .setContentText("Daily steps and walking/running time use real phone sensors.")
+            .setContentTitle(localizeChronosText(this@StepTrackingService, "FITCLOCK step tracking is on"))
+            .setContentText(localizeChronosText(this@StepTrackingService, "Daily steps and walking/running time use real phone sensors."))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
@@ -140,7 +141,7 @@ class StepTrackingService : Service(), SensorEventListener {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL, "Step tracking", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL, localizeChronosText(this@StepTrackingService, "Step tracking"), NotificationManager.IMPORTANCE_LOW)
             )
         }
     }
