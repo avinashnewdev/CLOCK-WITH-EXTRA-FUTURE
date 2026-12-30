@@ -139,6 +139,7 @@ import com.avinash.chronos.data.StepDayRecord
 import com.avinash.chronos.sleep.SleepScheduleScheduler
 import com.avinash.chronos.sleep.SleepSoundService
 import com.avinash.chronos.walk.WalkTrackingService
+import com.avinash.chronos.ui.ChronosClockWidgetProvider
 import com.avinash.chronos.reminders.ReminderScheduler
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
@@ -181,6 +182,7 @@ class MainActivity : ComponentActivity() {
         val hydration = LocalStore.hydrationSettings(this)
         if (hydration.enabled) ReminderScheduler.scheduleHydration(this, hydration)
         SleepScheduleScheduler.rescheduleNextDay(this)
+        ChronosClockWidgetProvider.refreshAll(this)
     }
 }
 
@@ -765,6 +767,7 @@ private fun ChronosApp() {
                             onWidgetsChange = { updated ->
                                 widgetDesigns = updated
                                 LocalStore.saveWidgetDesigns(context, updated)
+                                ChronosClockWidgetProvider.refreshAll(context)
                             },
                             onTapAction = { action ->
                                 when (action) {
