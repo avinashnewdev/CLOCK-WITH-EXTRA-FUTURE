@@ -29,7 +29,8 @@ class RingingActivity : ComponentActivity() {
         alarmId = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0L)
         snoozeMinutes = intent.getIntExtra("snooze", 5)
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Alarm"
-        setContent { RingingScreen(label, ::dismiss, ::snooze) }
+        val isTimer = intent.getBooleanExtra("timer", false)
+        setContent { RingingScreen(label, showSnooze = !isTimer, onDismiss = ::dismiss, onSnooze = ::snooze) }
     }
     private fun dismiss() {
         AlarmRingService.stop(this)
@@ -46,19 +47,21 @@ class RingingActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RingingScreen(label: String, dismiss: () -> Unit, snooze: () -> Unit) {
+private fun RingingScreen(label: String, showSnooze: Boolean, onDismiss: () -> Unit, onSnooze: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF151515)).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text("CHRONOS", color = Color(0xFFF2601F), fontSize = 14.sp)
+        Text("FITCLOCK", color = Color(0xFFF2601F), fontSize = 14.sp)
         Spacer(Modifier.height(26.dp))
         Text(label, color = Color.White, fontSize = 26.sp)
         Spacer(Modifier.height(52.dp))
-        Button(onClick = snooze, shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF33332F))) {
-            Text("Snooze", color = Color.White)
+        if (showSnooze) {
+            Button(onClick = onSnooze, shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF33332F))) {
+                Text("Snooze", color = Color.White)
+            }
+            Spacer(Modifier.height(14.dp))
         }
-        Spacer(Modifier.height(14.dp))
-        Button(onClick = dismiss, shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF2601F))) {
-            Text("Stop alarm", color = Color.White)
+        Button(onClick = onDismiss, shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF2601F))) {
+            Text(if (showSnooze) "Stop alarm" else "Dismiss timer", color = Color.White)
         }
     }
 }
