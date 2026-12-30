@@ -115,7 +115,7 @@ object WeatherRepository {
     private fun cacheKey(query: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(query.lowercase(Locale.ROOT).toByteArray(StandardCharsets.UTF_8))
-        return "city_" + digest.take(10).joinToString("") { "%02x".format(it) }
+        return "city_" + digest.take(10).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     private fun fetch(query: String): JSONObject {
