@@ -43,4 +43,4 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - CI compilation/unit tests do not replace emulator/physical-device tests.
 - GPS accuracy, step sensors, permissions, background service behavior, alarm delivery, notification restrictions and audio playback still need device/OEM verification.
 - Pixel-level comparison against the original HTML has not yet been completed.
-- Remaining major parity areas include full Fitness/profile metrics, GPS route map/report visuals, custom widget designer parity, world clocks, voice/weather behavior, remaining settings/localization, and release signing.
+- Remaining major parity areas include workout type/detail/history parity and Fitness metrics beyond the basic saved BMI/body profile, GPS route map/report visuals, custom widget designer parity, world clocks, voice/weather behavior, remaining settings/localization, and release signing.
