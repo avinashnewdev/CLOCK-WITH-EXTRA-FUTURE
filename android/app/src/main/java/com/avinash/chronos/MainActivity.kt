@@ -638,7 +638,7 @@ private fun ChronosApp(
                             worldInput = worldInput, onWorldInput = { worldInput = it },
                             worldCities = worldCities,
                             onAddWorld = { zone ->
-                                if (zone !in worldCities && worldCities.size < WorldCityOptions.size) {
+                                if (zone !in worldCities && worldCities.size < 50) {
                                     worldCities = worldCities + zone
                                     LocalStore.saveWorldCities(context, worldCities)
                                 }
@@ -1675,7 +1675,7 @@ private fun ClockTab(
                     )
                     Text("Supported cities", color = AppMuted, fontSize = 11.sp)
                     if (suggestions.isEmpty()) {
-                        EmptyHint(if (worldCities.size >= WorldCityOptions.size) "All supported cities are added." else "No matching city in the supported list.")
+                        EmptyHint(if (worldCities.size >= 50) "City limit reached. Remove one city to add another." else "No matching city or time zone.")
                     } else {
                         suggestions.forEach { (city, zone) ->
                             Row(
