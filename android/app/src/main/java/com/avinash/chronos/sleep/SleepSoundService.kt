@@ -11,6 +11,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
+import com.avinash.chronos.localization.localizeChronosText
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -110,19 +111,19 @@ class SleepSoundService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("FITCLOCK · Sleep sound")
-            .setContentText("${kind.replaceFirstChar(Char::uppercase)} noise is playing")
+            .setContentTitle(localizeChronosText(this@SleepSoundService, "FITCLOCK · Sleep sound"))
+            .setContentText(localizeChronosText(this@SleepSoundService, "${kind.replaceFirstChar(Char::uppercase)} noise is playing"))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
+            .addAction(android.R.drawable.ic_media_pause, localizeChronosText(this@SleepSoundService, "Stop"), stopIntent)
             .build()
     }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Sleep sounds", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Background sleep sound playback"
+                NotificationChannel(CHANNEL_ID, localizeChronosText(this@SleepSoundService, "Sleep sounds"), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = localizeChronosText(this@SleepSoundService, "Background sleep sound playback")
                     setSound(null, null)
                 }
             )
