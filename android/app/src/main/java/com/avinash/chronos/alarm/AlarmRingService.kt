@@ -5,16 +5,29 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.media.ToneGenerator
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import com.avinash.chronos.R
 
 class AlarmRingService : Service() {
     private var ringtone: Ringtone? = null
+    private var toneGenerator: ToneGenerator? = null
+    private var timerToneRunner: Runnable? = null
+    private var timerSoundStopper: Runnable? = null
+    private val feedbackHandler = Handler(Looper.getMainLooper())
+    private var vibrator: Vibrator? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -29,6 +42,22 @@ class AlarmRingService : Service() {
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification,
             android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         else startForeground(NOTIFICATION_ID, notification)
+
+        if (intent?.hasExtra("timer_tone") == true) {
+            startTimerFeedback(
+                tone = intent.getStringExtra("timer_tone") ?: "chime",
+                volume = intent.getIntExtra("timer_volume", 50),
+                vibrate = intent.getBooleanExtra("timer_vibration", true),
+                durationSeconds = intent.getIntExtra("timer_sound_duration", 30)
+            )
+        } else {
+            startAlarmRingtone()
+        }
+        return START_STICKY
+    }
+
+    private fun startAlarmRingtone() {
+        stopTimerFeedback()
         try {
             if (ringtone == null) {
                 val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -38,7 +67,80 @@ class AlarmRingService : Service() {
                 ringtone?.play()
             }
         } catch (_: Exception) { }
-        return START_STICKY
+    }
+
+    private fun startTimerFeedback(tone: String, volume: Int, vibrate: Boolean, durationSeconds: Int) {
+        ringtone?.stop()
+        ringtone = null
+        stopTimerFeedback()
+        try {
+            toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, volume.coerceIn(0, 100))
+            val pattern = when (tone.lowercase()) {
+                "beep" -> listOf(ToneGenerator.TONE_PROP_BEEP)
+                "pulse" -> listOf(ToneGenerator.TONE_PROP_PROMPT)
+                "rise" -> listOf(
+                    ToneGenerator.TONE_DTMF_1,
+                    ToneGenerator.TONE_DTMF_3,
+                    ToneGenerator.TONE_DTMF_5,
+                    ToneGenerator.TONE_DTMF_7
+                )
+                else -> listOf(
+                    ToneGenerator.TONE_PROP_ACK,
+                    ToneGenerator.TONE_PROP_BEEP2,
+                    ToneGenerator.TONE_PROP_ACK
+                )
+            }
+            var step = 0
+            val runner = object : Runnable {
+                override fun run() {
+                    val generator = toneGenerator ?: return
+                    generator.startTone(pattern[step % pattern.size], 320)
+                    step++
+                    timerToneRunner = this
+                    feedbackHandler.postDelayed(this, 520L)
+                }
+            }
+            timerToneRunner = runner
+            runner.run()
+        } catch (_: Exception) {
+            startAlarmRingtone()
+        }
+
+        if (vibrate) startTimerVibration()
+        if (durationSeconds > 0) {
+            val stopper = Runnable { stopTimerFeedback() }
+            timerSoundStopper = stopper
+            feedbackHandler.postDelayed(stopper, durationSeconds.coerceIn(1, 3600) * 1000L)
+        }
+    }
+
+    private fun startTimerVibration() {
+        try {
+            val deviceVibrator = if (Build.VERSION.SDK_INT >= 31) {
+                getSystemService(VibratorManager::class.java)?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+            vibrator = deviceVibrator
+            if (deviceVibrator?.hasVibrator() == true && Build.VERSION.SDK_INT >= 26) {
+                deviceVibrator.vibrate(
+                    VibrationEffect.createWaveform(longArrayOf(0L, 280L, 180L, 280L, 650L), 0)
+                )
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun stopTimerFeedback() {
+        timerToneRunner?.let(feedbackHandler::removeCallbacks)
+        timerToneRunner = null
+        timerSoundStopper?.let(feedbackHandler::removeCallbacks)
+        timerSoundStopper = null
+        try { toneGenerator?.stopTone() } catch (_: Exception) { }
+        try { toneGenerator?.release() } catch (_: Exception) { }
+        toneGenerator = null
+        try { vibrator?.cancel() } catch (_: Exception) { }
+        vibrator = null
     }
 
     private fun buildNotification(id: Long, label: String, snooze: Int): Notification {
@@ -55,7 +157,7 @@ class AlarmRingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Chronos alarm")
+            .setContentTitle("FITCLOCK")
             .setContentText(label)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -71,7 +173,7 @@ class AlarmRingService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Scheduled Chronos alarms"
+                description = "Scheduled FITCLOCK alarms and timers"
                 setSound(null, null)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             })
@@ -79,14 +181,17 @@ class AlarmRingService : Service() {
     }
 
     override fun onDestroy() {
-        ringtone?.stop(); ringtone = null
+        ringtone?.stop()
+        ringtone = null
+        stopTimerFeedback()
         super.onDestroy()
     }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
         const val CHANNEL_ID = "chronos_alarm"
         const val NOTIFICATION_ID = 7101
-        fun stop(context: android.content.Context) { context.stopService(Intent(context, AlarmRingService::class.java)) }
+        fun stop(context: Context) { context.stopService(Intent(context, AlarmRingService::class.java)) }
     }
 }
