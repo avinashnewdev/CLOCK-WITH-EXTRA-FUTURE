@@ -50,18 +50,37 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         if (!alarm.enabled) return
+        val now = System.currentTimeMillis()
+        val logicalAt = intent?.getLongExtra(AlarmScheduler.EXTRA_LOGICAL_TRIGGER_AT, now)
+            ?.takeIf { it > 0L } ?: now
+
+        if (alarm.smartWakeMinutes > 0 && !CoreLogic.shouldSmartWakeFire(
+                nowMs = now,
+                scheduledAtMs = logicalAt,
+                lastMotionAtMs = LocalStore.getLong(context, "lastStepAtMs", 0L),
+                windowMinutes = alarm.smartWakeMinutes
+            )
+        ) {
+            val nextCheck = minOf(now + 30_000L, logicalAt)
+            AlarmScheduler.scheduleAt(context, id, nextCheck, alarm.label, logicalAt)
+            return
+        }
 
         if (alarm.skipNext) {
             val updated = alarm.copy(skipNext = false)
-            LocalStore.saveAlarm(context, updated)
-            AlarmScheduler.schedule(context, updated)
+            if (alarm.repeat == "once" || alarm.repeat == "date") {
+                LocalStore.saveAlarm(context, alarm.copy(enabled = false, skipNext = false))
+            } else {
+                LocalStore.saveAlarm(context, updated)
+                AlarmScheduler.scheduleNextOccurrence(context, updated, logicalAt)
+            }
             return
         }
 
         if (alarm.repeat == "once" || alarm.repeat == "date") {
             LocalStore.saveAlarm(context, alarm.copy(enabled = false))
         } else {
-            AlarmScheduler.schedule(context, alarm)
+            AlarmScheduler.scheduleNextOccurrence(context, alarm, logicalAt)
         }
 
         val service = Intent(context, AlarmRingService::class.java).apply {
