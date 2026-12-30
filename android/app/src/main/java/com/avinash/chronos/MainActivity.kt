@@ -188,6 +188,7 @@ private fun ChronosApp() {
     var timerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormVolume", defaultTimerVolume)) }
     var timerSoundDuration by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormDuration", -1)) }
     var timerRepeat by remember { mutableIntStateOf(0) }
+    var focusWorkMinutes by remember { mutableIntStateOf(25) }
     var timerPresets by remember { mutableStateOf(LocalStore.timerPresets(context)) }
     var customPresetMinutes by remember { mutableStateOf("") }
     var stopwatchRunning by remember { mutableStateOf(false) }
@@ -396,6 +397,18 @@ private fun ChronosApp() {
                                 addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
                                     timerVolume, timerSoundDuration) { timers = it }
                             },
+                            focusWorkMinutes = focusWorkMinutes,
+                            onFocusWorkMinutes = { focusWorkMinutes = it },
+                            onStartFocus = {
+                                addFocusTimer(context, focusWorkMinutes, timers) { timers = it }
+                            },
+                            onStopFocus = {
+                                timers.filter { it.focusMode }.forEach { AlarmScheduler.cancel(context, it.id) }
+                                AlarmRingService.stop(context)
+                                context.getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
+                                timers = timers.filterNot { it.focusMode }
+                                LocalStore.saveTimers(context, timers)
+                            },
                             onPauseTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
                                 val remaining = (item.endAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -419,6 +432,10 @@ private fun ChronosApp() {
                                 LocalStore.saveTimers(context, timers)
                             }, onDeleteTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
+                                if (item.focusMode) {
+                                    AlarmRingService.stop(context)
+                                    context.getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
+                                }
                                 timers = timers.filterNot { it.id == item.id }; LocalStore.saveTimers(context, timers)
                             }, onPreviewTimerTone = { tone, volume -> previewTimerTone(if (tone == "def") defaultTimerTone else tone, volume) },
                             stopwatchElapsed = stopwatchElapsed, stopwatchRunning = stopwatchRunning,
@@ -735,6 +752,37 @@ private fun addTimer(
     update(next); LocalStore.saveTimers(context, next)
     AlarmScheduler.scheduleAt(context, item.id, item.endAtMs, item.label)
 }
+private fun addFocusTimer(
+    context: Context,
+    workMinutes: Int,
+    current: List<TimerItem>,
+    update: (List<TimerItem>) -> Unit
+) {
+    current.filter { it.focusMode }.forEach { AlarmScheduler.cancel(context, it.id) }
+    val minutes = if (workMinutes == 50) 50 else 25
+    val duration = minutes * 60_000L
+    val item = TimerItem(
+        label = "Focus · Work",
+        durationMs = duration,
+        endAtMs = System.currentTimeMillis() + duration,
+        remainingMs = duration,
+        running = true,
+        repeatRemaining = -1,
+        tone = "rise",
+        vibrationMode = "on",
+        volume = 50,
+        soundDurationSeconds = 120,
+        focusMode = true,
+        focusPhase = "work",
+        focusWorkMinutes = minutes,
+        focusCycles = 0
+    )
+    val next = current.filterNot { it.focusMode } + item
+    update(next)
+    LocalStore.saveTimers(context, next)
+    AlarmScheduler.scheduleAt(context, item.id, item.endAtMs, item.label)
+}
+
 private fun previewTimerTone(tone: String, volume: Int) {
     runCatching {
         val generator = ToneGenerator(AudioManager.STREAM_ALARM, volume.coerceIn(10, 100))
@@ -811,6 +859,8 @@ private fun ClockTab(
     timerSoundDuration: Int, onTimerSoundDuration: (Int) -> Unit,
     timerRepeat: Int, onTimerRepeat: (Int) -> Unit,
     timerPresets: List<Int>, customPresetMinutes: String, onCustomPresetMinutes: (String) -> Unit,
+    focusWorkMinutes: Int, onFocusWorkMinutes: (Int) -> Unit,
+    onStartFocus: () -> Unit, onStopFocus: () -> Unit,
     onSavePreset: () -> Unit,
     onAddTimer: (Long) -> Unit,
     onPauseTimer: (TimerItem) -> Unit, onResumeTimer: (TimerItem) -> Unit,
@@ -957,11 +1007,33 @@ private fun ClockTab(
                     }
                 }
 
+                val activeFocus = timers.firstOrNull { it.focusMode }
+                CardSurface {
+                    Text("Focus (Pomodoro)", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip("Work 25 min", focusWorkMinutes == 25, accent) { onFocusWorkMinutes(25) }
+                        FilterChip("Work 50 min", focusWorkMinutes == 50, accent) { onFocusWorkMinutes(50) }
+                    }
+                    if (activeFocus == null) {
+                        PrimaryButton("Start focus", accent, onClick = onStartFocus)
+                    } else {
+                        val remaining = if (activeFocus.running) (activeFocus.endAtMs - now).coerceAtLeast(0L) else activeFocus.remainingMs
+                        Text(
+                            "${if (activeFocus.focusPhase == "work") "Work" else "Break"} running · ${formatCountdown(remaining)} left · ${activeFocus.focusCycles} cycles",
+                            color = AppMuted, fontSize = 12.sp
+                        )
+                        OutlinedButton(onClick = onStopFocus, modifier = Modifier.fillMaxWidth()) { Text("Stop focus") }
+                    }
+                    Text("Work ends with a 5-minute break. The next work cycle starts automatically.",
+                        color = AppMuted, fontSize = 11.sp)
+                }
+
                 timers.forEach { timer ->
                     val rem = if (timer.running) (timer.endAtMs - now).coerceAtLeast(0L) else timer.remainingMs
-                    val repeatLabel = when (timer.repeatRemaining) {
-                        -1 -> "Repeats continuously"
-                        0 -> "No repeat"
+                    val repeatLabel = when {
+                        timer.focusMode -> "${timer.focusCycles} focus cycles complete"
+                        timer.repeatRemaining == -1 -> "Repeats continuously"
+                        timer.repeatRemaining == 0 -> "No repeat"
                         else -> "${timer.repeatRemaining} repeats left"
                     }
                     CardSurface {
