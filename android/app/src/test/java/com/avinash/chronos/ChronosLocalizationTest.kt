@@ -45,4 +45,12 @@ class ChronosLocalizationTest {
     fun dynamicRestoreFailureKeepsTheUnderlyingErrorText() {
         assertEquals("Restore fail hua: Invalid JSON", localizeChronosText("Restore failed: Invalid JSON", "hi"))
     }
+
+    @Test
+    fun notificationStringsUseHinglishWithoutChangingUserText() {
+        assertEquals("Abhi shuru", localizeChronosText("Starting now", "hi"))
+        assertEquals("5 min mein shuru", localizeChronosText("Starts in 5 min", "hi"))
+        assertEquals("Paani peene ka time ho gaya.", localizeChronosText("Time to drink some water.", "hi"))
+        assertEquals("My custom reminder", localizeChronosText("My custom reminder", "hi"))
+    }
 }
