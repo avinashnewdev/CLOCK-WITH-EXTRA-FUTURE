@@ -4,7 +4,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 
 | Area | Native status | Remaining work |
 |---|---|---|
-| Clock | Implemented foundation | Analog faces, date/seconds preferences and pixel comparison; shared text localization added, visual/device checks remain |
+| Clock | Expanded native parity — visual checks pending | Persistent Digital/Analog display mode, three analog dial styles, date, seconds toggle and 12/24-hour formatting; exact pixel comparison against HTML and device checks remain |
 | Alarm | Expanded native parity — device checks pending | Per-alarm sound/custom audio, volume/fade, vibration patterns, snooze/auto-stop, Smart Wake checks from recent step sensor activity, Math/Shake/20-step dismiss challenges and persistent history. Smart-wake usability, alarm accuracy, silent-mode/OEM tests remain |
 | Timer | Expanded native parity — device checks pending | 1-second to 24-hour custom timer; tune preview, volume, vibration, sound auto-stop; repeat and continuous repeat; editable presets; pause/resume/reset/+1 min; settings-inherited defaults; exact AlarmManager scheduling; 25/50-minute Pomodoro with background 5-minute breaks and persisted cycle count. Custom audio, complete foreground countdown controls, OEM/device testing and visual comparison remain |
 | Stopwatch | Expanded native parity — lifecycle checks pending | Persisted stopwatch history and draft, cumulative lap splits, Best/Worst/Average lap display, Stop & Save, share last result and clear history; emulator/device lifecycle and pixel checks remain |
@@ -102,3 +102,11 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - Weather now reads current conditions plus seven daily forecast entries from Open-Meteo. A per-city local cache is fresh for 30 minutes and can serve stale data offline for up to 24 hours. The UI indicates when the value is cached or stale.
 - Health Connect integration is read-only and requests only the Steps permission. It uses the aggregate API for today's local-day total; this total is displayed separately from the phone hardware sensor and is never added to it, avoiding duplicate counting.
 - Health Connect SDK/provider installation, permission grant/revocation, real device totals and Wear OS companion pairing still require physical-device verification.
+
+
+## Native clock face parity — 30 December 2026
+
+- The Clock screen now switches between digital and analog presentation without changing the surrounding screen structure.
+- Three selectable analog dial styles reproduce the source prototype's three style variants using a native Compose Canvas; hour/minute/second hands use the device's local time.
+- Digital/analog selection and the chosen analog style persist locally. The existing date, 12/24-hour and seconds settings remain in use.
+- Pixel-level comparison of every dial state, font scale and device density remains a visual acceptance task.
