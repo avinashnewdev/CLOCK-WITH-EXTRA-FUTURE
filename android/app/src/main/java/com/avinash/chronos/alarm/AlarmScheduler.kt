@@ -70,6 +70,27 @@ object AlarmScheduler {
         return null
     }
 
+    /** Creates a one-shot alarm copy so snooze reuses the original alarm's sound and challenge settings. */
+    fun snooze(context: Context, alarmId: Long, minutes: Int): Boolean {
+        val source = com.avinash.chronos.data.LocalStore.alarm(context, alarmId) ?: return false
+        val triggerAt = System.currentTimeMillis() + minutes.coerceIn(1, 60) * 60_000L
+        val target = Calendar.getInstance().apply { timeInMillis = triggerAt }
+        val snoozeId = alarmId xor 0x40000000L
+        val snoozed = source.copy(
+            id = snoozeId,
+            hour = target.get(Calendar.HOUR_OF_DAY),
+            minute = target.get(Calendar.MINUTE),
+            label = "Snoozed: ${source.label}",
+            repeat = "once",
+            daysMask = 0,
+            date = "",
+            enabled = true,
+            skipNext = false
+        )
+        com.avinash.chronos.data.LocalStore.saveAlarm(context, snoozed)
+        return scheduleAt(context, snoozeId, triggerAt, snoozed.label)
+    }
+
     fun schedule(context: Context, alarm: AlarmItem): Boolean {
         if (!alarm.enabled) return false
         val at = nextTriggerMillis(alarm) ?: return false
