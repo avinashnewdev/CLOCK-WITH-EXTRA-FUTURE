@@ -115,6 +115,7 @@ import com.avinash.chronos.alarm.AlarmScheduler
 import com.avinash.chronos.alarm.RingingActivity
 import com.avinash.chronos.data.AlarmItem
 import com.avinash.chronos.data.CalendarEventItem
+import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.HabitItem
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.SleepItem
@@ -384,7 +385,7 @@ private fun ChronosApp() {
                                 }
                                 if (stopwatchElapsed > 0L) {
                                     val splits = laps.mapIndexed { index, total ->
-                                        total - (if (index == 0) 0L else laps[index - 1])
+                                        CoreLogic.stopwatchLapSplits(laps)[index]
                                     }
                                     val saved = StopwatchResult(elapsedMs = stopwatchElapsed, lapSplitsMs = splits)
                                     stopwatchSaved = listOf(saved) + stopwatchSaved
@@ -801,7 +802,7 @@ private fun ClockTab(
             }
             "Stopwatch" -> {
                 val lapSplits = stopwatchLaps.mapIndexed { index, total ->
-                    total - (if (index == 0) 0L else stopwatchLaps[index - 1])
+                    CoreLogic.stopwatchLapSplits(stopwatchLaps)[index]
                 }
                 val bestLap = lapSplits.minOrNull()
                 val worstLap = lapSplits.maxOrNull()
