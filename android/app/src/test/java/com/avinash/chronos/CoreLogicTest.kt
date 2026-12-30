@@ -1,10 +1,12 @@
 package com.avinash.chronos
 
+import com.avinash.chronos.data.CalendarEventItem
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.TimerItem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 
 class CoreLogicTest {
     @Test fun overlappingPhoneAndWatchStepsAreNotAddedTwice() {
@@ -107,6 +109,40 @@ class CoreLogicTest {
         assertEquals(50L * 60_000L, next.durationMs)
         assertEquals(6_000_000L, next.endAtMs)
         assertEquals(2, next.focusCycles)
+    }
+
+    @Test fun calendarDailyAndWeeklyRecurrenceFollowSourceRules() {
+        val daily = CalendarEventItem(title = "Daily", date = "2026-12-30", repeat = "daily")
+        val weekly = CalendarEventItem(title = "Weekly", date = "2026-12-30", repeat = "weekly")
+        assertEquals(true, CoreLogic.eventOccursOn(daily, LocalDate.parse("2027-01-04")))
+        assertEquals(true, CoreLogic.eventOccursOn(weekly, LocalDate.parse("2027-01-06")))
+        assertEquals(false, CoreLogic.eventOccursOn(weekly, LocalDate.parse("2027-01-05")))
+    }
+
+    @Test fun calendarMonthlyAndYearlyRecurrenceMatchDayAndMonth() {
+        val monthly = CalendarEventItem(title = "Monthly", date = "2026-12-30", repeat = "monthly")
+        val yearly = CalendarEventItem(title = "Yearly", date = "2026-12-30", repeat = "yearly")
+        assertEquals(true, CoreLogic.eventOccursOn(monthly, LocalDate.parse("2027-01-30")))
+        assertEquals(false, CoreLogic.eventOccursOn(monthly, LocalDate.parse("2027-01-31")))
+        assertEquals(true, CoreLogic.eventOccursOn(yearly, LocalDate.parse("2027-12-30")))
+        assertEquals(false, CoreLogic.eventOccursOn(yearly, LocalDate.parse("2027-11-30")))
+    }
+
+    @Test fun calendarReminderUsesStartTimeMinusLeadMinutes() {
+        val event = CalendarEventItem(
+            title = "Appointment", date = "2026-12-30", startTime = "10:00",
+            reminderMinutes = 15
+        )
+        val zone = ZoneId.systemDefault()
+        val now = LocalDate.parse("2026-12-30").atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+        val expected = LocalDate.parse("2026-12-30").atTime(9, 45).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(expected, CoreLogic.nextEventReminderAtMillis(event, now))
+    }
+
+    @Test fun allDayCalendarEventsDoNotScheduleTimedReminders() {
+        val event = CalendarEventItem(title = "Holiday", date = "2026-12-30", allDay = true)
+        val now = LocalDate.parse("2026-12-30").atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals(null, CoreLogic.nextEventReminderAtMillis(event, now))
     }
 
 }
