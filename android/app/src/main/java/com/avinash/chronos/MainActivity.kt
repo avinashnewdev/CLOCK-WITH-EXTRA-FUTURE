@@ -338,7 +338,7 @@ private fun ChronosApp(
     var editingEvent by remember { mutableStateOf<CalendarEventItem?>(null) }
     var fullScreenClock by remember { mutableStateOf(false) }
     var nightMode by remember { mutableStateOf(false) }
-    var weatherCity by remember { mutableStateOf("Pune") }
+    var weatherCity by remember { mutableStateOf(LocalStore.getString(context, "weatherCity", "Pune")) }
     var weatherText by remember { mutableStateOf("Weather has not been loaded") }
     var weatherForecastText by remember { mutableStateOf("") }
     var weatherBusy by remember { mutableStateOf(false) }
@@ -602,7 +602,10 @@ private fun ChronosApp(
                             isDark = isDark, accent = accent, fullScreen = fullScreenClock,
                             onFullScreen = { fullScreenClock = !fullScreenClock },
                             nightMode = nightMode, onNightMode = { nightMode = !nightMode },
-                            weatherCity = weatherCity, onWeatherCity = { weatherCity = it },
+                            weatherCity = weatherCity, onWeatherCity = { city ->
+                                weatherCity = city
+                                LocalStore.putString(context, "weatherCity", city)
+                            },
                             weatherText = weatherText, weatherForecastText = weatherForecastText, weatherBusy = weatherBusy,
                             onWeather = {
                                 if (!privacyWeather) {
