@@ -37,6 +37,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -116,6 +117,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -2832,6 +2835,17 @@ private fun WidgetsTab(
     var selectedId by remember { mutableStateOf<Long?>(null) }
     val selected = widgets.firstOrNull { it.id == selectedId } ?: widgets.firstOrNull()
     val widgetContext = LocalContext.current
+    var widgetPreviewBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(selected?.backgroundImageUri) {
+        val imageUri = selected?.backgroundImageUri.orEmpty()
+        widgetPreviewBitmap = if (imageUri.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                widgetContext.contentResolver.openInputStream(Uri.parse(imageUri))?.use {
+                    BitmapFactory.decodeStream(it)
+                }
+            }.getOrNull()
+        }
+    }
     val batteryIntent = remember(widgetContext) {
         runCatching { widgetContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
     }
@@ -2847,7 +2861,6 @@ private fun WidgetsTab(
     val widgetImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             val result = runCatching {
-                widgetContext.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 val bytes = widgetContext.contentResolver.openInputStream(uri)?.use { input ->
                     val output = ByteArrayOutputStream()
                     val buffer = ByteArray(8192)
@@ -2865,8 +2878,16 @@ private fun WidgetsTab(
                 require(bounds.outWidth.toLong() * bounds.outHeight.toLong() <= 20_000_000L) {
                     "Image dimensions must not exceed 20 megapixels."
                 }
-                require(selected != null) { "Select a widget design first." }
+                val current = selected ?: error("Select a widget design first.")
+                widgetContext.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 changeSelected { it.copy(backgroundImageUri = uri.toString()) }
+                current.backgroundImageUri.takeIf { it.isNotBlank() && it != uri.toString() }?.let { old ->
+                    runCatching {
+                        widgetContext.contentResolver.releasePersistableUriPermission(
+                            Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }
+                }
                 ChronosClockWidgetProvider.refreshAll(widgetContext)
             }
             result.onSuccess {
@@ -3036,32 +3057,45 @@ private fun WidgetsTab(
             CardSurface {
                 Text("Live preview · $typeLabel", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(
+                    Box(
                         Modifier.width(previewWidth).height(previewHeight)
                             .shadow(if (item.shadow) 8.dp else 0.dp, RoundedCornerShape(item.radius.dp))
                             .clip(RoundedCornerShape(item.radius.dp))
-                            .background(background.copy(alpha = item.backgroundAlpha.coerceIn(0, 100) / 100f))
+                            .background(background.copy(alpha = if (widgetPreviewBitmap == null) item.backgroundAlpha.coerceIn(0, 100) / 100f else 1f))
                             .then(if (item.borderWidth > 0) Modifier.border(item.borderWidth.dp, borderColor, RoundedCornerShape(item.radius.dp)) else Modifier)
-                            .clickable { onTapAction(item.tapAction) }
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .clickable { onTapAction(item.tapAction) },
+                        contentAlignment = Alignment.Center
                     ) {
-                        if (showAnalog) {
-                            WidgetAnalogFace(nowMs = nowMs, color = foreground, size = if (item.size == "S") 82.dp else 94.dp)
-                        } else {
-                            Text(
-                                primaryText,
-                                color = foreground,
-                                fontSize = (if (item.type == "date") item.fontSize * .6f else item.fontSize.toFloat()).sp,
-                                fontWeight = weight,
-                                fontFamily = font,
-                                textAlign = TextAlign.Center,
-                                maxLines = 2
+                        widgetPreviewBitmap?.let { bitmap ->
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                                alpha = item.backgroundAlpha.coerceIn(0, 100) / 100f
                             )
                         }
-                        secondary.take(if (item.size == "S") 1 else 2).forEach { line ->
-                            Text(line, color = foreground.copy(alpha = .8f), fontSize = 11.sp, fontFamily = font, textAlign = TextAlign.Center, maxLines = 2)
+                        Column(
+                            Modifier.fillMaxSize().padding(12.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (showAnalog) {
+                                WidgetAnalogFace(nowMs = nowMs, color = foreground, size = if (item.size == "S") 82.dp else 94.dp)
+                            } else {
+                                Text(
+                                    primaryText,
+                                    color = foreground,
+                                    fontSize = (if (item.type == "date") item.fontSize * .6f else item.fontSize.toFloat()).sp,
+                                    fontWeight = weight,
+                                    fontFamily = font,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2
+                                )
+                            }
+                            secondary.take(if (item.size == "S") 1 else 2).forEach { line ->
+                                Text(line, color = foreground.copy(alpha = .8f), fontSize = 11.sp, fontFamily = font, textAlign = TextAlign.Center, maxLines = 2)
+                            }
                         }
                     }
                 }
@@ -3100,6 +3134,11 @@ private fun WidgetsTab(
                 if (item.backgroundImageUri.isNotBlank()) {
                     OutlinedButton(
                         onClick = {
+                            runCatching {
+                                widgetContext.contentResolver.releasePersistableUriPermission(
+                                    Uri.parse(item.backgroundImageUri), Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            }
                             changeSelected { it.copy(backgroundImageUri = "") }
                             ChronosClockWidgetProvider.refreshAll(widgetContext)
                         },
