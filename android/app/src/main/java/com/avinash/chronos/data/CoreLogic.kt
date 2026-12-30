@@ -56,6 +56,12 @@ object CoreLogic {
     fun estimatedStepLengthCm(heightCm: Double): Double? =
         if (heightCm.isFinite() && heightCm in 80.0..250.0) heightCm * 0.415 else null
 
+    /** Mirrors the HTML cadence rule using real step timestamps from the hardware detector. */
+    fun classifyStepCadence(recentSteps: Int, windowSeconds: Int = 5): String {
+        if (recentSteps <= 0 || windowSeconds <= 0) return "idle"
+        return if (recentSteps.toDouble() / windowSeconds < 2.6) "walk" else "run"
+    }
+
     /** Haversine distance for GPS walk samples; ignores inaccurate fixes and teleport spikes. */
     fun acceptedWalkDistanceDelta(
         previousLatitude: Double,
