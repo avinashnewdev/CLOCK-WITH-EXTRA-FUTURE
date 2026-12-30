@@ -97,7 +97,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.avinash.chronos.localization.ChronosLanguageProvider
+import com.avinash.chronos.localization.ChronosText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -459,7 +460,8 @@ private fun ChronosApp(
         }
     }
 
-    MaterialTheme(colorScheme = colors) {
+    ChronosLanguageProvider(language = language) {
+        MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
@@ -1158,6 +1160,7 @@ private fun ChronosApp(
                 Toast.makeText(context, "App data cleared", Toast.LENGTH_SHORT).show()
             }) { Text("Clear data", color = accent) } },
             dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } })
+    }
     }
 }
 
