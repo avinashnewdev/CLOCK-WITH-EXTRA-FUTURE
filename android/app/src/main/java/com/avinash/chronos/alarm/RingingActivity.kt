@@ -25,7 +25,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.avinash.chronos.localization.ChronosLanguageProvider
+import com.avinash.chronos.localization.ChronosText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,7 +78,8 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
             activityPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
         }
         setContent {
-            RingingScreen(
+            ChronosLanguageProvider(language = LocalStore.getString(this, "language", "hi")) {
+                RingingScreen(
                 label = label,
                 emergencyMessage = emergencyMessage,
                 showSnooze = !isTimer,
@@ -100,7 +102,8 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
                 },
                 onDismiss = ::dismiss,
                 onSnooze = ::snooze
-            )
+                )
+            }
         }
     }
 
