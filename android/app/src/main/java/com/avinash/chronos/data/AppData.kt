@@ -133,6 +133,31 @@ data class StopwatchResult(
     val worstLapMs: Long? get() = lapSplitsMs.takeIf { it.size > 1 }?.maxOrNull()
 }
 
+data class WidgetDesignItem(
+    val id: Long = System.currentTimeMillis(),
+    val type: String = "digital",
+    val size: String = "M",
+    val design: String = "digital",
+    val background: String = "#FFFFFF",
+    val backgroundAlpha: Int = 90,
+    val textColor: String = "#161616",
+    val font: String = "Manrope",
+    val fontSize: Int = 48,
+    val fontWeight: Int = 300,
+    val radius: Int = 24,
+    val borderColor: String = "#000000",
+    val borderWidth: Int = 0,
+    val shadow: Boolean = true,
+    val showDate: Boolean = true,
+    val showSeconds: Boolean = true,
+    val format24Hour: Boolean = true,
+    val showWeather: Boolean = true,
+    val showSteps: Boolean = true,
+    val layout: String = "stack",
+    val tapAction: String = "none",
+    val refresh: String = "sec"
+)
+
 data class StepDayRecord(
     val date: String,
     val steps: Long
@@ -400,6 +425,43 @@ object LocalStore {
                 .put("met", session.met).put("startedAtMs", session.startedAtMs).toString())
         }
     }
+
+    fun widgetDesigns(context: Context): List<WidgetDesignItem> = decode(context, "widgetDesigns") { a ->
+        WidgetDesignItem(
+            id = a.optLong("id"),
+            type = a.optString("type", "digital"),
+            size = a.optString("size", "M"),
+            design = a.optString("design", "digital"),
+            background = a.optString("background", "#FFFFFF"),
+            backgroundAlpha = a.optInt("backgroundAlpha", 90),
+            textColor = a.optString("textColor", "#161616"),
+            font = a.optString("font", "Manrope"),
+            fontSize = a.optInt("fontSize", 48),
+            fontWeight = a.optInt("fontWeight", 300),
+            radius = a.optInt("radius", 24),
+            borderColor = a.optString("borderColor", "#000000"),
+            borderWidth = a.optInt("borderWidth", 0),
+            shadow = a.optBoolean("shadow", true),
+            showDate = a.optBoolean("showDate", true),
+            showSeconds = a.optBoolean("showSeconds", true),
+            format24Hour = a.optBoolean("format24Hour", true),
+            showWeather = a.optBoolean("showWeather", true),
+            showSteps = a.optBoolean("showSteps", true),
+            layout = a.optString("layout", "stack"),
+            tapAction = a.optString("tapAction", "none"),
+            refresh = a.optString("refresh", "sec")
+        )
+    }
+    fun saveWidgetDesigns(context: Context, list: List<WidgetDesignItem>) = encode(context, "widgetDesigns", list.map { w ->
+        JSONObject().put("id", w.id).put("type", w.type).put("size", w.size)
+            .put("design", w.design).put("background", w.background).put("backgroundAlpha", w.backgroundAlpha)
+            .put("textColor", w.textColor).put("font", w.font).put("fontSize", w.fontSize)
+            .put("fontWeight", w.fontWeight).put("radius", w.radius).put("borderColor", w.borderColor)
+            .put("borderWidth", w.borderWidth).put("shadow", w.shadow).put("showDate", w.showDate)
+            .put("showSeconds", w.showSeconds).put("format24Hour", w.format24Hour)
+            .put("showWeather", w.showWeather).put("showSteps", w.showSteps)
+            .put("layout", w.layout).put("tapAction", w.tapAction).put("refresh", w.refresh)
+    })
 
     fun stepHistory(context: Context): List<StepDayRecord> = decode(context, "stepHistory") { a ->
         StepDayRecord(a.optString("date"), a.optLong("steps"))
