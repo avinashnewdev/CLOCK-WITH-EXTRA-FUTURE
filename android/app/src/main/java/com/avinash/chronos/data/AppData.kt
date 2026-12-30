@@ -160,7 +160,9 @@ data class WidgetDesignItem(
 
 data class StepDayRecord(
     val date: String,
-    val steps: Long
+    val steps: Long,
+    val walkingSeconds: Long = 0L,
+    val runningSeconds: Long = 0L
 )
 
 data class WalkSessionSnapshot(
@@ -482,13 +484,31 @@ object LocalStore {
     }
 
     fun stepHistory(context: Context): List<StepDayRecord> = decode(context, "stepHistory") { a ->
-        StepDayRecord(a.optString("date"), a.optLong("steps"))
+        StepDayRecord(
+            date = a.optString("date"),
+            steps = a.optLong("steps"),
+            walkingSeconds = a.optLong("walkingSeconds"),
+            runningSeconds = a.optLong("runningSeconds")
+        )
     }.sortedByDescending { it.date }
 
     fun saveStepHistory(context: Context, records: List<StepDayRecord>) =
         encode(context, "stepHistory", records.distinctBy { it.date }.sortedByDescending { it.date }.take(365).map { record ->
             JSONObject().put("date", record.date).put("steps", record.steps)
         })
+
+    fun recordStepActivitySecond(context: Context, activity: String) {
+        val today = LocalDate.now().toString()
+        if (getString(context, "step_date", today) != today) archiveStepDayIfNeeded(context, today)
+        when (activity) {
+            "walk" -> putLong(context, "step_walk_seconds", getLong(context, "step_walk_seconds", 0L) + 1L)
+            "run" -> putLong(context, "step_run_seconds", getLong(context, "step_run_seconds", 0L) + 1L)
+        }
+        putString(context, "step_activity_state", activity)
+    }
+    fun resetStepActivityState(context: Context) {
+        putString(context, "step_activity_state", "idle")
+    }
 
     /** Archives the previous local day before the sensor counter is reset by Android. */
     fun archiveStepDayIfNeeded(context: Context, today: String = LocalDate.now().toString()) {
@@ -499,17 +519,28 @@ object LocalStore {
         }
         if (storedDate == today) return
         val previousSteps = getLong(context, "step_daily_total", 0L).coerceAtLeast(0L)
-        if (previousSteps > 0L) {
+        val walkingSeconds = getLong(context, "step_walk_seconds", 0L).coerceAtLeast(0L)
+        val runningSeconds = getLong(context, "step_run_seconds", 0L).coerceAtLeast(0L)
+        if (previousSteps > 0L || walkingSeconds > 0L || runningSeconds > 0L) {
             val existing = stepHistory(context).filterNot { it.date == storedDate }
-            saveStepHistory(context, listOf(StepDayRecord(storedDate, previousSteps)) + existing)
+            saveStepHistory(
+                context,
+                listOf(StepDayRecord(storedDate, previousSteps, walkingSeconds, runningSeconds)) + existing
+            )
         }
         putLong(context, "step_daily_total", 0L)
+        putLong(context, "step_walk_seconds", 0L)
+        putLong(context, "step_run_seconds", 0L)
+        resetStepActivityState(context)
         putString(context, "step_date", today)
         putBoolean(context, "step_needs_baseline", true)
     }
 
     fun resetTodaySteps(context: Context) {
         putLong(context, "step_daily_total", 0L)
+        putLong(context, "step_walk_seconds", 0L)
+        putLong(context, "step_run_seconds", 0L)
+        resetStepActivityState(context)
         putString(context, "step_date", LocalDate.now().toString())
         putBoolean(context, "step_needs_baseline", true)
     }
