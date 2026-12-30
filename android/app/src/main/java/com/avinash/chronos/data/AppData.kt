@@ -28,6 +28,15 @@ data class AlarmItem(
     val customAudioUri: String = ""
 )
 
+data class AlarmHistoryItem(
+    val id: Long = System.currentTimeMillis(),
+    val alarmId: Long,
+    val label: String,
+    val time: String,
+    val status: String,
+    val recordedAtMs: Long = System.currentTimeMillis()
+)
+
 data class HabitItem(
     val id: Long = System.currentTimeMillis(),
     val name: String,
@@ -155,6 +164,32 @@ object LocalStore {
         val index = all.indexOfFirst { it.id == item.id }
         if (index >= 0) all[index] = item else all.add(item)
         saveAlarms(context, all)
+    }
+
+    fun alarmHistory(context: Context): List<AlarmHistoryItem> = decode(context, "alarmHistory") { a ->
+        AlarmHistoryItem(
+            id = a.optLong("id"),
+            alarmId = a.optLong("alarmId"),
+            label = a.optString("label"),
+            time = a.optString("time"),
+            status = a.optString("status"),
+            recordedAtMs = a.optLong("recordedAtMs")
+        )
+    }
+    fun recordAlarmHistory(context: Context, alarm: AlarmItem, status: String) {
+        val history = listOf(
+            AlarmHistoryItem(
+                alarmId = alarm.id,
+                label = alarm.label,
+                time = "%02d:%02d".format(alarm.hour, alarm.minute),
+                status = status
+            )
+        ) + alarmHistory(context)
+        encode(context, "alarmHistory", history.take(100).map { item ->
+            JSONObject().put("id", item.id).put("alarmId", item.alarmId)
+                .put("label", item.label).put("time", item.time)
+                .put("status", item.status).put("recordedAtMs", item.recordedAtMs)
+        })
     }
 
     fun timers(context: Context): List<TimerItem> = decode(context, "timers") { a ->
