@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.avinash.chronos.MainActivity
 import com.avinash.chronos.data.CalendarEventItem
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.localization.localizeChronosText
 
 class EventReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -22,8 +23,10 @@ class EventReminderReceiver : BroadcastReceiver() {
         EventScheduler.schedule(context, event)
         createChannel(context)
 
-        val reminderText = if (event.reminderMinutes == 0) "Starting now"
-            else "Starts in ${event.reminderMinutes} min"
+        val reminderText = localizeChronosText(
+            context,
+            if (event.reminderMinutes == 0) "Starting now" else "Starts in ${event.reminderMinutes} min"
+        )
         val openApp = android.app.PendingIntent.getActivity(
             context, event.id.hashCode(),
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -31,7 +34,7 @@ class EventReminderReceiver : BroadcastReceiver() {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
-            .setContentTitle(if (event.important) "Important · ${event.title}" else event.title)
+            .setContentTitle(localizeChronosText(context, if (event.important) "Important · ${event.title}" else event.title))
             .setContentText(reminderText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(
                 buildString {
@@ -57,8 +60,8 @@ class EventReminderReceiver : BroadcastReceiver() {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Calendar reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Scheduled reminders for FITCLOCK calendar events"
+                NotificationChannel(CHANNEL_ID, localizeChronosText(context, "Calendar reminders"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = localizeChronosText(context, "Scheduled reminders for FITCLOCK calendar events")
                     enableVibration(true)
                 }
             )
