@@ -180,6 +180,7 @@ private fun ChronosApp() {
     var stopwatchSaved by remember { mutableStateOf(LocalStore.stopwatchHistory(context)) }
     var showAlarmDialog by remember { mutableStateOf(false) }
     var showHabitDialog by remember { mutableStateOf(false) }
+    var editingHabit by remember { mutableStateOf<HabitItem?>(null) }
     var showEventDialog by remember { mutableStateOf(false) }
     var fullScreenClock by remember { mutableStateOf(false) }
     var nightMode by remember { mutableStateOf(false) }
@@ -501,7 +502,8 @@ private fun ChronosApp() {
                         )
                         "Habits" -> HabitsTab(
                             habits = habits,
-                            onAdd = { showHabitDialog = true },
+                            onAdd = { editingHabit = null; showHabitDialog = true },
+                            onEdit = { editingHabit = it; showHabitDialog = true },
                             onToggle = { selected ->
                                 habits = habits.map { if (it.id == selected.id) it.toggledToday() else it }
                                 LocalStore.saveHabits(context, habits)
@@ -571,14 +573,17 @@ private fun ChronosApp() {
         })
     }
     if (showHabitDialog) {
-        TextEntryDialog(title = "New habit", placeholder = "Habit name", value = newHabitName,
-            onValue = { newHabitName = it }, onDismiss = { showHabitDialog = false }, onSave = {
-                if (newHabitName.isNotBlank()) {
-                    habits = habits + HabitItem(name = newHabitName.trim())
-                    LocalStore.saveHabits(context, habits); newHabitName = ""
-                }
-                showHabitDialog = false
-            })
+        HabitEditorDialog(initial = editingHabit, onDismiss = { showHabitDialog = false }, onSave = { item ->
+            habits = if (editingHabit == null) habits + item else habits.map { if (it.id == item.id) item else it }
+            LocalStore.saveHabits(context, habits)
+            editingHabit = null
+            showHabitDialog = false
+        }, onDelete = { item ->
+            habits = habits.filterNot { it.id == item.id }
+            LocalStore.saveHabits(context, habits)
+            editingHabit = null
+            showHabitDialog = false
+        })
     }
     if (showEventDialog) {
         TextEntryDialog(title = "New calendar event", placeholder = "Event title", value = newEventName,
@@ -1061,39 +1066,132 @@ private fun CalendarTab(events: List<CalendarEventItem>, onAdd: () -> Unit, onDe
 }
 
 @Composable
-private fun HabitsTab(habits: List<HabitItem>, onAdd: () -> Unit, onToggle: (HabitItem) -> Unit, onArchive: (HabitItem) -> Unit, onDelete: (HabitItem) -> Unit) {
+private fun HabitsTab(
+    habits: List<HabitItem>,
+    onAdd: () -> Unit,
+    onEdit: (HabitItem) -> Unit,
+    onToggle: (HabitItem) -> Unit,
+    onArchive: (HabitItem) -> Unit
+) {
     val accent = MaterialTheme.colorScheme.primary
     val active = habits.filterNot { it.archived }
     val done = active.count { it.doneToday }
+    val percent = if (active.isEmpty()) 0 else (done * 100f / active.size).roundToInt()
+    var view by remember { mutableStateOf("active") }
+    var categoryFilter by remember { mutableStateOf<String?>(null) }
+    var month by remember { mutableStateOf(YearMonth.now()) }
+    val categories = listOf("Health", "Fitness", "Study", "Work", "Personal Development", "Sleep", "Meditation", "Water Drinking", "Reading", "Custom")
+    val visible = (if (view == "active") active else habits.filter { it.archived })
+        .let { list -> categoryFilter?.let { cat -> list.filter { it.category == cat } } ?: list }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         CardSurface {
-            Text("Today's habits", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Text("$done / ${active.size} completed", fontSize = 14.sp, color = AppMuted)
-            Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))) {
-                Box(Modifier.fillMaxWidth(if (active.isEmpty()) 0f else done.toFloat() / active.size).fillMaxHeight().background(accent, CircleShape))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text("Today's progress", fontSize = 12.sp, color = AppMuted)
+                    Text("$percent%", fontSize = 38.sp, fontWeight = FontWeight.Light)
+                    Text("$done / ${active.size} completed", fontSize = 13.sp, color = AppMuted)
+                }
+                PrimaryButton("+", accent, modifier = Modifier.width(54.dp), compact = false, onClick = onAdd)
             }
-            PrimaryButton("+ Add habit", accent, onClick = onAdd)
+            Box(Modifier.fillMaxWidth().height(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))) {
+                Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(accent, CircleShape))
+            }
         }
-        habits.forEach { habit ->
+
+        CardSurface {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Row {
+                    TextButton(onClick = { month = month.minusMonths(1) }) { Text("‹", color = accent, fontSize = 22.sp) }
+                    TextButton(onClick = { if (month < YearMonth.now()) month = month.plusMonths(1) }, enabled = month < YearMonth.now()) { Text("›", color = accent, fontSize = 22.sp) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+                    Text(it, color = AppMuted, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                }
+            }
+            val offset = month.atDay(1).dayOfWeek.value - 1
+            val slots = ((offset + month.lengthOfMonth() + 6) / 7) * 7
+            var completedDays = 0
+            var missedDays = 0
+            repeat(slots / 7) { week ->
+                Row(Modifier.fillMaxWidth()) {
+                    repeat(7) { weekday ->
+                        val dayNumber = week * 7 + weekday - offset + 1
+                        if (dayNumber in 1..month.lengthOfMonth()) {
+                            val date = month.atDay(dayNumber)
+                            val key = date.toString()
+                            val required = active.filter { habit ->
+                                runCatching { LocalDate.parse(habit.startDate) }.getOrDefault(date) <= date
+                            }
+                            val allDone = required.isNotEmpty() && required.all { key in it.completedDays }
+                            val missed = !allDone && date < LocalDate.now() && required.isNotEmpty()
+                            if (allDone) completedDays++
+                            if (missed) missedDays++
+                            Box(
+                                Modifier.weight(1f).padding(2.dp).height(34.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (allDone) accent else if (missed) MaterialTheme.colorScheme.error.copy(alpha = .10f) else MaterialTheme.colorScheme.onSurface.copy(alpha = .035f))
+                                    .then(if (date == LocalDate.now()) Modifier.border(1.dp, accent, RoundedCornerShape(10.dp)) else Modifier),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(if (allDone) "✓" else if (missed) "×" else "", color = if (allDone) Color.White else MaterialTheme.colorScheme.error, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Spacer(Modifier.weight(1f).height(34.dp))
+                        }
+                    }
+                }
+            }
+            Text("$completedDays / ${month.lengthOfMonth()} days completed · $missedDays missed", color = AppMuted, fontSize = 11.sp)
+            Text("Days are marked complete only when every active habit created by that date was completed.", color = AppMuted, fontSize = 10.sp)
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip("Active", view == "active", accent) { view = "active" }
+            FilterChip("Archive", view == "archive", accent) { view = "archive" }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip("All", categoryFilter == null, accent) { categoryFilter = null }
+            categories.forEach { category ->
+                FilterChip(category, categoryFilter == category, accent) {
+                    categoryFilter = if (categoryFilter == category) null else category
+                }
+            }
+        }
+
+        visible.forEach { habit ->
+            val startDate = runCatching { LocalDate.parse(habit.startDate) }.getOrDefault(LocalDate.now())
+            val stats = CoreLogic.habitStreakStats(habit.completedDays, startDate)
+            val habitColor = runCatching { Color(android.graphics.Color.parseColor(habit.color)) }.getOrDefault(accent)
             CardSurface {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(if (habit.doneToday) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .08f)).clickable { onToggle(habit) }, contentAlignment = Alignment.Center) {
-                        if (habit.doneToday) Icon(Icons.Rounded.CheckCircle, null, tint = Color.White)
+                    Box(
+                        Modifier.size(32.dp).clip(RoundedCornerShape(10.dp))
+                            .background(if (stats.completedToday) habitColor else MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                            .clickable(enabled = view == "active") { onToggle(habit) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (stats.completedToday) Icon(Icons.Rounded.CheckCircle, null, tint = Color.White)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(habit.name, fontWeight = FontWeight.SemiBold)
-                        Text("${habit.category} · ${habit.completedDays.size} days done", fontSize = 11.sp, color = AppMuted)
+                        Text(habit.category + " · " + habit.frequency.replaceFirstChar { it.uppercase() } + " · " + habit.priority,
+                            fontSize = 11.sp, color = habitColor)
+                        Text("Streak ${stats.currentStreak} · Best ${stats.longestStreak} · ${stats.completionPercent30Days}% (30 days)",
+                            fontSize = 11.sp, color = AppMuted)
+                        if (habit.reminderTime.isNotBlank()) Text("Reminder · ${habit.reminderTime}", fontSize = 10.sp, color = AppMuted)
                     }
                 }
-                Row {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { onEdit(habit) }) { Text("Edit", color = accent) }
                     TextButton(onClick = { onArchive(habit) }) { Text(if (habit.archived) "Restore" else "Archive", color = accent) }
-                    TextButton(onClick = { onDelete(habit) }) { Text("Delete", color = accent) }
                 }
             }
         }
-        if (habits.isEmpty()) EmptyHint("Create a habit and check it off each day.")
-        Text("Streaks and month-grid summaries are calculated from the dates marked complete. Archived habits are kept separately.", fontSize = 11.sp, color = AppMuted)
+        if (visible.isEmpty()) EmptyHint(if (view == "archive") "Archive is empty." else "No habits here. Add your first habit.")
     }
 }
 
@@ -1193,6 +1291,89 @@ private fun AlarmEditorDialog(onDismiss: () -> Unit, onSave: (AlarmItem) -> Unit
             else onSave(AlarmItem(hour = h, minute = m, label = label.ifBlank { "Alarm" }, repeat = repeat, snoozeMinutes = snooze))
         }) { Text("Save", color = MaterialTheme.colorScheme.primary) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun HabitEditorDialog(
+    initial: HabitItem?,
+    onDismiss: () -> Unit,
+    onSave: (HabitItem) -> Unit,
+    onDelete: (HabitItem) -> Unit
+) {
+    val context = LocalContext.current
+    var name by remember(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var category by remember(initial?.id) { mutableStateOf(initial?.category ?: "Health") }
+    var priority by remember(initial?.id) { mutableStateOf(initial?.priority ?: "Medium") }
+    var frequency by remember(initial?.id) { mutableStateOf(initial?.frequency ?: "daily") }
+    var reminder by remember(initial?.id) { mutableStateOf(initial?.reminderTime.orEmpty()) }
+    var colorHex by remember(initial?.id) { mutableStateOf(initial?.color ?: "#F2601F") }
+    val categories = listOf("Health", "Fitness", "Study", "Work", "Personal Development", "Sleep", "Meditation", "Water Drinking", "Reading", "Custom")
+    val colors = listOf("#F2601F", "#6F8F72", "#64748B", "#8B6DB0", "#D97757", "#1E8E5A", "#0EA5E9", "#F4D03F")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "New habit" else "Edit habit") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("Habit name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Category", fontSize = 12.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.forEach { FilterChip(it, category == it, MaterialTheme.colorScheme.primary) { category = it } }
+                }
+                Text("Priority", fontSize = 12.sp, color = AppMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Low", "Medium", "High").forEach { FilterChip(it, priority == it, MaterialTheme.colorScheme.primary) { priority = it } }
+                }
+                Text("Frequency", fontSize = 12.sp, color = AppMuted)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("daily", "weekly", "monthly").forEach { FilterChip(it.replaceFirstChar { c -> c.uppercase() }, frequency == it, MaterialTheme.colorScheme.primary) { frequency = it } }
+                }
+                Text("Reminder time", fontSize = 12.sp, color = AppMuted)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(reminder, { reminder = it.take(5) }, label = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        val parsed = runCatching { java.time.LocalTime.parse(reminder) }.getOrDefault(java.time.LocalTime.of(8, 0))
+                        TimePickerDialog(context, { _, hour, minute -> reminder = "%02d:%02d".format(hour, minute) }, parsed.hour, parsed.minute, true).show()
+                    }) { Text("Pick") }
+                }
+                Text("Colour", fontSize = 12.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    colors.forEach { hex ->
+                        val selected = colorHex == hex
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape)
+                                .background(Color(android.graphics.Color.parseColor(hex)))
+                                .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                                .clickable { colorHex = hex }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (name.isNotBlank()) {
+                    onSave(HabitItem(
+                        id = initial?.id ?: System.currentTimeMillis(),
+                        name = name.trim(),
+                        category = category,
+                        priority = priority,
+                        archived = initial?.archived ?: false,
+                        completedDays = initial?.completedDays ?: emptySet(),
+                        startDate = initial?.startDate ?: LocalDate.now().toString(),
+                        frequency = frequency,
+                        reminderTime = reminder,
+                        color = colorHex
+                    ))
+                }
+            }) { Text("Save", color = MaterialTheme.colorScheme.primary) }
+        },
+        dismissButton = {
+            Row {
+                if (initial != null) TextButton(onClick = { onDelete(initial) }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
     )
 }
 
