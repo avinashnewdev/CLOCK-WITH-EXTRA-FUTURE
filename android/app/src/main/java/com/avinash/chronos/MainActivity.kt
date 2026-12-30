@@ -176,13 +176,17 @@ private fun ChronosApp() {
     var sleepHistory by remember { mutableStateOf(LocalStore.sleepHistory(context)) }
     var tracking by remember { mutableStateOf(LocalStore.getBoolean(context, "tracking", false)) }
     var stepCount by remember { mutableLongStateOf(LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)) }
+    var defaultTimerTone by remember { mutableStateOf(LocalStore.getString(context, "defaultTimerTone", "chime")) }
+    var defaultTimerVibration by remember { mutableStateOf(LocalStore.getBoolean(context, "defaultTimerVibration", true)) }
+    var defaultTimerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "defaultTimerVolume", 50)) }
+    var defaultTimerDuration by remember { mutableIntStateOf(LocalStore.getInt(context, "defaultTimerDuration", 30)) }
     var timerHours by remember { mutableStateOf("0") }
     var timerMinutes by remember { mutableStateOf("5") }
     var timerSeconds by remember { mutableStateOf("0") }
     var timerTone by remember { mutableStateOf(LocalStore.getString(context, "timerFormTone", "def")) }
-    var timerVibration by remember { mutableStateOf(LocalStore.getBoolean(context, "timerFormVibration", true)) }
-    var timerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormVolume", 50)) }
-    var timerSoundDuration by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormDuration", 30)) }
+    var timerVibrationMode by remember { mutableStateOf(LocalStore.getString(context, "timerFormVibrationMode", "def")) }
+    var timerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormVolume", defaultTimerVolume)) }
+    var timerSoundDuration by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormDuration", -1)) }
     var timerRepeat by remember { mutableIntStateOf(0) }
     var timerPresets by remember { mutableStateOf(LocalStore.timerPresets(context)) }
     var customPresetMinutes by remember { mutableStateOf("") }
@@ -295,7 +299,7 @@ private fun ChronosApp() {
                 spoken.contains("timer") -> {
                     val mins = (Regex("(\\d+)").find(spoken)?.value?.toIntOrNull() ?: 5).coerceIn(1, 1440)
                     addTimer(
-                        context, mins * 60_000L, timers, timerRepeat, timerTone, timerVibration,
+                        context, mins * 60_000L, timers, timerRepeat, timerTone, timerVibrationMode,
                         timerVolume, timerSoundDuration
                     ) { timers = it }
                     selectedTab = "Clock"; clockPage = "Timer"
@@ -374,7 +378,7 @@ private fun ChronosApp() {
                             timerMinutes = timerMinutes, onTimerMinutes = { timerMinutes = it.filter(Char::isDigit).take(2) },
                             timerSeconds = timerSeconds, onTimerSeconds = { timerSeconds = it.filter(Char::isDigit).take(2) },
                             timerTone = timerTone, onTimerTone = { timerTone = it; LocalStore.putString(context, "timerFormTone", it) },
-                            timerVibration = timerVibration, onTimerVibration = { timerVibration = it; LocalStore.putBoolean(context, "timerFormVibration", it) },
+                            timerVibrationMode = timerVibrationMode, onTimerVibrationMode = { timerVibrationMode = it; LocalStore.putString(context, "timerFormVibrationMode", it) },
                             timerVolume = timerVolume, onTimerVolume = { timerVolume = it; LocalStore.putInt(context, "timerFormVolume", it) },
                             timerSoundDuration = timerSoundDuration, onTimerSoundDuration = { timerSoundDuration = it; LocalStore.putInt(context, "timerFormDuration", it) },
                             timerRepeat = timerRepeat, onTimerRepeat = { timerRepeat = it },
@@ -389,7 +393,7 @@ private fun ChronosApp() {
                                 }
                             },
                             onAddTimer = { durationMs ->
-                                addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibration,
+                                addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
                                     timerVolume, timerSoundDuration) { timers = it }
                             },
                             onPauseTimer = { item ->
@@ -578,6 +582,14 @@ private fun ChronosApp() {
                             }
                         )
                         "Settings" -> SettingsTab(
+                            defaultTimerTone = defaultTimerTone,
+                            onDefaultTimerTone = { defaultTimerTone = it; LocalStore.putString(context, "defaultTimerTone", it) },
+                            defaultTimerVibration = defaultTimerVibration,
+                            onDefaultTimerVibration = { defaultTimerVibration = it; LocalStore.putBoolean(context, "defaultTimerVibration", it) },
+                            defaultTimerVolume = defaultTimerVolume,
+                            onDefaultTimerVolume = { defaultTimerVolume = it; LocalStore.putInt(context, "defaultTimerVolume", it) },
+                            defaultTimerDuration = defaultTimerDuration,
+                            onDefaultTimerDuration = { defaultTimerDuration = it; LocalStore.putInt(context, "defaultTimerDuration", it) },
                             language = language,
                             onLanguage = { language = it; LocalStore.putString(context, "language", it) },
                             theme = theme,
