@@ -9,23 +9,32 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 import java.time.LocalDate
+import java.util.ArrayDeque
 
 /** Runs only after the user enables step tracking and grants Activity Recognition. */
 class StepTrackingService : Service(), SensorEventListener {
     private lateinit var sensorManager: SensorManager
     private var counter: Sensor? = null
+    private var stepDetector: Sensor? = null
+    private val recentStepEvents = ArrayDeque<Long>()
+    private val cadenceHandler = Handler(Looper.getMainLooper())
+    private var cadenceTicker: Runnable? = null
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("Chronos step tracking is on")
-            .setContentText("Your daily steps are counted on this device.")
+            .setContentTitle("FITCLOCK step tracking is on")
+            .setContentText("Daily steps and walking/running time use real phone sensors.")
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
@@ -37,11 +46,41 @@ class StepTrackingService : Service(), SensorEventListener {
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         counter = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         counter?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+
+        stepDetector = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+        val motionAllowed = LocalStore.getBoolean(this, "privacyMotion", true)
+        val detectorRegistered = motionAllowed && stepDetector?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        } == true
+        LocalStore.putBoolean(this, "step_detector_available", detectorRegistered)
+
+        val ticker = object : Runnable {
+            override fun run() {
+                val now = SystemClock.elapsedRealtime()
+                while (recentStepEvents.isNotEmpty() && now - recentStepEvents.peekFirst() > 10_000L) {
+                    recentStepEvents.removeFirst()
+                }
+                val recentCount = recentStepEvents.count { now - it <= 5_000L }
+                val tracking = LocalStore.getBoolean(this@StepTrackingService, "tracking", false)
+                val privacyOn = LocalStore.getBoolean(this@StepTrackingService, "privacyMotion", true)
+                val activity = if (tracking && privacyOn) CoreLogic.classifyStepCadence(recentCount) else "idle"
+                LocalStore.putString(this@StepTrackingService, "step_activity_state", activity)
+                if (activity == "walk" || activity == "run") {
+                    LocalStore.recordStepActivitySecond(this@StepTrackingService, activity)
+                }
+                cadenceTicker = this
+                cadenceHandler.postDelayed(this, 1_000L)
+            }
+        }
+        cadenceTicker = ticker
+        cadenceHandler.postDelayed(ticker, 1_000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            sensorManager.unregisterListener(this)
+            cadenceTicker?.let(cadenceHandler::removeCallbacks)
+            cadenceTicker = null
+            if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -50,7 +89,16 @@ class StepTrackingService : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type != Sensor.TYPE_STEP_COUNTER || event.values.isEmpty()) return
+        if (event.values.isEmpty()) return
+        if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
+            if (!LocalStore.getBoolean(this, "tracking", false) ||
+                !LocalStore.getBoolean(this, "privacyMotion", true)
+            ) return
+            recentStepEvents.addLast(SystemClock.elapsedRealtime())
+            return
+        }
+        if (event.sensor.type != Sensor.TYPE_STEP_COUNTER) return
+
         val raw = event.values[0].toLong().coerceAtLeast(0L)
         val today = LocalDate.now().toString()
         LocalStore.archiveStepDayIfNeeded(this, today)
@@ -80,7 +128,11 @@ class StepTrackingService : Service(), SensorEventListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        cadenceTicker?.let(cadenceHandler::removeCallbacks)
+        cadenceTicker = null
+        recentStepEvents.clear()
         if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
+        LocalStore.putString(this, "step_activity_state", "idle")
         super.onDestroy()
     }
 
