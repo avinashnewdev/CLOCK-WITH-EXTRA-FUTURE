@@ -171,6 +171,7 @@ class MainActivity : ComponentActivity() {
         LocalStore.reminders(this).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(this, it) }
         val hydration = LocalStore.hydrationSettings(this)
         if (hydration.enabled) ReminderScheduler.scheduleHydration(this, hydration)
+        SleepScheduleScheduler.rescheduleNextDay(this)
     }
 }
 
