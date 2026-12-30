@@ -165,6 +165,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         LocalStore.events(this).forEach { EventScheduler.schedule(this, it) }
+        LocalStore.reminders(this).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(this, it) }
+        val hydration = LocalStore.hydrationSettings(this)
+        if (hydration.enabled) ReminderScheduler.scheduleHydration(this, hydration)
     }
 }
 
