@@ -155,6 +155,15 @@ object LocalStore {
         if (index >= 0) all[index] = item else all.add(item)
         saveTimers(context, all)
     }
+    fun timerPresets(context: Context): List<Int> = try {
+        val values = JSONArray(getString(context, "timerPresets", "[1,5,10,25]"))
+        (0 until values.length()).map { values.optInt(it) }.filter { it in 1..1440 }.distinct().sorted()
+    } catch (_: Exception) { listOf(1, 5, 10, 25) }
+    fun saveTimerPresets(context: Context, presets: List<Int>) {
+        val array = JSONArray()
+        presets.filter { it in 1..1440 }.distinct().sorted().forEach(array::put)
+        putString(context, "timerPresets", array.toString())
+    }
 
     fun habits(context: Context): List<HabitItem> = decode(context, "habits") { a ->
         val days = a.optJSONArray("completedDays") ?: JSONArray()
