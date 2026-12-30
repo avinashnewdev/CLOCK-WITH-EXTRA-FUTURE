@@ -2386,7 +2386,10 @@ private fun WidgetsTab(
     var newType by remember { mutableStateOf("digital") }
     var selectedId by remember { mutableStateOf<Long?>(null) }
     val selected = widgets.firstOrNull { it.id == selectedId } ?: widgets.firstOrNull()
-    val batteryIntent = remember { runCatching { LocalContext.current.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull() }
+    val widgetContext = LocalContext.current
+    val batteryIntent = remember(widgetContext) {
+        runCatching { widgetContext.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
+    }
     val batteryLevel = batteryIntent?.let {
         val level = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
