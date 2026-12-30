@@ -3,6 +3,7 @@ package com.avinash.chronos
 import com.avinash.chronos.data.CoreLogic
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 
 class CoreLogicTest {
     @Test fun overlappingPhoneAndWatchStepsAreNotAddedTwice() {
@@ -29,6 +30,30 @@ class CoreLogicTest {
 
     @Test fun stopwatchEmptyLapHistoryStaysEmpty() {
         assertEquals(emptyList<Long>(), CoreLogic.stopwatchLapSplits(emptyList()))
+    }
+
+    
+    @Test fun habitStatsMatchCurrentLongestAndThirtyDayRules() {
+        val today = LocalDate.parse("2026-12-30")
+        val stats = CoreLogic.habitStreakStats(
+            setOf("2026-12-27", "2026-12-29", "2026-12-30"),
+            LocalDate.parse("2026-12-01"),
+            today
+        )
+        assertEquals(2, stats.currentStreak)
+        assertEquals(2, stats.longestStreak)
+        assertEquals(10, stats.completionPercent30Days)
+        assertEquals(true, stats.completedToday)
+    }
+
+    @Test fun habitCurrentStreakContinuesFromYesterdayWhenTodayIsNotDone() {
+        val stats = CoreLogic.habitStreakStats(
+            setOf("2026-12-28", "2026-12-29"),
+            LocalDate.parse("2026-12-01"),
+            LocalDate.parse("2026-12-30")
+        )
+        assertEquals(2, stats.currentStreak)
+        assertEquals(false, stats.completedToday)
     }
 
 }
