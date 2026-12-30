@@ -61,7 +61,7 @@ object VoiceCommandParser {
                 else -> 60_000L
             }
             val duration = quantity.toLong() * multiplier
-            return duration.takeIf { it in 1_000L..86_400_000L }?.let(VoiceCommand::StartTimer)
+            return duration.takeIf { it in 1_000L..86_400_000L }?.let { VoiceCommand.StartTimer(it) }
         }
 
         if (words.any(alarmWords::contains)) {
