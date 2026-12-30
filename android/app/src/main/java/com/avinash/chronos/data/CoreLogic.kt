@@ -28,6 +28,25 @@ object CoreLogic {
     
     /** Computes the next persisted timer state when its deadline is delivered. */
     fun completeTimer(timer: TimerItem, nowMs: Long): TimerItem {
+        if (timer.focusMode) {
+            val nextPhase = if (timer.focusPhase == "work") "break" else "work"
+            val nextCycles = if (timer.focusPhase == "work") timer.focusCycles + 1 else timer.focusCycles
+            val nextDuration = if (nextPhase == "break") 5L * 60_000L else timer.focusWorkMinutes.coerceIn(25, 50) * 60_000L
+            return timer.copy(
+                label = if (nextPhase == "break") "Focus · Break" else "Focus · Work",
+                durationMs = nextDuration,
+                endAtMs = nowMs + nextDuration,
+                remainingMs = nextDuration,
+                running = true,
+                repeatRemaining = -1,
+                tone = "rise",
+                vibrationMode = "on",
+                volume = 50,
+                soundDurationSeconds = 120,
+                focusPhase = nextPhase,
+                focusCycles = nextCycles
+            )
+        }
         val repeatsAgain = timer.repeatRemaining != 0
         val repeatsLeft = when {
             timer.repeatRemaining == -1 -> -1
