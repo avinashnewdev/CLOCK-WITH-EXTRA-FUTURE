@@ -20,9 +20,6 @@ object EventScheduler {
     fun schedule(context: Context, event: CalendarEventItem): Boolean {
         cancel(context, event.id)
         val atMillis = CoreLogic.nextEventReminderAtMillis(event, System.currentTimeMillis()) ?: return false
-        if (Build.VERSION.SDK_INT >= 31 &&
-            context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() != true
-        ) return false
         val manager = context.getSystemService(AlarmManager::class.java) ?: return false
         val intent = reminderIntent(context, event.id).apply {
             putExtra(EXTRA_EVENT_ID, event.id)
@@ -34,7 +31,13 @@ object EventScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return try {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            if (Build.VERSION.SDK_INT >= 31 && !manager.canScheduleExactAlarms()) {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            } else if (Build.VERSION.SDK_INT >= 23) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            } else {
+                manager.setExact(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            }
             true
         } catch (_: SecurityException) {
             false
