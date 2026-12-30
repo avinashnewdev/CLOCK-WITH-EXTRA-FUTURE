@@ -67,8 +67,8 @@ data class StopwatchResult(
     val lapSplitsMs: List<Long> = emptyList(),
     val savedAtMs: Long = System.currentTimeMillis()
 ) {
-    val bestLapMs: Long? get() = lapSplitsMs.minOrNull()
-    val worstLapMs: Long? get() = lapSplitsMs.maxOrNull()
+    val bestLapMs: Long? get() = lapSplitsMs.takeIf { it.size > 1 }?.minOrNull()
+    val worstLapMs: Long? get() = lapSplitsMs.takeIf { it.size > 1 }?.maxOrNull()
 }
 
 data class SleepItem(
