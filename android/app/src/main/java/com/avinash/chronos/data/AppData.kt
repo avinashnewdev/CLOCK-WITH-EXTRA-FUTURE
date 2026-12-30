@@ -463,6 +463,24 @@ object LocalStore {
             .put("layout", w.layout).put("tapAction", w.tapAction).put("refresh", w.refresh)
     })
 
+    fun worldCities(context: Context): List<String> {
+        val default = listOf("Europe/London", "America/New_York", "Asia/Tokyo")
+        return runCatching {
+            val array = JSONArray(getString(context, "worldCities", ""))
+            (0 until array.length()).map { array.optString(it) }
+                .filter { it in java.time.ZoneId.getAvailableZoneIds() }
+                .distinct()
+                .take(8)
+                .ifEmpty { default }
+        }.getOrDefault(default)
+    }
+    fun saveWorldCities(context: Context, cities: List<String>) {
+        val valid = cities.filter { it in java.time.ZoneId.getAvailableZoneIds() }.distinct().take(8)
+        val array = JSONArray()
+        valid.forEach(array::put)
+        putString(context, "worldCities", array.toString())
+    }
+
     fun stepHistory(context: Context): List<StepDayRecord> = decode(context, "stepHistory") { a ->
         StepDayRecord(a.optString("date"), a.optLong("steps"))
     }.sortedByDescending { it.date }
