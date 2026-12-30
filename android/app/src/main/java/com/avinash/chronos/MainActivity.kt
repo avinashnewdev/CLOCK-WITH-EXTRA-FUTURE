@@ -249,6 +249,10 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
     var tracking by remember { mutableStateOf(LocalStore.getBoolean(context, "tracking", false)) }
     var stepCount by remember { mutableLongStateOf(LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)) }
     var stepHistory by remember { mutableStateOf(LocalStore.stepHistory(context)) }
+    var walkingSeconds by remember { mutableLongStateOf(LocalStore.getLong(context, "step_walk_seconds", 0L)) }
+    var runningSeconds by remember { mutableLongStateOf(LocalStore.getLong(context, "step_run_seconds", 0L)) }
+    var stepActivityState by remember { mutableStateOf(LocalStore.getString(context, "step_activity_state", "idle")) }
+    var stepDetectorAvailable by remember { mutableStateOf(LocalStore.getBoolean(context, "step_detector_available", false)) }
     var defaultTimerTone by remember { mutableStateOf(LocalStore.getString(context, "defaultTimerTone", "chime")) }
     var defaultTimerVibration by remember { mutableStateOf(LocalStore.getBoolean(context, "defaultTimerVibration", true)) }
     var defaultTimerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "defaultTimerVolume", 50)) }
@@ -316,6 +320,10 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
             LocalStore.archiveStepDayIfNeeded(context)
             stepCount = LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)
             stepHistory = LocalStore.stepHistory(context)
+            walkingSeconds = LocalStore.getLong(context, "step_walk_seconds", 0L)
+            runningSeconds = LocalStore.getLong(context, "step_run_seconds", 0L)
+            stepActivityState = LocalStore.getString(context, "step_activity_state", "idle")
+            stepDetectorAvailable = LocalStore.getBoolean(context, "step_detector_available", false)
             val refreshed = LocalStore.timers(context).map { timer ->
                 if (timer.running) {
                     val left = (timer.endAtMs - now).coerceAtLeast(0L)
@@ -613,9 +621,16 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
                             stepCount = stepCount,
                             goal = dailyGoal.toIntOrNull() ?: 8000,
                             stepHistory = stepHistory,
+                            walkingSeconds = walkingSeconds,
+                            runningSeconds = runningSeconds,
+                            currentStepActivity = stepActivityState,
+                            stepDetectorAvailable = stepDetectorAvailable,
                             onResetTodaySteps = {
                                 LocalStore.resetTodaySteps(context)
                                 stepCount = 0L
+                                walkingSeconds = 0L
+                                runningSeconds = 0L
+                                stepActivityState = "idle"
                             },
                             onClearStepHistory = {
                                 LocalStore.clearStepHistory(context)
@@ -1557,7 +1572,10 @@ private fun ClockTab(
 @Composable
 private fun HealthTab(
     page: String, onPage: (String) -> Unit, stepCount: Long, goal: Int,
-    stepHistory: List<StepDayRecord>, onResetTodaySteps: () -> Unit, onClearStepHistory: () -> Unit,
+    stepHistory: List<StepDayRecord>,
+    walkingSeconds: Long, runningSeconds: Long,
+    currentStepActivity: String, stepDetectorAvailable: Boolean,
+    onResetTodaySteps: () -> Unit, onClearStepHistory: () -> Unit,
     tracking: Boolean, onTracking: (Boolean) -> Unit,
     age: String, weight: String, height: String, onProfile: (String, String, String) -> Unit,
     workouts: List<WorkoutItem>, activeWorkout: WorkoutSession?, nowMs: Long,
@@ -1724,9 +1742,43 @@ private fun HealthTab(
                     if (tracking) Text("Tracking service is active. Android may show an ongoing notification.", fontSize = 11.sp, color = accent)
                     else Text("Carry your phone with you. If this device has no step-counter sensor, tracking remains unavailable.", fontSize = 11.sp, color = AppMuted)
                 }
+                val weightKg = weight.toDoubleOrNull() ?: 65.0
+                val strideMeters = (height.toDoubleOrNull() ?: 170.0) * 0.415 / 100.0
+                val estimatedDistanceKm = stepCount * strideMeters / 1000.0
+                val activeSeconds = walkingSeconds + runningSeconds
+                val estimatedSpeed = if (activeSeconds > 0L) estimatedDistanceKm / (activeSeconds / 3600.0) else 0.0
+                val estimatedCalories = (
+                    3.5 * weightKg * walkingSeconds + 9.8 * weightKg * runningSeconds
+                ) / 3600.0
                 CardSurface {
                     Text("Activity data", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Steps are provided by the phone sensor. Calories and pace are not presented as medical measurements.", fontSize = 12.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Walking", fontSize = 12.sp, color = AppMuted)
+                            Text("${walkingSeconds / 60} min", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Running", fontSize = 12.sp, color = AppMuted)
+                            Text("${runningSeconds / 60} min", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Calories", fontSize = 12.sp, color = AppMuted)
+                            Text("${estimatedCalories.roundToInt()} kcal", fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Activity: ${when (currentStepActivity) { "walk" -> "Walking"; "run" -> "Running"; else -> "Idle" }}",
+                            color = accent, fontSize = 12.sp)
+                        Text("Average speed · ${"%.1f".format(estimatedSpeed)} km/h",
+                            color = AppMuted, fontSize = 11.sp)
+                    }
+                    if (!stepDetectorAvailable) {
+                        Text("Walking/running cadence unavailable: this phone does not expose a hardware step-detector sensor, or Motion permission is off.",
+                            color = AppMuted, fontSize = 10.sp)
+                    } else {
+                        Text("Cadence uses real step-detector events. Distance and calories are estimates, not medical measurements.",
+                            color = AppMuted, fontSize = 10.sp)
+                    }
                 }
 
                 val reportRows = (0 until stepReportDays).map { offset ->
@@ -1786,11 +1838,18 @@ private fun HealthTab(
                     val activityRows = listOf(LocalDate.now().toString() to stepCount) + stepHistory.take(6).map { it.date to it.steps }
                     if (activityRows.all { it.second == 0L }) EmptyHint("No recorded activity history yet.")
                     activityRows.forEach { (dateText, count) ->
+                        val record = stepHistory.firstOrNull { it.date == dateText }
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                runCatching { LocalDate.parse(dateText).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(dateText),
-                                fontSize = 12.sp
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    runCatching { LocalDate.parse(dateText).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(dateText),
+                                    fontSize = 12.sp
+                                )
+                                if (record != null && (record.walkingSeconds > 0L || record.runningSeconds > 0L)) {
+                                    Text("Walk ${record.walkingSeconds / 60}m · Run ${record.runningSeconds / 60}m",
+                                        color = AppMuted, fontSize = 10.sp)
+                                }
+                            }
                             Text("$count steps", color = AppMuted, fontSize = 12.sp)
                         }
                         Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
