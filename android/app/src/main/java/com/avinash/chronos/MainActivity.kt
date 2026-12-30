@@ -1772,11 +1772,12 @@ private fun HealthTab(
                         Text("Average speed · ${"%.1f".format(estimatedSpeed)} km/h",
                             color = AppMuted, fontSize = 11.sp)
                     }
-                    if (!stepDetectorAvailable) {
-                        Text("Walking/running cadence unavailable: this phone does not expose a hardware step-detector sensor, or Motion permission is off.",
+                    when {
+                        !tracking -> Text("Turn on phone step tracking to measure walk/run cadence.",
                             color = AppMuted, fontSize = 10.sp)
-                    } else {
-                        Text("Cadence uses real step-detector events. Distance and calories are estimates, not medical measurements.",
+                        !stepDetectorAvailable -> Text("Walking/running cadence unavailable: this phone does not expose a hardware step-detector sensor, or Motion permission is off.",
+                            color = AppMuted, fontSize = 10.sp)
+                        else -> Text("Cadence uses real step-detector events. Distance and calories are estimates, not medical measurements.",
                             color = AppMuted, fontSize = 10.sp)
                     }
                 }
