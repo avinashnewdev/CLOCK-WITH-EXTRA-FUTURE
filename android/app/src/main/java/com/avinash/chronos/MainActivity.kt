@@ -120,6 +120,7 @@ import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
 import com.avinash.chronos.alarm.RingingActivity
 import com.avinash.chronos.calendar.EventScheduler
+import com.avinash.chronos.data.AlarmHistoryItem
 import com.avinash.chronos.data.AlarmItem
 import com.avinash.chronos.data.CalendarEventItem
 import com.avinash.chronos.data.CoreLogic
@@ -373,7 +374,7 @@ private fun ChronosApp() {
                                     Toast.makeText(context, "Speech recognition is not available", Toast.LENGTH_LONG).show()
                                 }
                             },
-                            alarms = alarms, onAddAlarm = { editingAlarm = null; showAlarmDialog = true }, onEditAlarm = { editingAlarm = it; showAlarmDialog = true },
+                            alarms = alarms, alarmHistory = LocalStore.alarmHistory(context), onAddAlarm = { editingAlarm = null; showAlarmDialog = true }, onEditAlarm = { editingAlarm = it; showAlarmDialog = true },
                             onToggleAlarm = { item ->
                                 val updated = item.copy(enabled = !item.enabled)
                                 updateAlarm(context, updated, alarms) { alarms = it }
@@ -885,7 +886,7 @@ private fun ClockTab(
     fullScreen: Boolean, onFullScreen: () -> Unit, nightMode: Boolean, onNightMode: () -> Unit,
     weatherCity: String, onWeatherCity: (String) -> Unit, weatherText: String, weatherBusy: Boolean,
     onWeather: () -> Unit, onVoice: () -> Unit,
-    alarms: List<AlarmItem>, onAddAlarm: () -> Unit, onEditAlarm: (AlarmItem) -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
+    alarms: List<AlarmItem>, alarmHistory: List<AlarmHistoryItem>, onAddAlarm: () -> Unit, onEditAlarm: (AlarmItem) -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
     onDeleteAlarm: (AlarmItem) -> Unit, onSkipAlarm: (AlarmItem) -> Unit,
     timers: List<TimerItem>,
     timerHours: String, onTimerHours: (String) -> Unit,
@@ -989,6 +990,19 @@ private fun ClockTab(
                             TextButton(onClick = { onSkipAlarm(item) }) { Text(if (item.skipNext) "Cancel skip" else "Skip next", color = accent) }
                             TextButton(onClick = { onEditAlarm(item) }) { Text("Edit", color = accent) }
                             TextButton(onClick = { onDeleteAlarm(item) }) { Text("Delete", color = accent) }
+                        }
+                    }
+                }
+                CardSurface {
+                    Text("Alarm history", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    if (alarmHistory.isEmpty()) EmptyHint("No alarm history yet.")
+                    alarmHistory.take(20).forEach { item ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.label, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                Text(item.time, color = AppMuted, fontSize = 11.sp)
+                            }
+                            Text(item.status, color = accent, fontSize = 11.sp)
                         }
                     }
                 }
