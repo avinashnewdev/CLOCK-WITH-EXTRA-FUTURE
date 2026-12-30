@@ -276,6 +276,8 @@ private fun ChronosApp(
     var accentHex by remember { mutableStateOf(LocalStore.getString(context, "accent", "#F2601F")) }
     var clockFont by remember { mutableStateOf(LocalStore.getString(context, "clockFont", "Manrope")) }
     var clockSize by remember { mutableIntStateOf(LocalStore.getInt(context, "clockSize", 64).coerceIn(40, 96)) }
+    var clockDisplayMode by remember { mutableStateOf(LocalStore.getString(context, "clockDisplayMode", "digital")) }
+    var analogStyle by remember { mutableIntStateOf(LocalStore.getInt(context, "analogStyle", 1).coerceIn(1, 3)) }
     var timeFormat by remember { mutableStateOf(LocalStore.getString(context, "clockFormat", "12")) }
     var showSeconds by remember { mutableStateOf(LocalStore.getBoolean(context, "clockSeconds", true)) }
     var emergencyMessage by remember { mutableStateOf(LocalStore.getString(context, "emergencyMessage", "")) }
@@ -586,6 +588,16 @@ private fun ChronosApp(
                             page = clockPage, onPage = { clockPage = it }, now = now,
                             clockFont = clockFont, clockSize = clockSize,
                             timeFormat = timeFormat, showSeconds = showSeconds,
+                            clockDisplayMode = clockDisplayMode,
+                            onClockDisplayMode = { mode ->
+                                clockDisplayMode = mode
+                                LocalStore.putString(context, "clockDisplayMode", mode)
+                            },
+                            analogStyle = analogStyle,
+                            onAnalogStyle = { style ->
+                                analogStyle = style.coerceIn(1, 3)
+                                LocalStore.putInt(context, "analogStyle", analogStyle)
+                            },
                             weatherAllowed = privacyWeather, voiceAllowed = privacyVoice,
                             isDark = isDark, accent = accent, fullScreen = fullScreenClock,
                             onFullScreen = { fullScreenClock = !fullScreenClock },
@@ -1473,9 +1485,70 @@ private fun BottomNavigation(selected: String, accent: Color, isDark: Boolean, o
 }
 
 @Composable
+private fun AnalogClockFace(nowMs: Long, style: Int, accent: Color, showSeconds: Boolean) {
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = .24f)
+    Canvas(Modifier.fillMaxWidth().height(232.dp).padding(8.dp)) {
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+        val radius = minOf(size.width, size.height) / 2f - 8.dp.toPx()
+        val ringColor = if (style == 2) accent else muted
+        drawCircle(
+            color = ringColor,
+            radius = radius,
+            center = center,
+            style = Stroke(width = if (style == 3) 3.dp.toPx() else 2.dp.toPx())
+        )
+        for (index in 0 until 60) {
+            val major = index % 5 == 0
+            val angle = Math.toRadians(index * 6.0 - 90.0)
+            val outer = radius - 1.dp.toPx()
+            val inner = outer - if (major) 13.dp.toPx() else 6.dp.toPx()
+            val start = androidx.compose.ui.geometry.Offset(
+                center.x + kotlin.math.cos(angle).toFloat() * inner,
+                center.y + kotlin.math.sin(angle).toFloat() * inner
+            )
+            val end = androidx.compose.ui.geometry.Offset(
+                center.x + kotlin.math.cos(angle).toFloat() * outer,
+                center.y + kotlin.math.sin(angle).toFloat() * outer
+            )
+            drawLine(
+                color = if (major) onSurface else muted,
+                start = start,
+                end = end,
+                strokeWidth = if (major) 2.dp.toPx() else 1.dp.toPx()
+            )
+        }
+        val time = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+        val hour = time.get(java.util.Calendar.HOUR).toDouble()
+        val minute = time.get(java.util.Calendar.MINUTE).toDouble()
+        val second = time.get(java.util.Calendar.SECOND).toDouble()
+        fun hand(angleDegrees: Double, length: Float, width: Float, color: Color) {
+            val angle = Math.toRadians(angleDegrees - 90.0)
+            val end = androidx.compose.ui.geometry.Offset(
+                center.x + kotlin.math.cos(angle).toFloat() * radius * length,
+                center.y + kotlin.math.sin(angle).toFloat() * radius * length
+            )
+            drawLine(
+                color = color,
+                start = center,
+                end = end,
+                strokeWidth = width,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
+        }
+        hand(hour * 30.0 + minute * 0.5, .43f, if (style == 3) 7.dp.toPx() else 5.dp.toPx(), onSurface)
+        hand(minute * 6.0 + second * 0.1, .66f, if (style == 3) 5.dp.toPx() else 3.dp.toPx(), onSurface)
+        if (showSeconds) hand(second * 6.0, .82f, 1.5.dp.toPx(), accent)
+        drawCircle(accent, radius = 5.dp.toPx(), center = center)
+    }
+}
+
+@Composable
 private fun ClockTab(
     page: String, onPage: (String) -> Unit, now: Long, isDark: Boolean, accent: Color,
     clockFont: String, clockSize: Int, timeFormat: String, showSeconds: Boolean,
+    clockDisplayMode: String, onClockDisplayMode: (String) -> Unit,
+    analogStyle: Int, onAnalogStyle: (Int) -> Unit,
     weatherAllowed: Boolean, voiceAllowed: Boolean,
     fullScreen: Boolean, onFullScreen: () -> Unit, nightMode: Boolean, onNightMode: () -> Unit,
     weatherCity: String, onWeatherCity: (String) -> Unit, weatherText: String, weatherForecastText: String, weatherBusy: Boolean,
@@ -1527,10 +1600,27 @@ private fun ClockTab(
                 CardSurface {
                     Text(date, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 13.sp)
                     Spacer(Modifier.height(18.dp))
-                    Text(java.text.SimpleDateFormat(timePattern, Locale.getDefault()).format(java.util.Date(now)),
-                        fontSize = clockSize.coerceIn(40, 96).sp, fontWeight = FontWeight.Light,
-                        fontFamily = clockFamily, letterSpacing = (-2).sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip("Digital", clockDisplayMode == "digital", accent) {
+                            onClockDisplayMode("digital")
+                        }
+                        FilterChip("Analog", clockDisplayMode == "analog", accent) {
+                            onClockDisplayMode("analog")
+                        }
+                    }
+                    if (clockDisplayMode == "analog") {
+                        AnalogClockFace(nowMs = now, style = analogStyle, accent = accent, showSeconds = showSeconds)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (1..3).forEach { style ->
+                                FilterChip("Style $style", analogStyle == style, accent) { onAnalogStyle(style) }
+                            }
+                        }
+                    } else {
+                        Text(java.text.SimpleDateFormat(timePattern, Locale.getDefault()).format(java.util.Date(now)),
+                            fontSize = clockSize.coerceIn(40, 96).sp, fontWeight = FontWeight.Light,
+                            fontFamily = clockFamily, letterSpacing = (-2).sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth())
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Local time · ${ZoneId.systemDefault().id}", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 11.sp)
