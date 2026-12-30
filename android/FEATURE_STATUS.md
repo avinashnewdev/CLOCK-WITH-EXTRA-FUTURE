@@ -8,7 +8,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 | Alarm | Expanded native parity — device checks pending | Per-alarm sound/custom audio, volume/fade, vibration patterns, snooze/auto-stop, Smart Wake checks from recent step sensor activity, Math/Shake/20-step dismiss challenges and persistent history. Smart-wake usability, alarm accuracy, silent-mode/OEM tests remain |
 | Timer | Expanded native parity — device checks pending | 1-second to 24-hour custom timer; tune preview, volume, vibration, sound auto-stop; repeat and continuous repeat; editable presets; pause/resume/reset/+1 min; settings-inherited defaults; exact AlarmManager scheduling; 25/50-minute Pomodoro with background 5-minute breaks and persisted cycle count. Custom audio, complete foreground countdown controls, OEM/device testing and visual comparison remain |
 | Stopwatch | Expanded native parity — lifecycle checks pending | Persisted stopwatch history and draft, cumulative lap splits, Best/Worst/Average lap display, Stop & Save, share last result and clear history; emulator/device lifecycle and pixel checks remain |
-| World clock | Expanded native parity — device checks pending | HTML's eight-city catalog (Pune, London, New York, Tokyo, Sydney, Dubai, Berlin, Singapore), searchable suggestions, saved add/remove list, live local times/dates, day/night label and offset from device local time; daylight-saving rules use Android time-zone database. Catalog expansion and visual/device checks remain |
+| World clock | Expanded native parity — device checks pending | HTML's eight featured cities plus searchable IANA time-zone database, saved add/remove list (up to 50 zones), live local times/dates, day/night label and offset from device local time; daylight-saving rules use Android ZoneId database. City-name disambiguation and visual/device checks remain |
 | Weather | Implemented foundation | Forecast detail, cache and failure-state polish |
 | Voice | Partial | Microphone permission UX and full command grammar |
 | Steps | Expanded native parity — device checks pending | Hardware daily step counter, archived daily totals with walking/running seconds, live cadence from real STEP_DETECTOR events, walking/running minutes, estimated pace/calories, 7/30-day reports, activity history and reset controls; GPS foreground walking sessions with pause/resume, distance/steps/time and saved summaries. Phones without a hardware step-detector show cadence unavailable; watch merge, route maps and OEM testing remain |
@@ -62,3 +62,11 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - The designer accepts PNG, JPEG and WebP backgrounds up to 400 KB and 20 megapixels; selected document access is persisted.
 - Each widget design stores its own image URI. Native launcher AppWidget renders a sampled bitmap behind its content and applies the existing background opacity setting.
 - Unsupported/removed URIs fall back to the configured solid colour. Preview rendering and launcher/OEM verification remain pending.
+
+
+## World Clock IANA search — 30 December 2026
+
+- Added all available non-system IANA area/city zones from Android ZoneId.getAvailableZoneIds(), retaining the eight original featured cities at the top.
+- Search matches both the friendly final city label and the full IANA zone ID; the result list is capped to keep the Compose screen responsive.
+- Saved city limit raised from 8 to 50; the native clock widget now uses the user's saved city list.
+- DST continues to use Android's current zone rules. Device visual checks remain pending.

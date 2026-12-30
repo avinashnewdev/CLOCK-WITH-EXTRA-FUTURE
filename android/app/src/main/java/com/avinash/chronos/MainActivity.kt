@@ -175,7 +175,7 @@ private val DarkBg = Color(0xFF121211)
 private val DarkSurface = Color(0xFF1C1C1B)
 private val DarkInk = Color(0xFFF3F2EE)
 
-private val WorldCityOptions = listOf(
+private val PreferredWorldCities = listOf(
     "Pune" to "Asia/Kolkata",
     "London" to "Europe/London",
     "New York" to "America/New_York",
@@ -185,10 +185,29 @@ private val WorldCityOptions = listOf(
     "Berlin" to "Europe/Berlin",
     "Singapore" to "Asia/Singapore"
 )
+private val WorldCityOptions: List<Pair<String, String>> by lazy {
+    val zones = ZoneId.getAvailableZoneIds()
+    val featured = PreferredWorldCities.filter { it.second in zones }
+    val featuredZones = featured.mapTo(hashSetOf()) { it.second }
+    val remaining = zones.asSequence()
+        .filter { zone ->
+            zone.contains('/') &&
+                !zone.startsWith("Etc/") &&
+                !zone.startsWith("SystemV/") &&
+                !zone.startsWith("posix/") &&
+                !zone.startsWith("right/")
+        }
+        .filterNot { it in featuredZones }
+        .map { zone -> zone.substringAfterLast('/').replace('_', ' ') to zone }
+        .sortedWith(compareBy<Pair<String, String>> { it.first.lowercase(Locale.ROOT) }.thenBy { it.second })
+        .toList()
+    featured + remaining
+}
 
 private fun worldCityName(zone: String): String =
     WorldCityOptions.firstOrNull { it.second == zone }?.first
         ?: zone.substringAfterLast('/').replace('_', ' ')
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1637,13 +1656,13 @@ private fun ClockTab(
             }
             "World" -> {
                 val query = worldInput.trim()
-                val suggestions = WorldCityOptions.filter { (city, zone) ->
+                val suggestions = WorldCityOptions.asSequence().filter { (city, zone) ->
                     zone !in worldCities && (
                         query.isBlank() ||
                         city.contains(query, ignoreCase = true) ||
                         zone.contains(query, ignoreCase = true)
                     )
-                }
+                }.take(if (query.isBlank()) 8 else 30).toList()
                 CardSurface {
                     Text("World clock", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(

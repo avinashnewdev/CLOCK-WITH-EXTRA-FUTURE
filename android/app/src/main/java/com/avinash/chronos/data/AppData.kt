@@ -475,12 +475,12 @@ object LocalStore {
             (0 until array.length()).map { array.optString(it) }
                 .filter { it in java.time.ZoneId.getAvailableZoneIds() }
                 .distinct()
-                .take(8)
+                .take(50)
                 .ifEmpty { default }
         }.getOrDefault(default)
     }
     fun saveWorldCities(context: Context, cities: List<String>) {
-        val valid = cities.filter { it in java.time.ZoneId.getAvailableZoneIds() }.distinct().take(8)
+        val valid = cities.filter { it in java.time.ZoneId.getAvailableZoneIds() }.distinct().take(50)
         val array = JSONArray()
         valid.forEach(array::put)
         putString(context, "worldCities", array.toString())

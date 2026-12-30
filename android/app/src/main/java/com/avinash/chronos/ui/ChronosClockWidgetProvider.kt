@@ -138,14 +138,14 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                     secondary = "Phone battery"
                 }
                 "world" -> {
-                    val cities = listOf("Asia/Kolkata", "Europe/London", "America/New_York")
+                    val cities = LocalStore.worldCities(context).take(3)
                     primary = cities.take(2).joinToString("   ") { zone ->
                         runCatching {
                             ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(now), ZoneId.of(zone))
                                 .format(DateTimeFormatter.ofPattern("HH:mm"))
                         }.getOrDefault("--:--")
                     }
-                    secondary = cities.take(2).joinToString(" · ") { it.substringAfterLast('/') }
+                    secondary = cities.take(2).joinToString(" · ") { worldCityName(it) }
                 }
                 else -> {
                     primary = SimpleDateFormat(clock12, Locale.getDefault()).format(Date(now))
@@ -231,6 +231,9 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                 }
             }.getOrNull()
         }
+
+        private fun worldCityName(zone: String): String =
+            zone.substringAfterLast('/').replace('_', ' ')
 
         private fun parseColor(value: String, fallback: Int): Int =
             runCatching { Color.parseColor(value) }.getOrDefault(fallback)
