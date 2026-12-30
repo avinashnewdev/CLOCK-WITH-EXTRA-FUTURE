@@ -22,7 +22,6 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.avinash.chronos.MainActivity
-import com.avinash.chronos.R
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.WalkHistoryItem
 import com.avinash.chronos.data.WalkSessionSnapshot
@@ -219,7 +218,7 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(android.R.drawable.ic_menu_directions)
             .setContentTitle("FITCLOCK · Walking")
             .setContentText(text)
             .setContentIntent(open)
