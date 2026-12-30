@@ -1,6 +1,15 @@
 package com.avinash.chronos.data
 
+import java.time.LocalDate
+
 /** The same minute-bucket max merge rule used by the project FRD. */
+data class HabitStreakStats(
+    val currentStreak: Int,
+    val longestStreak: Int,
+    val completionPercent30Days: Int,
+    val completedToday: Boolean
+)
+
 object CoreLogic {
     fun mergeMinuteSteps(phone: Map<String, Int>, watch: Map<String, Int>): Int =
         (phone.keys + watch.keys).sumOf { minute -> maxOf(phone[minute] ?: 0, watch[minute] ?: 0) }
@@ -16,4 +25,44 @@ object CoreLogic {
         cumulativeTotalsMs.mapIndexed { index, total ->
             (total - (if (index == 0) 0L else cumulativeTotalsMs[index - 1])).coerceAtLeast(0L)
         }
+    
+    /** Mirrors the HTML habit streak and rolling 30-day completion calculation. */
+    fun habitStreakStats(
+        completedDays: Set<String>,
+        startDate: LocalDate,
+        today: LocalDate = LocalDate.now()
+    ): HabitStreakStats {
+        val validDays = completedDays.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.toSet()
+        val completedToday = today in validDays
+        var cursor: LocalDate? = when {
+            completedToday -> today
+            today.minusDays(1) in validDays -> today.minusDays(1)
+            else -> null
+        }
+        var current = 0
+        while (cursor != null && cursor in validDays) {
+            current++
+            cursor = cursor.minusDays(1)
+        }
+
+        var longest = 0
+        var run = 0
+        var previous: LocalDate? = null
+        validDays.sorted().forEach { day ->
+            run = if (previous != null && previous!!.plusDays(1) == day) run + 1 else 1
+            if (run > longest) longest = run
+            previous = day
+        }
+
+        var daysInWindow = 0
+        var doneInWindow = 0
+        for (offset in 0 until 30) {
+            val day = today.minusDays(offset.toLong())
+            if (day < startDate) break
+            daysInWindow++
+            if (day in validDays) doneInWindow++
+        }
+        val percent = if (daysInWindow == 0) 0 else (doneInWindow * 100.0 / daysInWindow).toInt().let { kotlin.math.round(doneInWindow * 100.0 / daysInWindow).toInt() }
+        return HabitStreakStats(current, longest, percent, completedToday)
+    }
 }
