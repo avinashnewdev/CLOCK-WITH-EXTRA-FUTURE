@@ -53,4 +53,13 @@ class ChronosLocalizationTest {
         assertEquals("Paani peene ka time ho gaya.", localizeChronosText("Time to drink some water.", "hi"))
         assertEquals("My custom reminder", localizeChronosText("My custom reminder", "hi"))
     }
+
+
+    @Test
+    fun alarmChallengeLabelsAndProgressUseHinglish() {
+        assertEquals("Solve karein: 4 + 3 = ?", localizeChronosText("Solve: 4 + 3 = ?", "hi"))
+        assertEquals("2 / 4 baar hilaayein", localizeChronosText("2 / 4 shakes", "hi"))
+        assertEquals("3 / 20 steps", localizeChronosText("3 / 20 steps", "hi"))
+        assertEquals("Alarm band karein", localizeChronosText("Stop alarm", "hi"))
+    }
 }
