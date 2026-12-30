@@ -1256,16 +1256,17 @@ private fun HealthTab(
     weight: String, height: String, onProfile: (String, String) -> Unit, workouts: List<WorkoutItem>,
     onAddWorkout: (String, Long, Int) -> Unit, breathMinutes: Int, onBreathMinutes: (Int) -> Unit,
     breathRunning: Boolean, breathSeconds: Long, onBreathToggle: () -> Unit,
-    sleepStart: Long, sleepHistory: List<SleepItem>, onSleepStart: () -> Unit, onSleepFinish: () -> Unit
+    sleepStart: Long, sleepHistory: List<SleepItem>, onSleepStart: () -> Unit, onSleepFinish: () -> Unit,
+    reminders: List<ReminderItem>, hydrationSettings: HydrationSettings,
+    onAddReminder: (ReminderItem) -> Unit, onDeleteReminder: (ReminderItem) -> Unit,
+    onHydrationSettings: (Boolean, Int) -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val pages = listOf("Steps", "Fitness", "Breathing", "Sleep", "Reminders")
     var workoutType by remember { mutableStateOf("Walking") }
     var workoutMinutes by remember { mutableStateOf("20") }
     var reminderText by remember { mutableStateOf("") }
-    var reminders by remember { mutableStateOf(listOf("Drink water · 13:00")) }
-    var hydrationOn by remember { mutableStateOf(false) }
-    var hydrationEvery by remember { mutableStateOf(60) }
+    var reminderTime by remember { mutableStateOf("13:00") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         SegmentedTabs(pages, page, accent, onPage)
         when (page) {
@@ -1363,15 +1364,56 @@ private fun HealthTab(
             "Reminders" -> {
                 CardSurface {
                     Text("Custom reminders", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(reminderText, { reminderText = it }, label = { Text("Reminder text") }, modifier = Modifier.fillMaxWidth())
-                    PrimaryButton("Add reminder", accent, onClick = { if (reminderText.isNotBlank()) { reminders = reminders + reminderText.trim(); reminderText = "" } })
-                    reminders.forEach { Text(it, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            OutlinedTextField(reminderText, { reminderText = it }, label = { Text("Reminder text") },
+                                singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                        OutlinedButton(onClick = {
+                            val parsed = runCatching { java.time.LocalTime.parse(reminderTime) }.getOrDefault(java.time.LocalTime.of(13, 0))
+                            TimePickerDialog(context = LocalContext.current, { _, hour, minute ->
+                                reminderTime = "%02d:%02d".format(hour, minute)
+                            }, parsed.hour, parsed.minute, true).show()
+                        }) { Text(reminderTime) }
+                    }
+                    PrimaryButton("Add reminder", accent, enabled = reminderText.isNotBlank(), onClick = {
+                        if (reminderText.isNotBlank()) {
+                            onAddReminder(ReminderItem(time = reminderTime, text = reminderText.trim()))
+                            reminderText = ""
+                        }
+                    })
+                    if (reminders.isEmpty()) EmptyHint("No reminders created yet.")
+                    reminders.forEach { item ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.text, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                                Text("Every day · ${item.time}", color = AppMuted, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { onDeleteReminder(item) }) { Text("Delete", color = accent) }
+                        }
+                        Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                    }
                 }
                 CardSurface {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Hydration reminder"); Switch(hydrationOn, { hydrationOn = it }) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(30, 60, 90).forEach { FilterChip("$it min", hydrationEvery == it, accent) { hydrationEvery = it } } }
-                    Text("Interval selected: every $hydrationEvery minutes", fontSize = 11.sp, color = AppMuted)
-                    Text("Reminder scheduling is local-only and requires notifications to be allowed.", fontSize = 11.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Hydration reminder", fontWeight = FontWeight.SemiBold)
+                            Text("Repeat water reminders while enabled.", color = AppMuted, fontSize = 11.sp)
+                        }
+                        Switch(
+                            checked = hydrationSettings.enabled,
+                            onCheckedChange = { onHydrationSettings(it, hydrationSettings.intervalMinutes) }
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(30, 60, 90).forEach { minutes ->
+                            FilterChip("$minutes min", hydrationSettings.intervalMinutes == minutes, accent) {
+                                onHydrationSettings(hydrationSettings.enabled, minutes)
+                            }
+                        }
+                    }
+                    Text("Interval selected: every ${hydrationSettings.intervalMinutes} minutes", fontSize = 11.sp, color = AppMuted)
+                    Text("Notifications use Android's local scheduler and are restored after device reboot.", fontSize = 11.sp, color = AppMuted)
                 }
             }
         }
