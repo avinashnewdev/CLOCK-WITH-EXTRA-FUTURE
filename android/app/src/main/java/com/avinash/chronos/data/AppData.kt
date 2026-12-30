@@ -28,6 +28,19 @@ data class AlarmItem(
     val customAudioUri: String = ""
 )
 
+data class ReminderItem(
+    val id: Long = System.currentTimeMillis(),
+    val time: String,
+    val text: String,
+    val enabled: Boolean = true
+)
+
+data class HydrationSettings(
+    val enabled: Boolean = false,
+    val intervalMinutes: Int = 60,
+    val nextAtMs: Long = 0L
+)
+
 data class AlarmHistoryItem(
     val id: Long = System.currentTimeMillis(),
     val alarmId: Long,
@@ -164,6 +177,29 @@ object LocalStore {
         val index = all.indexOfFirst { it.id == item.id }
         if (index >= 0) all[index] = item else all.add(item)
         saveAlarms(context, all)
+    }
+
+    fun reminders(context: Context): List<ReminderItem> = decode(context, "reminders") { a ->
+        ReminderItem(
+            id = a.optLong("id"),
+            time = a.optString("time", "13:00"),
+            text = a.optString("text"),
+            enabled = a.optBoolean("enabled", true)
+        )
+    }
+    fun saveReminders(context: Context, list: List<ReminderItem>) = encode(context, "reminders", list.map { item ->
+        JSONObject().put("id", item.id).put("time", item.time)
+            .put("text", item.text).put("enabled", item.enabled)
+    })
+    fun hydrationSettings(context: Context) = HydrationSettings(
+        enabled = getBoolean(context, "hydrationEnabled", false),
+        intervalMinutes = getInt(context, "hydrationInterval", 60).coerceIn(30, 90),
+        nextAtMs = getLong(context, "hydrationNextAt", 0L)
+    )
+    fun saveHydrationSettings(context: Context, value: HydrationSettings) {
+        putBoolean(context, "hydrationEnabled", value.enabled)
+        putInt(context, "hydrationInterval", value.intervalMinutes.coerceIn(30, 90))
+        putLong(context, "hydrationNextAt", value.nextAtMs)
     }
 
     fun alarmHistory(context: Context): List<AlarmHistoryItem> = decode(context, "alarmHistory") { a ->
