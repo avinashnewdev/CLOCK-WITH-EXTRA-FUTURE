@@ -10,4 +10,10 @@ object CoreLogic {
 
     fun estimatedCalories(met: Double, weightKg: Double, durationMinutes: Double): Double =
         met.coerceAtLeast(0.0) * weightKg.coerceIn(20.0, 300.0) * (durationMinutes.coerceAtLeast(0.0) / 60.0)
+    
+    /** Converts cumulative stopwatch lap totals into individual split durations. */
+    fun stopwatchLapSplits(cumulativeTotalsMs: List<Long>): List<Long> =
+        cumulativeTotalsMs.mapIndexed { index, total ->
+            (total - (if (index == 0) 0L else cumulativeTotalsMs[index - 1])).coerceAtLeast(0L)
+        }
 }
