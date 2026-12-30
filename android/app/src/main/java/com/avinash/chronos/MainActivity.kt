@@ -293,8 +293,11 @@ private fun ChronosApp() {
         if (spoken.isNotBlank()) {
             when {
                 spoken.contains("timer") -> {
-                    val mins = Regex("(\\d+)").find(spoken)?.value?.toIntOrNull() ?: 5
-                    addTimer(context, mins, timers) { timers = it }
+                    val mins = (Regex("(\\d+)").find(spoken)?.value?.toIntOrNull() ?: 5).coerceIn(1, 1440)
+                    addTimer(
+                        context, mins * 60_000L, timers, timerRepeat, timerTone, timerVibration,
+                        timerVolume, timerSoundDuration
+                    ) { timers = it }
                     selectedTab = "Clock"; clockPage = "Timer"
                 }
                 spoken.contains("alarm") -> {
@@ -976,9 +979,7 @@ private fun ClockTab(
                 if (timers.isEmpty()) EmptyHint("No active timers.")
             }
             "Stopwatch" -> {
-                val lapSplits = stopwatchLaps.mapIndexed { index, total ->
-                    CoreLogic.stopwatchLapSplits(stopwatchLaps)[index]
-                }
+                val lapSplits = CoreLogic.stopwatchLapSplits(stopwatchLaps)
                 val bestLap = lapSplits.takeIf { it.size > 1 }?.minOrNull()
                 val worstLap = lapSplits.takeIf { it.size > 1 }?.maxOrNull()
                 CardSurface {
