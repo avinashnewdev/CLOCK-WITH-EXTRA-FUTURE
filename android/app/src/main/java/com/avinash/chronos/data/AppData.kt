@@ -499,7 +499,9 @@ object LocalStore {
 
     fun recordStepActivitySecond(context: Context, activity: String) {
         val today = LocalDate.now().toString()
-        if (getString(context, "step_date", today) != today) archiveStepDayIfNeeded(context, today)
+        val storedDate = getString(context, "step_date", "")
+        if (storedDate.isBlank()) putString(context, "step_date", today)
+        else if (storedDate != today) archiveStepDayIfNeeded(context, today)
         when (activity) {
             "walk" -> putLong(context, "step_walk_seconds", getLong(context, "step_walk_seconds", 0L) + 1L)
             "run" -> putLong(context, "step_run_seconds", getLong(context, "step_run_seconds", 0L) + 1L)
