@@ -848,6 +848,9 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
                                     tracking = false
                                     LocalStore.putBoolean(context, "tracking", false)
                                     context.stopService(Intent(context, StepTrackingService::class.java))
+                                    if (LocalStore.walkSnapshot(context).active) {
+                                        context.startService(Intent(context, WalkTrackingService::class.java).setAction(WalkTrackingService.ACTION_PAUSE))
+                                    }
                                 }
                             },
                             privacyGps = privacyGps,
