@@ -2,6 +2,7 @@ package com.avinash.chronos
 
 import android.Manifest
 import android.app.Activity
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import android.media.AudioManager
@@ -118,6 +119,7 @@ import androidx.core.content.ContextCompat
 import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
 import com.avinash.chronos.alarm.RingingActivity
+import com.avinash.chronos.calendar.EventScheduler
 import com.avinash.chronos.data.AlarmItem
 import com.avinash.chronos.data.CalendarEventItem
 import com.avinash.chronos.data.CoreLogic
@@ -154,6 +156,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { ChronosApp() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LocalStore.events(this).forEach { EventScheduler.schedule(this, it) }
     }
 }
 
@@ -201,6 +208,7 @@ private fun ChronosApp() {
     var showHabitDialog by remember { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<HabitItem?>(null) }
     var showEventDialog by remember { mutableStateOf(false) }
+    var editingEvent by remember { mutableStateOf<CalendarEventItem?>(null) }
     var fullScreenClock by remember { mutableStateOf(false) }
     var nightMode by remember { mutableStateOf(false) }
     var weatherCity by remember { mutableStateOf("Pune") }
@@ -502,9 +510,16 @@ private fun ChronosApp() {
                                 worldInput = ""
                             }, onRemoveWorld = { worldCities = worldCities - it }
                         )
-                        "Calendar" -> CalendarTab(events, onAdd = { showEventDialog = true }, onDelete = { event ->
-                            events = events.filterNot { it.id == event.id }; LocalStore.saveEvents(context, events)
-                        })
+                        "Calendar" -> CalendarTab(
+                            events = events,
+                            onAdd = { date -> eventDate = date; editingEvent = null; showEventDialog = true },
+                            onEdit = { event -> eventDate = event.date; editingEvent = event; showEventDialog = true },
+                            onDelete = { event ->
+                                EventScheduler.cancel(context, event.id)
+                                events = events.filterNot { it.id == event.id }
+                                LocalStore.saveEvents(context, events)
+                            }
+                        )
                         "Health" -> HealthTab(
                             page = healthPage,
                             onPage = { healthPage = it },
@@ -670,16 +685,32 @@ private fun ChronosApp() {
         })
     }
     if (showEventDialog) {
-        TextEntryDialog(title = "New calendar event", placeholder = "Event title", value = newEventName,
-            onValue = { newEventName = it }, onDismiss = { showEventDialog = false }, onSave = {
-                if (newEventName.isNotBlank()) {
-                    events = events + CalendarEventItem(title = newEventName.trim(), date = eventDate)
-                    LocalStore.saveEvents(context, events); newEventName = ""
+        EventEditorDialog(
+            initial = editingEvent,
+            defaultDate = eventDate,
+            onDismiss = { showEventDialog = false },
+            onSave = { item ->
+                events = if (editingEvent == null) events + item else events.map { if (it.id == item.id) item else it }
+                LocalStore.saveEvents(context, events)
+                EventScheduler.schedule(context, item)
+                if (!item.allDay && !AlarmScheduler.canSchedule(context)) {
+                    AlarmScheduler.requestPermission(context)
+                    Toast.makeText(context, "Allow exact alarms to receive calendar reminders", Toast.LENGTH_LONG).show()
                 }
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                editingEvent = null
                 showEventDialog = false
-            }, secondary = "Date: $eventDate", onSecondary = {
-                eventDate = LocalDate.now().plusDays(1).toString()
-            })
+            },
+            onDelete = { item ->
+                EventScheduler.cancel(context, item.id)
+                events = events.filterNot { it.id == item.id }
+                LocalStore.saveEvents(context, events)
+                editingEvent = null
+                showEventDialog = false
+            }
+        )
     }
     if (showClearConfirm) {
         AlertDialog(onDismissRequest = { showClearConfirm = false },
@@ -1284,50 +1315,282 @@ private fun HealthTab(
 }
 
 @Composable
-private fun CalendarTab(events: List<CalendarEventItem>, onAdd: () -> Unit, onDelete: (CalendarEventItem) -> Unit) {
+private fun CalendarTab(
+    events: List<CalendarEventItem>,
+    onAdd: (String) -> Unit,
+    onEdit: (CalendarEventItem) -> Unit,
+    onDelete: (CalendarEventItem) -> Unit
+) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
+    var view by remember { mutableStateOf("day") }
+    var search by remember { mutableStateOf("") }
     val accent = MaterialTheme.colorScheme.primary
+    val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
+    val visibleDates = when (view) {
+        "week" -> {
+            val start = selected.minusDays((selected.dayOfWeek.value % 7).toLong())
+            (0..6).map { start.plusDays(it.toLong()) }
+        }
+        "month" -> (1..month.lengthOfMonth()).map { month.atDay(it) }
+        else -> listOf(selected)
+    }
+    fun eventsOn(date: LocalDate): List<CalendarEventItem> =
+        events.filter { CoreLogic.eventOccursOn(it, date) }
+            .sortedWith(compareByDescending<CalendarEventItem> { it.allDay }.thenBy { it.startTime })
+    val query = search.trim().lowercase(Locale.getDefault())
+    val rangeEvents = visibleDates.flatMap { date -> eventsOn(date).filter { query.isBlank() || it.title.lowercase(Locale.getDefault()).contains(query) }.map { date to it } }
+    val upcoming = (0..29).asSequence()
+        .flatMap { offset ->
+            val date = LocalDate.now().plusDays(offset.toLong())
+            eventsOn(date).asSequence().map { date to it }
+        }
+        .filter { query.isBlank() || it.second.title.lowercase(Locale.getDefault()).contains(query) }
+        .take(6).toList()
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         CardSurface {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Row { TextButton(onClick = { month = month.minusMonths(1) }) { Text("‹", color = accent, fontSize = 22.sp) }; TextButton(onClick = { month = month.plusMonths(1) }) { Text("›", color = accent, fontSize = 22.sp) } }
+                Row {
+                    TextButton(onClick = { month = month.minusMonths(1); selectedDate = month.atDay(1).toString() }) { Text("‹", color = accent, fontSize = 22.sp) }
+                    TextButton(onClick = { month = month.plusMonths(1); selectedDate = month.atDay(1).toString() }) { Text("›", color = accent, fontSize = 22.sp) }
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) { listOf("M", "T", "W", "T", "F", "S", "S").forEach { Text(it, color = AppMuted, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center) } }
-            val firstOffset = (month.atDay(1).dayOfWeek.value - 1)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                listOf("S", "M", "T", "W", "T", "F", "S").forEach {
+                    Text(it, color = AppMuted, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                }
+            }
+            val firstOffset = month.atDay(1).dayOfWeek.value % 7
             val slots = ((firstOffset + month.lengthOfMonth() + 6) / 7) * 7
             (0 until slots step 7).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     (0..6).forEach { col ->
                         val day = row + col - firstOffset + 1
-                        Box(Modifier.weight(1f).padding(2.dp).height(38.dp).clip(CircleShape)
-                            .background(if (day in 1..month.lengthOfMonth() && selectedDate == month.atDay(day).toString()) accent else Color.Transparent)
-                            .clickable(enabled = day in 1..month.lengthOfMonth()) { selectedDate = month.atDay(day).toString() }, contentAlignment = Alignment.Center) {
-                            if (day in 1..month.lengthOfMonth()) Text(day.toString(), color = if (selectedDate == month.atDay(day).toString()) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
-                        }
+                        if (day in 1..month.lengthOfMonth()) {
+                            val date = month.atDay(day)
+                            val isSelected = selectedDate == date.toString()
+                            val hasEvent = eventsOn(date).isNotEmpty()
+                            Box(
+                                Modifier.weight(1f).padding(2.dp).height(38.dp).clip(CircleShape)
+                                    .background(if (isSelected) accent else Color.Transparent)
+                                    .clickable { selectedDate = date.toString(); month = YearMonth.from(date) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(day.toString(), color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+                                if (hasEvent) Box(
+                                    Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(4.dp)
+                                        .clip(CircleShape).background(if (isSelected) Color.White else accent)
+                                )
+                            }
+                        } else Spacer(Modifier.weight(1f).height(38.dp))
                     }
                 }
             }
-            TextButton(onClick = { selectedDate = LocalDate.now().toString(); month = YearMonth.now() }) { Text("Today", color = accent) }
-        }
-        CardSurface {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column { Text("Events", fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Text(selectedDate, color = AppMuted, fontSize = 11.sp) }
-                PrimaryButton("+ Add", accent, onClick = onAdd, compact = true)
-            }
-            val todayEvents = events.filter { it.date == selectedDate }
-            if (todayEvents.isEmpty()) EmptyHint("No events for this date.")
-            todayEvents.forEach { event ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(event.title, fontWeight = FontWeight.SemiBold); Text(event.category, color = AppMuted, fontSize = 11.sp) }
-                    TextButton(onClick = { onDelete(event) }) { Text("Delete", color = accent) }
+                TextButton(onClick = { selectedDate = LocalDate.now().toString(); month = YearMonth.now() }) { Text("Today", color = accent) }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("day", "week", "month").forEach { mode ->
+                        FilterChip(mode.replaceFirstChar(Char::uppercase), view == mode, accent) { view = mode }
+                    }
                 }
             }
         }
-        Text("Local calendar data stays on this device. Calendar-provider sync is not enabled in this build.", fontSize = 11.sp, color = AppMuted)
+
+        CardSurface {
+            OutlinedTextField(
+                value = search, onValueChange = { search = it },
+                label = { Text("Search events") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (view == "day") "Events" else if (view == "week") "Week events" else "Month events",
+                        fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (view == "day") selectedDate else if (view == "week") "${visibleDates.first()} – ${visibleDates.last()}" else month.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+                        color = AppMuted, fontSize = 11.sp
+                    )
+                }
+                PrimaryButton("+ Add", accent, onClick = { onAdd(selectedDate) }, compact = true)
+            }
+            if (rangeEvents.isEmpty()) EmptyHint(if (query.isBlank()) "No events in this range." else "No matching events.")
+            rangeEvents.forEach { (date, event) ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable { onEdit(event) }.padding(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(
+                        runCatching { Color(android.graphics.Color.parseColor(event.color)) }.getOrDefault(accent)
+                    ))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(event.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            if (event.important) Text("  Important", color = accent, fontSize = 10.sp)
+                        }
+                        Text(
+                            "${if (event.allDay) "All day" else "${event.startTime}–${event.endTime}"} · ${event.category} · ${event.repeat}",
+                            color = AppMuted, fontSize = 11.sp
+                        )
+                        if (view != "day") Text(date.toString(), color = AppMuted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = { onDelete(event) }) { Text("Delete", color = accent) }
+                }
+                Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+            }
+        }
+
+        CardSurface {
+            Text("Upcoming · next 30 days", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            if (upcoming.isEmpty()) EmptyHint("No upcoming events.")
+            upcoming.forEach { (date, event) ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { selectedDate = date.toString(); month = YearMonth.from(date); onEdit(event) }
+                        .padding(vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(event.title, fontWeight = FontWeight.Medium)
+                        Text("${date.format(DateTimeFormatter.ofPattern("d MMM"))} · ${if (event.allDay) "All day" else event.startTime}",
+                            color = AppMuted, fontSize = 11.sp)
+                    }
+                    if (event.important) Text("Important", color = accent, fontSize = 10.sp)
+                }
+            }
+        }
+        Text("Events and reminders are stored locally on this device. Calendar-provider sync is not enabled.", fontSize = 11.sp, color = AppMuted)
     }
 }
+
+@Composable
+private fun EventEditorDialog(
+    initial: CalendarEventItem?,
+    defaultDate: String,
+    onDismiss: () -> Unit,
+    onSave: (CalendarEventItem) -> Unit,
+    onDelete: (CalendarEventItem) -> Unit
+) {
+    val context = LocalContext.current
+    var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
+    var date by remember(initial?.id) { mutableStateOf(initial?.date ?: defaultDate) }
+    var allDay by remember(initial?.id) { mutableStateOf(initial?.allDay ?: false) }
+    var startTime by remember(initial?.id) { mutableStateOf(initial?.startTime ?: "09:00") }
+    var endTime by remember(initial?.id) { mutableStateOf(initial?.endTime ?: "10:00") }
+    var repeat by remember(initial?.id) { mutableStateOf(initial?.repeat ?: "none") }
+    var reminder by remember(initial?.id) { mutableStateOf((initial?.reminderMinutes ?: 15).toString()) }
+    var category by remember(initial?.id) { mutableStateOf(initial?.category ?: "Personal") }
+    var important by remember(initial?.id) { mutableStateOf(initial?.important ?: false) }
+    var description by remember(initial?.id) { mutableStateOf(initial?.description.orEmpty()) }
+    var colorHex by remember(initial?.id) { mutableStateOf(initial?.color ?: "#F2601F") }
+    val categories = listOf("Personal", "Work", "Health", "Family", "Study", "Other")
+    val colors = listOf("#F2601F", "#6F8F72", "#64748B", "#8B6DB0", "#D97757", "#1E8E5A", "#0EA5E9", "#F4D03F")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "New event" else "Edit event") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Event title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text("Date", fontSize = 11.sp, color = AppMuted)
+                        Text(date, fontSize = 14.sp)
+                    }
+                    OutlinedButton(onClick = {
+                        val parsed = runCatching { LocalDate.parse(date) }.getOrDefault(LocalDate.now())
+                        DatePickerDialog(context, { _, year, month, day ->
+                            date = LocalDate.of(year, month + 1, day).toString()
+                        }, parsed.year, parsed.monthValue - 1, parsed.dayOfMonth).show()
+                    }) { Text("Choose date") }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("All day")
+                    Switch(checked = allDay, onCheckedChange = { allDay = it })
+                }
+                if (!allDay) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Start", color = AppMuted, fontSize = 11.sp)
+                            OutlinedButton(onClick = {
+                                val parsed = runCatching { java.time.LocalTime.parse(startTime) }.getOrDefault(java.time.LocalTime.of(9, 0))
+                                TimePickerDialog(context, { _, h, min -> startTime = "%02d:%02d".format(h, min) }, parsed.hour, parsed.minute, true).show()
+                            }, modifier = Modifier.fillMaxWidth()) { Text(startTime) }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("End", color = AppMuted, fontSize = 11.sp)
+                            OutlinedButton(onClick = {
+                                val parsed = runCatching { java.time.LocalTime.parse(endTime) }.getOrDefault(java.time.LocalTime.of(10, 0))
+                                TimePickerDialog(context, { _, h, min -> endTime = "%02d:%02d".format(h, min) }, parsed.hour, parsed.minute, true).show()
+                            }, modifier = Modifier.fillMaxWidth()) { Text(endTime) }
+                        }
+                    }
+                }
+                Text("Repeat", fontSize = 12.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("none" to "None", "daily" to "Daily", "weekly" to "Weekly", "monthly" to "Monthly", "yearly" to "Yearly").forEach { (key, label) ->
+                        FilterChip(label, repeat == key, MaterialTheme.colorScheme.primary) { repeat = key }
+                    }
+                }
+                Text("Reminder · minutes before event", fontSize = 12.sp, color = AppMuted)
+                OutlinedTextField(reminder, { reminder = it.filter(Char::isDigit).take(4) },
+                    label = { Text("0 = at start") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                Text("Category", fontSize = 12.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.forEach { FilterChip(it, category == it, MaterialTheme.colorScheme.primary) { category = it } }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Important event")
+                    Switch(checked = important, onCheckedChange = { important = it })
+                }
+                OutlinedTextField(description, { description = it }, label = { Text("Description") },
+                    minLines = 2, modifier = Modifier.fillMaxWidth())
+                Text("Color", fontSize = 12.sp, color = AppMuted)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    colors.forEach { hex ->
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape)
+                                .background(Color(android.graphics.Color.parseColor(hex)))
+                                .then(if (colorHex == hex) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                                .clickable { colorHex = hex }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val rem = reminder.toIntOrNull() ?: 15
+                if (title.isBlank() || rem !in 0..1440 || (!allDay && endTime < startTime)) {
+                    Toast.makeText(context, "Check title, reminder and event times", Toast.LENGTH_SHORT).show()
+                } else {
+                    onSave(CalendarEventItem(
+                        id = initial?.id ?: System.currentTimeMillis(),
+                        title = title.trim(),
+                        date = date,
+                        category = category,
+                        description = description.trim(),
+                        startTime = if (allDay) "" else startTime,
+                        endTime = if (allDay) "" else endTime,
+                        repeat = repeat,
+                        reminderMinutes = rem,
+                        allDay = allDay,
+                        important = important,
+                        color = colorHex
+                    ))
+                }
+            }) { Text("Save", color = MaterialTheme.colorScheme.primary) }
+        },
+        dismissButton = {
+            Row {
+                if (initial != null) TextButton(onClick = { onDelete(initial) }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
+    )
+}
+
 
 @Composable
 private fun HabitsTab(
