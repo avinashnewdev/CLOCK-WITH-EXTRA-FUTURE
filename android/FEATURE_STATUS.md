@@ -11,7 +11,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 | World clock | Partial | Curated city search/catalog; current input accepts IANA time-zone IDs |
 | Weather | Implemented foundation | Forecast detail, cache and failure-state polish |
 | Voice | Partial | Microphone permission UX and full command grammar |
-| Steps | Implemented foundation | Boot restoration, daily archive/reports, walk/run cadence, phone accelerometer fallback, minute-bucket watch merge and calibration |
+| Steps | Expanded native foundation — device checks pending | Hardware step counter, daily rollover archive, 7/30-day reports, recorded-day history, today-only reset and history-only clear; GPS foreground walking sessions with pause/resume, distance/steps/time and saved summaries. Walk/run cadence, phone accelerometer fallback, watch merge and OEM testing remain |
 | Fitness | Expanded native parity — device checks pending | Age/weight/height profile, validated BMI category and step-length estimate, Start/Finish elapsed-time workout sessions, custom workout names, MET-based calorie estimates, persistent active session and workout history, rolling 7-day workout calories. Device UX and parity checks remain |
 | Breathing | Implemented foundation | Accessibility and animation polish |
 | Sleep | Partial | Bedtime/wake schedule, reminders and licensed sleep sounds |
