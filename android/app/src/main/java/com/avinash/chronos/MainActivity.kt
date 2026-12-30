@@ -118,6 +118,7 @@ import com.avinash.chronos.data.CalendarEventItem
 import com.avinash.chronos.data.HabitItem
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.SleepItem
+import com.avinash.chronos.data.StopwatchResult
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
 import com.avinash.chronos.steps.StepTrackingService
@@ -172,9 +173,10 @@ private fun ChronosApp() {
     var timerMinutes by remember { mutableStateOf("5") }
     var stopwatchRunning by remember { mutableStateOf(false) }
     var stopwatchBase by remember { mutableLongStateOf(0L) }
-    var stopwatchAccumulated by remember { mutableLongStateOf(0L) }
-    var stopwatchElapsed by remember { mutableLongStateOf(0L) }
-    var laps by remember { mutableStateOf(listOf<Long>()) }
+    var stopwatchAccumulated by remember { mutableLongStateOf(LocalStore.stopwatchDraftElapsed(context)) }
+    var stopwatchElapsed by remember { mutableLongStateOf(LocalStore.stopwatchDraftElapsed(context)) }
+    var laps by remember { mutableStateOf(LocalStore.stopwatchDraftLaps(context)) }
+    var stopwatchSaved by remember { mutableStateOf(LocalStore.stopwatchHistory(context)) }
     var showAlarmDialog by remember { mutableStateOf(false) }
     var showHabitDialog by remember { mutableStateOf(false) }
     var showEventDialog by remember { mutableStateOf(false) }
@@ -357,18 +359,58 @@ private fun ChronosApp() {
                                 AlarmScheduler.cancel(context, item.id)
                                 timers = timers.filterNot { it.id == item.id }; LocalStore.saveTimers(context, timers)
                             }, stopwatchElapsed = stopwatchElapsed, stopwatchRunning = stopwatchRunning,
+                            stopwatchLaps = laps, stopwatchSaved = stopwatchSaved,
                             onStopwatchStart = { stopwatchBase = SystemClock.elapsedRealtime(); stopwatchRunning = true },
                             onStopwatchPause = {
-                                stopwatchAccumulated = stopwatchElapsed; stopwatchRunning = false
-                            }, onStopwatchLap = { laps = laps + stopwatchElapsed },
-                            onStopwatchReset = { stopwatchRunning = false; stopwatchAccumulated = 0L; stopwatchElapsed = 0L; laps = emptyList() },
-                            onStopwatchSave = {
-                                val text = buildString {
-                                    append("Chronos stopwatch\\nTotal: ${formatStopwatch(stopwatchElapsed)}\\n")
-                                    laps.forEachIndexed { i, lap -> append("Lap ${i + 1}: ${formatStopwatch(lap)}\\n") }
+                                stopwatchAccumulated = stopwatchElapsed
+                                stopwatchRunning = false
+                                LocalStore.saveStopwatchDraft(context, stopwatchElapsed, laps)
+                            },
+                            onStopwatchLap = {
+                                laps = laps + stopwatchElapsed
+                                LocalStore.saveStopwatchDraft(context, stopwatchElapsed, laps)
+                            },
+                            onStopwatchReset = {
+                                stopwatchRunning = false
+                                stopwatchAccumulated = 0L
+                                stopwatchElapsed = 0L
+                                laps = emptyList()
+                                LocalStore.clearStopwatchDraft(context)
+                            },
+                            onStopwatchStopSave = {
+                                if (stopwatchRunning) {
+                                    stopwatchAccumulated = stopwatchElapsed
+                                    stopwatchRunning = false
                                 }
-                                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                                context.startActivity(Intent.createChooser(send, "Share stopwatch result"))
+                                if (stopwatchElapsed > 0L) {
+                                    val splits = laps.mapIndexed { index, total ->
+                                        total - (if (index == 0) 0L else laps[index - 1])
+                                    }
+                                    val saved = StopwatchResult(elapsedMs = stopwatchElapsed, lapSplitsMs = splits)
+                                    stopwatchSaved = listOf(saved) + stopwatchSaved
+                                    LocalStore.saveStopwatchHistory(context, stopwatchSaved)
+                                    LocalStore.saveStopwatchDraft(context, stopwatchElapsed, laps)
+                                    Toast.makeText(context, "Stopwatch result saved", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            onStopwatchShare = {
+                                val last = stopwatchSaved.firstOrNull()
+                                if (last == null) {
+                                    Toast.makeText(context, "Save a stopwatch result first", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val text = buildString {
+                                        append("FITCLOCK stopwatch\nTotal: ${formatStopwatch(last.elapsedMs)}\n")
+                                        append("Laps: ${last.lapSplitsMs.size}\n")
+                                        append("Best: ${last.bestLapMs?.let(::formatStopwatch) ?: "-"}\n")
+                                        append("Worst: ${last.worstLapMs?.let(::formatStopwatch) ?: "-"}")
+                                    }
+                                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                                    context.startActivity(Intent.createChooser(send, "Share stopwatch result"))
+                                }
+                            },
+                            onClearStopwatchHistory = {
+                                stopwatchSaved = emptyList()
+                                LocalStore.saveStopwatchHistory(context, emptyList())
                             },
                             worldInput = worldInput, onWorldInput = { worldInput = it },
                             worldCities = worldCities, onAddWorld = {
@@ -660,8 +702,10 @@ private fun ClockTab(
     timers: List<TimerItem>, timerMinutes: String, onTimerMinutes: (String) -> Unit,
     onAddTimer: (Int) -> Unit, onPauseTimer: (TimerItem) -> Unit, onResumeTimer: (TimerItem) -> Unit,
     onDeleteTimer: (TimerItem) -> Unit, stopwatchElapsed: Long, stopwatchRunning: Boolean,
+    stopwatchLaps: List<Long>, stopwatchSaved: List<StopwatchResult>,
     onStopwatchStart: () -> Unit, onStopwatchPause: () -> Unit, onStopwatchLap: () -> Unit,
-    onStopwatchReset: () -> Unit, onStopwatchSave: () -> Unit,
+    onStopwatchReset: () -> Unit, onStopwatchStopSave: () -> Unit, onStopwatchShare: () -> Unit,
+    onClearStopwatchHistory: () -> Unit,
     worldInput: String, onWorldInput: (String) -> Unit, worldCities: List<String>,
     onAddWorld: () -> Unit, onRemoveWorld: (String) -> Unit
 ) {
@@ -756,6 +800,11 @@ private fun ClockTab(
                 if (timers.isEmpty()) EmptyHint("No active timers.")
             }
             "Stopwatch" -> {
+                val lapSplits = stopwatchLaps.mapIndexed { index, total ->
+                    total - (if (index == 0) 0L else stopwatchLaps[index - 1])
+                }
+                val bestLap = lapSplits.minOrNull()
+                val worstLap = lapSplits.maxOrNull()
                 CardSurface {
                     Text("Stopwatch", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Text(formatStopwatch(stopwatchElapsed), fontSize = 48.sp, fontWeight = FontWeight.Light,
@@ -765,9 +814,46 @@ private fun ClockTab(
                         else PrimaryButton(if (stopwatchElapsed == 0L) "Start" else "Resume", accent, modifier = Modifier.weight(1f), onClick = onStopwatchStart)
                         OutlinedButton(onClick = onStopwatchLap, enabled = stopwatchRunning, modifier = Modifier.weight(1f)) { Text("Lap") }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = onStopwatchReset) { Text("Reset", color = accent) }
-                        TextButton(onClick = onStopwatchSave) { Icon(Icons.Rounded.Share, null, tint = accent); Text("Share", color = accent) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onStopwatchReset, enabled = !stopwatchRunning && stopwatchElapsed > 0L, modifier = Modifier.weight(1f)) { Text("Reset") }
+                        PrimaryButton("Stop & save", accent, enabled = stopwatchElapsed > 0L, modifier = Modifier.weight(1f), onClick = onStopwatchStopSave)
+                    }
+                    OutlinedButton(onClick = onStopwatchShare, enabled = stopwatchSaved.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.Share, null, tint = accent); Text("Share last result")
+                    }
+                }
+                CardSurface {
+                    Text("Lap details", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    if (stopwatchLaps.isEmpty()) EmptyHint("Lap times will appear here.")
+                    stopwatchLaps.forEachIndexed { index, total ->
+                        val split = lapSplits[index]
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Lap ${index + 1}", color = AppMuted, fontSize = 12.sp)
+                            Text(formatStopwatch(split), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(formatStopwatch(total), fontSize = 12.sp)
+                            when (split) {
+                                bestLap -> Text("Best", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                worstLap -> Text("Worst", color = AppMuted, fontSize = 10.sp)
+                                else -> Spacer(Modifier.width(32.dp))
+                            }
+                        }
+                    }
+                }
+                CardSurface {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Saved results", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = onClearStopwatchHistory, enabled = stopwatchSaved.isNotEmpty()) { Text("Clear", color = accent) }
+                    }
+                    if (stopwatchSaved.isEmpty()) EmptyHint("No saved stopwatch results yet.")
+                    stopwatchSaved.take(20).forEach { result ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                            Text(formatStopwatch(result.elapsedMs), fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                            Text("${result.lapSplitsMs.size} laps · Best ${result.bestLapMs?.let(::formatStopwatch) ?: "-"} · Worst ${result.worstLapMs?.let(::formatStopwatch) ?: "-"}",
+                                color = AppMuted, fontSize = 11.sp)
+                            Text(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(java.util.Date(result.savedAtMs)),
+                                color = AppMuted, fontSize = 10.sp)
+                        }
+                        Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
                     }
                 }
             }
