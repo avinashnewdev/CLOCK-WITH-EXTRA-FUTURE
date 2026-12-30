@@ -10,3 +10,7 @@ The native Android build uses the stable AndroidX Compose BOM 2026.12.00. Its cu
 - Minimum SDK: 26
 
 The CI workflow installs platform 37.2 and build-tools 36.0.0 before running unit tests and assembling the debug APK. A successful CI build is not a substitute for physical-device acceptance tests (alarms through reboot/Doze, permissions, sensor availability, notifications, and launcher widget behavior).
+
+## Current compile fixes
+
+The native source now closes the Compose theme scope correctly, handles nullable alarm receiver intents, references the launcher widget description via a string resource, cancels scheduled alarm/timer requests during Clear App Data, and disables Android cloud/device-transfer backup. GPS and microphone permissions are omitted until those native features are implemented.
