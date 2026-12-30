@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 
 class AlarmReceiver : BroadcastReceiver() {
@@ -17,22 +18,8 @@ class AlarmReceiver : BroadcastReceiver() {
         if (alarm == null) {
             val timer = LocalStore.timer(context, id)
             if (timer != null) {
-                val shouldRepeat = timer.repeatRemaining != 0
-                val nextRepeatCount = when {
-                    timer.repeatRemaining == -1 -> -1
-                    timer.repeatRemaining > 0 -> timer.repeatRemaining - 1
-                    else -> 0
-                }
-                val nextTimer = if (shouldRepeat) {
-                    timer.copy(
-                        running = true,
-                        endAtMs = System.currentTimeMillis() + timer.durationMs,
-                        remainingMs = timer.durationMs,
-                        repeatRemaining = nextRepeatCount
-                    )
-                } else {
-                    timer.copy(running = false, endAtMs = 0L, remainingMs = 0L)
-                }
+                val nextTimer = CoreLogic.completeTimer(timer, System.currentTimeMillis())
+                val shouldRepeat = nextTimer.running
                 LocalStore.saveTimer(context, nextTimer)
                 if (shouldRepeat) {
                     AlarmScheduler.scheduleAt(context, id, nextTimer.endAtMs, nextTimer.label)
