@@ -29,6 +29,21 @@ object CoreLogic {
             (total - (if (index == 0) 0L else cumulativeTotalsMs[index - 1])).coerceAtLeast(0L)
         }
     
+    /** Smart wake only fires early when real step activity is recent and inside the configured window. */
+    fun shouldSmartWakeFire(
+        nowMs: Long,
+        scheduledAtMs: Long,
+        lastMotionAtMs: Long,
+        windowMinutes: Int,
+        recentMotionMillis: Long = 120_000L
+    ): Boolean {
+        if (nowMs >= scheduledAtMs) return true
+        if (windowMinutes <= 0 || lastMotionAtMs <= 0L) return false
+        val windowStart = scheduledAtMs - windowMinutes.coerceIn(0, 45) * 60_000L
+        return lastMotionAtMs in windowStart..nowMs &&
+            nowMs - lastMotionAtMs <= recentMotionMillis
+    }
+
     /** Computes the next persisted timer state when its deadline is delivered. */
     fun completeTimer(timer: TimerItem, nowMs: Long): TimerItem {
         if (timer.focusMode) {
