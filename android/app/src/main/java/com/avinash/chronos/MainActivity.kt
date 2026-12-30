@@ -634,8 +634,8 @@ private fun ChronosApp(
                                                     weather.fromCache -> " · cached"
                                                     else -> ""
                                                 }
-                                                weatherText = "${weather.city}: ${weather.temperatureC}°C · ${weather.condition} · Wind ${weather.windKmh} km/h$cacheNote"
-                                                weatherForecastText = weather.forecast.take(5).joinToString("\n") { day ->
+                                                weatherText = "${weather.city}: ${weather.temperatureC}°C · ${weather.condition} · Wind ${weather.windKmh} km/h · Humidity ${weather.humidity?.let { "$it%" } ?: "—"}$cacheNote"
+                                                weatherForecastText = weather.forecast.take(7).joinToString("\n") { day ->
                                                     "${day.date} · ${day.condition} · ${day.lowC}°–${day.highC}°C · Rain ${day.precipitationChance?.let { "$it%" } ?: "—"}"
                                                 }
                                             }.onFailure { error ->
