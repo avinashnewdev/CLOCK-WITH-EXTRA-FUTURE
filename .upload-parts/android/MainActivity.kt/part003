@@ -1,0 +1,220 @@
+                            language = language, onLanguage = { language = it; LocalStore.putString(context, "language", it) },
+                            theme = theme, onTheme = { theme = it; LocalStore.putString(context, "theme", it) },
+                            accentHex = accentHex, onAccent = { accentHex = it; LocalStore.putString(context, "accent", it) },
+                            weight = bodyWeight, height = bodyHeight, goal = dailyGoal,
+                            onProfile = { weight, height, goal ->
+                                bodyWeight = weight; bodyHeight = height; dailyGoal = goal
+                                LocalStore.putString(context, "weight", weight); LocalStore.putString(context, "height", height); LocalStore.putString(context, "goal", goal)
+                            },
+                            canScheduleAlarms = AlarmScheduler.canSchedule(context),
+                            onAlarmPermission = { AlarmScheduler.requestPermission(context) },
+                            onExport = { exportLauncher.launch("chronos-backup.json") },
+                            onClear = { showClearConfirm = true },
+                            onNotificationPermission = {
+                                if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        )
+                    }
+                }
+                if (!fullScreenClock) BottomNavigation(selectedTab, accent, isDark) { selectedTab = it }
+            }
+        }
+    }
+
+    if (showAlarmDialog) {
+        AlarmEditorDialog(onDismiss = { showAlarmDialog = false }, onSave = { item ->
+            if (!AlarmScheduler.canSchedule(context)) {
+                AlarmScheduler.requestPermission(context)
+                Toast.makeText(context, "Allow Alarms & reminders, then save the alarm again", Toast.LENGTH_LONG).show()
+            } else {
+                addAlarm(context, item, alarms) { alarms = it }
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            showAlarmDialog = false
+        })
+    }
+    if (showHabitDialog) {
+        TextEntryDialog(title = "New habit", placeholder = "Habit name", value = newHabitName,
+            onValue = { newHabitName = it }, onDismiss = { showHabitDialog = false }, onSave = {
+                if (newHabitName.isNotBlank()) {
+                    habits = habits + HabitItem(name = newHabitName.trim())
+                    LocalStore.saveHabits(context, habits); newHabitName = ""
+                }
+                showHabitDialog = false
+            })
+    }
+    if (showEventDialog) {
+        TextEntryDialog(title = "New calendar event", placeholder = "Event title", value = newEventName,
+            onValue = { newEventName = it }, onDismiss = { showEventDialog = false }, onSave = {
+                if (newEventName.isNotBlank()) {
+                    events = events + CalendarEventItem(title = newEventName.trim(), date = eventDate)
+                    LocalStore.saveEvents(context, events); newEventName = ""
+                }
+                showEventDialog = false
+            }, secondary = "Date: $eventDate", onSecondary = {
+                eventDate = LocalDate.now().plusDays(1).toString()
+            })
+    }
+    if (showClearConfirm) {
+        AlertDialog(onDismissRequest = { showClearConfirm = false },
+            title = { Text("Clear all app data?") },
+            text = { Text("This removes alarms, timers, steps, habits, events, workouts and sleep history from this device.") },
+            confirmButton = { TextButton(onClick = {
+                LocalStore.reset(context)
+                alarms = emptyList(); timers = emptyList(); habits = emptyList(); events = emptyList(); workouts = emptyList(); sleepHistory = emptyList()
+                tracking = false; context.stopService(Intent(context, StepTrackingService::class.java))
+                showClearConfirm = false
+                Toast.makeText(context, "App data cleared", Toast.LENGTH_SHORT).show()
+            }) { Text("Clear data", color = accent) } },
+            dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } })
+    }
+}
+
+private fun addAlarm(context: Context, alarm: AlarmItem, current: List<AlarmItem>, update: (List<AlarmItem>) -> Unit) {
+    val next = current + alarm
+    update(next); LocalStore.saveAlarms(context, next); AlarmScheduler.schedule(context, alarm)
+}
+private fun updateAlarm(context: Context, alarm: AlarmItem, current: List<AlarmItem>, update: (List<AlarmItem>) -> Unit) {
+    val next = current.map { if (it.id == alarm.id) alarm else it }
+    update(next); LocalStore.saveAlarms(context, next)
+    if (alarm.enabled) AlarmScheduler.schedule(context, alarm) else AlarmScheduler.cancel(context, alarm.id)
+}
+private fun addTimer(context: Context, minutes: Int, current: List<TimerItem>, update: (List<TimerItem>) -> Unit) {
+    val duration = minutes.coerceIn(1, 1440) * 60_000L
+    val item = TimerItem(label = "$minutes min timer", durationMs = duration,
+        endAtMs = System.currentTimeMillis() + duration, remainingMs = duration, running = true)
+    val next = current + item
+    update(next); LocalStore.saveTimers(context, next)
+    AlarmScheduler.scheduleAt(context, item.id, item.endAtMs, item.label)
+}
+private fun formatStopwatch(ms: Long): String {
+    val minutes = ms / 60_000; val seconds = (ms / 1000) % 60; val centis = (ms / 10) % 100
+    return "%02d:%02d.%02d".format(minutes, seconds, centis)
+}
+
+@Composable
+private fun TopHeader(title: String, isDark: Boolean, accent: Color, onSettings: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 18.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+        IconButton(onClick = onSettings, modifier = Modifier.size(42.dp).background(MaterialTheme.colorScheme.surface, CircleShape)) {
+            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun BottomNavigation(selected: String, accent: Color, isDark: Boolean, onSelect: (String) -> Unit) {
+    val items = listOf(
+        "Clock" to Icons.Rounded.AccessTime,
+        "Calendar" to Icons.Rounded.CalendarMonth,
+        "Health" to Icons.Rounded.DirectionsWalk,
+        "Habits" to Icons.Rounded.CheckCircle,
+        "Widgets" to Icons.Rounded.Widgets,
+        "Settings" to Icons.Rounded.Settings
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().coerceAtMost(8.dp)),
+        shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        shadowElevation = 12.dp
+    ) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            items.forEach { (label, icon) ->
+                val active = selected == label
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { onSelect(label) }.padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(icon, contentDescription = label, tint = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .7f), modifier = Modifier.size(21.dp))
+                    Text(label, fontSize = 9.sp, color = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClockTab(
+    page: String, onPage: (String) -> Unit, now: Long, isDark: Boolean, accent: Color,
+    fullScreen: Boolean, onFullScreen: () -> Unit, nightMode: Boolean, onNightMode: () -> Unit,
+    weatherCity: String, onWeatherCity: (String) -> Unit, weatherText: String, weatherBusy: Boolean,
+    onWeather: () -> Unit, onVoice: () -> Unit,
+    alarms: List<AlarmItem>, onAddAlarm: () -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
+    onDeleteAlarm: (AlarmItem) -> Unit, onSkipAlarm: (AlarmItem) -> Unit,
+    timers: List<TimerItem>, timerMinutes: String, onTimerMinutes: (String) -> Unit,
+    onAddTimer: (Int) -> Unit, onPauseTimer: (TimerItem) -> Unit, onResumeTimer: (TimerItem) -> Unit,
+    onDeleteTimer: (TimerItem) -> Unit, stopwatchElapsed: Long, stopwatchRunning: Boolean,
+    onStopwatchStart: () -> Unit, onStopwatchPause: () -> Unit, onStopwatchLap: () -> Unit,
+    onStopwatchReset: () -> Unit, onStopwatchSave: () -> Unit,
+    worldInput: String, onWorldInput: (String) -> Unit, worldCities: List<String>,
+    onAddWorld: () -> Unit, onRemoveWorld: (String) -> Unit
+) {
+    val pages = listOf("Clock", "Alarm", "Timer", "Stopwatch", "World")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
+        SegmentedTabs(pages, page, accent, onPage)
+        when (page) {
+            "Clock" -> {
+                val date = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(java.util.Date(now))
+                CardSurface {
+                    Text(date, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 13.sp)
+                    Spacer(Modifier.height(18.dp))
+                    Text(java.text.SimpleDateFormat("hh:mm:ss a", Locale.getDefault()).format(java.util.Date(now)),
+                        fontSize = 46.sp, fontWeight = FontWeight.Light, letterSpacing = (-2).sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Local time · ${ZoneId.systemDefault().id}", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f), fontSize = 11.sp)
+                        TextButton(onClick = onFullScreen) { Text(if (fullScreen) "Exit full screen" else "Full screen", color = accent) }
+                    }
+                    Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Night mode", fontSize = 14.sp)
+                        Switch(checked = nightMode, onCheckedChange = { onNightMode() })
+                    }
+                }
+                CardSurface {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Cloud, contentDescription = null, tint = accent)
+                        Spacer(Modifier.width(8.dp)); Text("Weather", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedTextField(value = weatherCity, onValueChange = onWeatherCity, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    PrimaryButton(label = if (weatherBusy) "Loading weather..." else "Get weather", accent = accent, enabled = !weatherBusy, onClick = onWeather)
+                    Text(weatherText, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
+                    Text("Weather data: Open-Meteo", fontSize = 10.sp, color = AppMuted)
+                }
+                CardSurface {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Mic, contentDescription = null, tint = accent)
+                        Spacer(Modifier.width(8.dp)); Text("Voice commands", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("Try: ‘timer 5 minutes’, ‘alarm 7 am’, ‘stopwatch start’. Speech recognition availability depends on the Android device.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
+                    PrimaryButton("Speak a command", accent, onClick = onVoice)
+                }
+            }
+            "Alarm" -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Alarms", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    PrimaryButton("+ New alarm", accent, onClick = onAddAlarm, compact = true)
+                }
+                if (alarms.isEmpty()) EmptyHint("No alarms yet. Add your first alarm.")
+                alarms.sortedWith(compareBy<AlarmItem> { it.hour }.thenBy { it.minute }).forEach { item ->
+                    CardSurface {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text("%02d:%02d".format(item.hour, item.minute), fontSize = 30.sp, fontWeight = FontWeight.Light)
+                                Text(item.label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+                                Text(item.repeat.replaceFirstChar { it.uppercase() } + if (item.skipNext) " · Next skipped" else "", fontSize = 11.sp, color = AppMuted)
+                            }
+                            Switch(checked = item.enabled, onCheckedChange = { onToggleAlarm(item) })
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { onSkipAlarm(item) }) { Text("Skip next", color = accent) }
+                            TextButton(onClick = { onDeleteAlarm(item) }) { Text("Delete", color = accent) }
+                        }
+                    }
+                }
+                Text("For reliable delivery, allow Alarms & reminders and notification access in Android settings.", color = AppMuted, fontSize = 11.sp)
+            }
+            "Timer" -> {
+                CardSurface {

@@ -1,0 +1,333 @@
+function startTone(kind, fade, vol, url) {
+  stopTone();
+  if (kind === 'custom' && url) {
+    const au = new Audio(url); au.loop = true; au.volume = 0.05;
+    au.play().catch(() => toast('Audio play nahi hua. Dobara try karein.'));
+    const t0 = Date.now();
+    const iv = setInterval(() => { const p = Math.min(1, (Date.now()-t0) / Math.max(fade*1000, 1)); au.volume = Math.max(0.05, p*vol); }, 250);
+    toneObj = {audio: au, iv}; return;
+  }
+  const ctx = ensureCtx(); if (!ctx) return;
+  const master = ctx.createGain(); master.connect(ctx.destination);
+  const t0 = ctx.currentTime;
+  master.gain.setValueAtTime(0.0001, t0);
+  master.gain.exponentialRampToValueAtTime(Math.max(vol, 0.01), t0 + Math.max(fade, 0.05));
+  const notes = TONE_NOTES[kind] || TONE_NOTES.beep;
+  let i = 0;
+  const play = () => {
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = notes[i++ % notes.length];
+    o.connect(g); g.connect(master);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    o.start(t); o.stop(t + 0.55);
+  };
+  play();
+  toneObj = {master, iv: setInterval(play, 700)};
+}
+const VIB_PAT = {short:[300,200], long:[800,300,800], pulse:[200,100,200,100,200], heart:[120,80,120,500]};
+function startVib(on, pat) {
+  clearInterval(vibIv); vibIv = null;
+  if (!on || !navigator.vibrate) return;
+  const p = VIB_PAT[pat] || VIB_PAT.short;
+  navigator.vibrate(p);
+  vibIv = setInterval(() => navigator.vibrate(p), p.reduce((a, b) => a + b, 0) + 600);
+}
+function stopVib() { clearInterval(vibIv); vibIv = null; if (navigator.vibrate) navigator.vibrate(0); }
+function playPreview(kind, url, vol) {
+  startTone(kind, 0.2, vol, url);
+  setTimeout(() => { if (!ringing) stopTone(); }, 1800);
+}
+function startSleepSound(kind, mins) {
+  stopSleepSound();
+  const ctx = ensureCtx(); if (!ctx) return toast('Audio is browser mein support nahi');
+  const buf = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < d.length; i++) {
+    const w = Math.random()*2 - 1;
+    if (kind === 'white') d[i] = w * 0.3;
+    else { last = (last + 0.02*w) / 1.02; d[i] = last * 3.5; }
+  }
+  if (kind === 'rain') for (let i = 0; i < d.length; i++) if (Math.random() < 0.002) d[i] += (Math.random()*2-1) * 0.6;
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const g = ctx.createGain(); g.gain.value = 0.3;
+  src.connect(g); g.connect(ctx.destination); src.start();
+  sleepNode = {src, timer: mins > 0 ? setTimeout(stopSleepSound, mins*60000) : null};
+  toast('Sleep sound chal raha hai');
+}
+function stopSleepSound() {
+  if (!sleepNode) return;
+  try { sleepNode.src.stop(); } catch (e) {}
+  clearTimeout(sleepNode.timer); sleepNode = null;
+  $('#sndBtn').textContent = 'Sound chalayein';
+}
+$('#sndBtn').onclick = () => {
+  if (sleepNode) { stopSleepSound(); return; }
+  startSleepSound($('#sndSel').value, +$('#sndTimer').value);
+  $('#sndBtn').textContent = 'Band karein';
+};
+
+/* ================= alarms ================= */
+let ringing = null, chal = null;
+function repText(a) {
+  if (a.repeat === 'daily') return 'Har din';
+  if (a.repeat === 'date') return new Date(a.date + 'T00:00:00').toLocaleDateString('en-IN', {day:'numeric', month:'short'});
+  return a.days.length ? a.days.map(d => DAYS[d]).join(', ') : 'Custom';
+}
+function renderAlarms() {
+  $('#alarmList').innerHTML = alarms.length ? alarms.map(a => `
+    <div class="list-item">
+      <div class="row">
+        <div>
+          <div class="time">${fmtHM(a.h, a.m)}</div>
+          <div class="sub">${esc(a.label)} · ${repText(a)} · ${CHAL_NAME[a.chal]}</div>
+          <div>
+            <span class="tag">${TONE_NAME[a.tone] || 'Tune'}</span>
+            ${a.vib ? '<span class="tag">Vibration</span>' : ''}
+            ${a.smart ? `<span class="tag">Smart ${a.smart} min</span>` : ''}
+            ${a.skip ? '<span class="tag">Agla skip</span>' : ''}
+            ${a.snoozeUntil ? '<span class="tag">Snooze chal raha hai</span>' : ''}
+          </div>
+        </div>
+        <button class="sw" role="switch" aria-pressed="${a.on}" data-on="${a.id}" aria-label="Alarm on/off"></button>
+      </div>
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-top:8px">
+        <button class="chip mini" data-skip="${a.id}">${a.skip ? 'Skip cancel' : 'Agla skip karein'}</button>
+        <button class="chip mini" data-edit="${a.id}">Edit</button>
+        <button class="chip mini" data-del="${a.id}">Delete</button>
+      </div>
+    </div>`).join('') : '<div class="list-item hint">Koi alarm nahi. Naya alarm banayein.</div>';
+  renderHist();
+}
+function renderHist() {
+  $('#histList').innerHTML = alarmHist.length ? alarmHist.slice(0, 20).map(h => `
+    <div class="list-item row"><div><b>${esc(h.label)}</b><div class="label">${h.time}</div></div><span class="tag">${h.status}</span></div>`).join('')
+    : '<div class="list-item hint">Abhi koi record nahi.</div>';
+}
+$('#alarmList').onclick = e => {
+  const on = e.target.closest('[data-on]'), del = e.target.closest('[data-del]'), sk = e.target.closest('[data-skip]');
+  if (on) { const a = alarms.find(x => x.id == on.dataset.on); a.on = !a.on; a.snoozeUntil = 0; renderAlarms(); save(); }
+  if (del) { alarms = alarms.filter(x => x.id != del.dataset.del); renderAlarms(); save(); }
+  if (sk) { const a = alarms.find(x => x.id == sk.dataset.skip); a.skip = !a.skip; renderAlarms(); save(); toast(a.skip ? 'Agla alarm skip hoga' : 'Skip cancel'); }
+};
+let fDays = [1,2,3,4,5];
+function buildDays() {
+  $('#aDaysRow').innerHTML = DAYS.map((d, i) => `<button class="chip dayc ${fDays.includes(i)?'on':''}" data-d="${i}">${DLET[i]}</button>`).join('');
+}
+$('#aDaysRow').onclick = e => {
+  const b = e.target.closest('[data-d]'); if (!b) return;
+  const i = +b.dataset.d;
+  fDays = fDays.includes(i) ? fDays.filter(x => x !== i) : [...fDays, i].sort();
+  buildDays();
+};
+function syncRepeatUI() {
+  const r = $('#aRepeat').value;
+  $('#aDaysRow').style.display = r === 'custom' ? 'flex' : 'none';
+  $('#aDateRow').style.display = r === 'date' ? 'block' : 'none';
+}
+$('#aRepeat').onchange = syncRepeatUI;
+$('#aTone').onchange = () => { $('#aFile').style.display = $('#aTone').value === 'custom' ? 'block' : 'none'; };
+$('#aPrev').onclick = () => {
+  const kind = $('#aTone').value, file = $('#aFile').files[0];
+  if (kind === 'custom' && !file) return toast('Pehle audio file chunein');
+  playPreview(kind, file ? URL.createObjectURL(file) : '', (+$('#aVol').value)/100);
+};
+let editId = null;
+function openAlarmForm(a) {
+  editId = a ? a.id : null;
+  $('#alarmTitle').textContent = a ? 'Alarm edit karein' : 'Naya alarm';
+  if (a) {
+    $('#aTime').value = `${pad(a.h)}:${pad(a.m)}`; $('#aLabel').value = a.label; $('#aRepeat').value = a.repeat;
+    fDays = [...a.days]; $('#aDate').value = a.date || today(); $('#aTone').value = a.tone;
+    $('#aFile').style.display = a.tone === 'custom' ? 'block' : 'none';
+    $('#aVol').value = Math.round(a.vol*100); $('#aFade').value = String(a.fade); $('#aVib').value = a.vib ? '1' : '0';
+    $('#aSnooze').value = String(a.snooze); $('#aAuto').value = String(a.auto); $('#aSmart').value = String(a.smart); $('#aChal').value = a.chal;
+  } else {
+    $('#aTime').value = '07:00'; $('#aLabel').value = ''; $('#aRepeat').value = 'custom'; fDays = [1,2,3,4,5];
+    $('#aDate').value = today(); $('#aTone').value = 'chime'; $('#aFile').style.display = 'none';
+    $('#aVol').value = 40; $('#aFade').value = '30'; $('#aVib').value = '1'; $('#aSnooze').value = '5';
+    $('#aAuto').value = '10'; $('#aSmart').value = '0'; $('#aChal').value = 'none';
+  }
+  $('#aVibPat').value = a && a.vibPat ? a.vibPat : 'short';
+  buildDays(); syncRepeatUI(); paintRanges();
+  openSh('sheet');
+}
+function openSheet() { openAlarmForm(null); }
+function openSh(id) {
+  closeAll();
+  const el = document.getElementById(id); if (!el) return;
+  el.scrollTop = 0; el.classList.add('show'); $('#scrim').classList.add('show');
+}
+function closeAll() {
+  if (!ringing) stopTone();
+  $$('.sheet').forEach(x => x.classList.remove('show'));
+  $('#scrim').classList.remove('show');
+}
+function closeSheet() { closeAll(); }
+$('#addAlarm').onclick = openSheet;
+$('#scrim').onclick = closeSheet;
+$('#closeSheet').onclick = closeSheet;
+$('#saveAlarm').onclick = () => {
+  const [h, m] = ($('#aTime').value || '07:00').split(':').map(Number);
+  const repeat = $('#aRepeat').value, file = $('#aFile').files[0];
+  if (repeat === 'custom' && !fDays.length) return toast('Kam se kam ek din chunein');
+  const old = editId ? alarms.find(x => x.id == editId) : null;
+  const data = {
+    label: $('#aLabel').value.trim() || 'Alarm', h, m,
+    repeat, days: repeat === 'custom' ? [...fDays] : [],
+    date: repeat === 'date' ? $('#aDate').value : '',
+    tone: $('#aTone').value, customUrl: file ? URL.createObjectURL(file) : (old ? old.customUrl : ''),
+    vib: $('#aVib').value === '1', vibPat: $('#aVibPat').value, vol: (+$('#aVol').value)/100, fade: +$('#aFade').value,
+    snooze: +$('#aSnooze').value, auto: +$('#aAuto').value, smart: +$('#aSmart').value,
+    chal: $('#aChal').value
+  };
+  if (old) Object.assign(old, data, {lastKey: '', snoozeUntil: 0, skip: false});
+  else alarms.push({id: Date.now(), on: true, skip: false, lastKey: '', ...data});
+  editId = null;
+  closeSheet(); renderAlarms(); save(); toast(old ? 'Alarm update ho gaya' : 'Alarm save ho gaya');
+};
+function checkAlarms(now) {
+  if (ringing) return;
+  const key = today();
+  for (const a of alarms) {
+    if (!a.on) continue;
+    if (a.snoozeUntil) {
+      if (Date.now() >= a.snoozeUntil) { a.snoozeUntil = 0; fire(a); return; }
+      continue;
+    }
+    const dayOk = a.repeat === 'daily' || (a.repeat === 'custom' && a.days.includes(now.getDay())) || (a.repeat === 'date' && a.date === key);
+    if (!dayOk || a.lastKey === key) continue;
+    const target = new Date(now); target.setHours(a.h, a.m, 0, 0);
+    const due = now >= target && now - target < 60000;
+    const motionRecent = S.privacy.motion && sensorOn && Date.now() - lastStepAt < 90000;
+    const early = a.smart > 0 && now >= new Date(target.getTime() - a.smart*60000) && now < target && motionRecent;
+    if (due || early) {
+      a.lastKey = key;
+      if (a.skip) {
+        a.skip = false;
+        alarmHist.unshift({label: a.label, time: fmtHM(a.h, a.m), status: 'Skipped'});
+        if (a.repeat === 'date') a.on = false;
+        renderAlarms(); save(); toast('Agla alarm skip hua'); continue;
+      }
+      fire(a); return;
+    }
+  }
+}
+function fire(a) {
+  ringing = {kind:'alarm', ref:a, label:a.label, time:fmtHM(a.h, a.m), chal:a.chal, fade:a.fade, vol:a.vol, tone:a.tone, url:a.customUrl, vib:a.vib, vp:a.vibPat, autoAt:Date.now()+a.auto*60000, snoozeable:true};
+  showRing();
+}
+/* timer tune: per timer, falls back to settings default */
+function fireTimer(t) {
+  const tone = t.tone === 'def' || !t.tone ? S.timerTone : t.tone;
+  const dur = t.dur === 'def' || t.dur === undefined ? S.timerDur : t.dur;
+  const vol = (t.vol === undefined ? S.timerVol : t.vol) / 100;
+  const vib = t.vib === 'def' || t.vib === undefined ? S.timerVib : !!t.vib;
+  ringing = {kind:'timer', ref:t, label:t.label, time:'Timer', chal:'none', fade:0, vol, tone, url:t.url || '', vib,
+    autoAt: Date.now() + (dur > 0 ? dur*1000 : 86400000), snoozeable:false};
+  showRing();
+}
+function fireFocus(text) {
+  ringing = {kind:'focus', ref:null, label:text, time:'Focus', chal:'none', fade:0, vol:0.5, tone:'rise', url:'', vib:true, autoAt:Date.now()+120000, snoozeable:false};
+  showRing();
+}
+function showRing() {
+  const r = ringing;
+  $('#ringKicker').textContent = r.kind === 'alarm' ? 'Alarm baj raha hai' : r.kind === 'timer' ? 'Timer khatam' : 'Session khatam';
+  $('#ringLabel').textContent = r.label;
+  $('#ringTime').textContent = r.time;
+  const em = $('#emerg');
+  if (r.kind === 'alarm' && S.emerg) { em.style.display = ''; em.textContent = 'Emergency: ' + S.emerg; } else em.style.display = 'none';
+  $('#snoozeBtn').style.display = r.snoozeable ? '' : 'none';
+  $('#ring').classList.add('show');
+  setupChallenge(r.chal);
+  startTone(r.tone, r.fade, r.vol, r.url);
+  startVib(r.vib, r.vp);
+}
+function stopRing() {
+  stopTone(); stopVib();
+  $('#ring').classList.remove('show');
+  ringing = null; chal = null;
+}
+$('#snoozeBtn').onclick = () => {
+  if (!ringing || ringing.kind !== 'alarm') return;
+  const a = ringing.ref;
+  stopRing();
+  a.snoozeUntil = Date.now() + a.snooze*60000;
+  alarmHist.unshift({label: a.label, time: fmtHM(a.h, a.m), status: 'Snoozed'});
+  renderAlarms(); save();
+};
+$('#dismissBtn').onclick = () => {
+  if (!chal || !chal.done || !ringing) return;
+  const r = ringing;
+  stopRing();
+  if (r.kind === 'alarm') {
+    const a = r.ref;
+    alarmHist.unshift({label: a.label, time: fmtHM(a.h, a.m), status: 'Dismissed'});
+    if (a.repeat === 'date') a.on = false;
+  }
+  if (r.kind === 'timer' && r.ref.repeatLeft > 0) {
+    r.ref.repeatLeft--; restartTimer(r.ref); toast('Timer dobara shuru hua');
+  }
+  renderAlarms(); renderTimers(); save();
+};
+
+/* ================= smart dismiss challenges ================= */
+function setupChallenge(type) {
+  chal = {type, need: type === 'shake' ? 15 : 20, base: totalSteps(), count: 0, q: 0, done: type === 'none'};
+  const box = $('#chal');
+  if (type === 'math') {
+    box.innerHTML = `<div class="mq" id="mq"></div>
+      <input id="mans" class="inp" inputmode="numeric" placeholder="Jawab likhein" style="text-align:center;font-size:20px">
+      <div class="err" id="mhint"></div>
+      <button class="btn" id="mcheck">Check karein</button>`;
+    $('#mcheck').onclick = checkMath;
+    newQ();
+  } else if (type === 'shake') {
+    box.innerHTML = `<p class="hint">Phone ko ${chal.need} baar hilaayein</p><div class="prog" id="prog"></div>
+      <button class="chip" id="demoShake">Demo: hilaayein</button>`;
+    $('#demoShake').onclick = () => { chal.count++; updateChal(); };
+  } else if (type === 'walk') {
+    box.innerHTML = `<p class="hint">${chal.need} steps chalein</p><div class="prog" id="prog"></div>
+      <button class="chip" id="demoWalk">Demo: +1 step</button>`;
+    $('#demoWalk').onclick = () => demoSteps(1);
+  } else {
+    box.innerHTML = '<p class="hint">Ek tap se band karein</p>';
+  }
+  updateChal();
+}
+function newQ() {
+  const a = 10 + Math.floor(Math.random()*40), b = 2 + Math.floor(Math.random()*8);
+  chal.q = a*b; $('#mq').textContent = `${a} × ${b} = ?`;
+}
+function checkMath() {
+  const raw = $('#mans').value;
+  if (raw !== '' && +raw === chal.q) { chal.done = true; $('#mhint').textContent = ''; updateChal(); }
+  else { $('#mhint').textContent = 'Galat jawab. Naya sawal hai.'; $('#mans').value = ''; newQ(); }
+}
+function updateChal() {
+  if (!chal) return;
+  if (chal.type === 'walk') chal.count = Math.max(0, totalSteps() - chal.base);
+  if (chal.type === 'shake' || chal.type === 'walk') {
+    chal.count = Math.min(chal.count, chal.need);
+    if (chal.count >= chal.need) chal.done = true;
+    const p = $('#prog'); if (p) p.textContent = `${chal.count}/${chal.need}`;
+  }
+  $('#dismissBtn').disabled = !chal.done;
+}
+
+/* ================= timers (1 sec to 24 hours) ================= */
+function readTimerForm() {
+  const h = Number($('#tH').value), m = Number($('#tM').value), s = Number($('#tS').value);
+  const ok = [h, m, s].every(Number.isInteger) && h >= 0 && h <= 24 && m >= 0 && m <= 59 && s >= 0 && s <= 59;
+  if (!ok) return {err: 'Ghante 0-24, minute 0-59, second 0-59 hona chahiye'};
+  const total = h*3600 + m*60 + s;
+  if (total < 1) return {err: 'Kam se kam 1 second'};
+  if (total > 86400) return {err: 'Maximum 24 ghante'};
+  return {total};
+}
+$('#tH').oninput = $('#tM').oninput = $('#tS').oninput = () => {
+  const r = readTimerForm(); $('#tErr').textContent = r.err || '';
+};
+$('#tPrev').onclick = () => {

@@ -1,0 +1,303 @@
+const CITIES = {Pune:'Asia/Kolkata', London:'Europe/London', 'New York':'America/New_York', Tokyo:'Asia/Tokyo', Sydney:'Australia/Sydney', Dubai:'Asia/Dubai', Berlin:'Europe/Berlin', Singapore:'Asia/Singapore'};
+const COORDS = {Pune:[18.52,73.86], London:[51.5,-0.12], 'New York':[40.71,-74.0], Tokyo:[35.68,139.69], Sydney:[-33.87,151.21], Dubai:[25.2,55.27], Berlin:[52.52,13.4], Singapore:[1.35,103.82]};
+const WX = {0:'Saaf', 1:'Halke baadal', 2:'Baadal', 3:'Baadal', 45:'Kohra', 48:'Kohra', 51:'Halki boondaberi', 61:'Baarish', 63:'Baarish', 65:'Bhari baarish', 71:'Barf', 80:'Bauchhar', 95:'Toofan'};
+const LOCAL = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const WIDGET_TYPES = [['digital','Digital clock'],['analog','Analog clock'],['date','Date'],['clockdate','Clock + Date'],['clockwx','Clock + Weather'],['alarm','Next alarm'],['timer','Timer countdown'],['stopwatch','Stopwatch'],['steps','Step counter'],['fitness','Steps + KM + Calories'],['battery','Battery'],['world','World clock']];
+
+const SWATCHES = ['#FFFFFF','#151515','#ECEBE7','#F2601F','#2A6FDB','#1E8E5A','#8E44AD','#F4D03F','#EF4444','#0EA5E9'];
+function renderSwatches(sel, key, cur) {
+  colorRow($(sel), () => { const w = curW(); return w ? w[key] : cur; }, hex => { const w = curW(); if (w) { w[key] = hex; renderWidgets(); } });
+}
+function paintRanges() {
+  $$('input[type=range]').forEach(r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%'));
+}
+document.addEventListener('input', e => {
+  if (e.target.matches && e.target.matches('input[type=range]')) {
+    const t = e.target; t.style.setProperty('--p', ((t.value - t.min) / (t.max - t.min) * 100) + '%');
+  }
+});
+function toast(msg) {
+  if (lang === 'en') msg = i18nText(msg);
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function bindSw(sel, get, set) {
+  $(sel).onclick = () => { const v = !get(); set(v); $(sel).setAttribute('aria-pressed', v); };
+  $(sel).setAttribute('aria-pressed', get());
+}
+const stride = () => S.height * 0.415 / 100;
+const hav = (a, b) => {
+  const R = 6371000, rad = x => x*Math.PI/180;
+  const dLat = rad(b.lat-a.lat), dLng = rad(b.lng-a.lng);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+};
+const fmtHM = (h, m) => S.fmt24 ? `${pad(h)}:${pad(m)}` : `${h%12||12}:${pad(m)} ${h<12?'AM':'PM'}`;
+const hmToMin = v => { const [h,m] = v.split(':').map(Number); return h*60+m; };
+const fmtSW = ms => { const m = Math.floor(ms/60000), s = Math.floor(ms/1000)%60, c = Math.floor(ms/10)%100; return `${pad(m)}:${pad(s)}.${pad(c)}`; };
+const fmtHMS = ms => {
+  const s = Math.ceil(ms/1000), h = Math.floor(s/3600), m = Math.floor(s%3600/60), sec = s%60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+};
+const fmtDur = s => { s = Math.floor(s); return `${pad(Math.floor(s/3600))}:${pad(Math.floor(s%3600/60))}:${pad(s%60)}`; };
+const fmtTotal = s => { const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return [h?h+'h':'', m?m+'m':'', x?x+'s':''].join(' ').trim(); };
+
+/* ================= persistent state ================= */
+let S = {fmt24:false, showSec:true, weight:65, height:170, goal:8000, emerg:'', saver:false,
+  timerTone:'chime', timerVib:true, timerVol:50, timerDur:30,
+  privacy:{motion:true, gps:true, wx:true, voice:true}, theme:'light', accent:'#F2601F', cFont:'Manrope', cSize:64, age:25, lang:'hi'};
+const DEFAULT_S = JSON.parse(JSON.stringify(S));
+var wiping = false;
+let events = [], habits = [], workouts = [], wkActive = null, recentColors = [];
+let setupDone = false, trackOn = false, everOn = false;
+let alarms = [{id:1, label:'Subah ki walk', h:6, m:30, repeat:'custom', days:[1,2,3,4,5], date:'', tone:'chime', customUrl:'', vib:true, vol:0.4, fade:30, snooze:5, auto:10, skip:false, smart:0, lastKey:'', on:true, chal:'walk'}];
+let alarmHist = [], presets = [1,5,10,25], timers = [], tid = 0;
+let reminders = [{id:1, time:'13:00', text:'Paani piyein aur khana khayein'}];
+let hyd = {on:false, every:60, next:0};
+let sleepHist = [], sleepStart = 0;
+let sessions = [], history = [];
+let minutes = {};                              // "YYYY-MM-DD HH:MM" -> {w, p}
+let hw = {last:0, base:{}, reboots:0};         // cumulative phone counter + per-day baseline
+let widgets = [], wid = 0;
+let savedSW = [], myCities = ['London','New York','Tokyo'];
+let todayAcc = {date:'', walkSec:0, runSec:0};
+let watchWorn = false;
+let swState = {run:false, start:0, acc:0, laps:[]};
+let lastStepAt = Date.now();
+let lastSaveMsg = '';
+
+/* in-memory fallback if browser storage is blocked */
+const KEY = 'chronos_v3';
+let memCopy = null;
+function storeGet() { try { return localStorage.getItem(KEY); } catch (e) { return memCopy; } }
+function storeSet(v) { try { localStorage.setItem(KEY, v); } catch (e) { memCopy = v; } }
+
+function snapshot() {
+  return {v:3, setupDone, trackOn, everOn, S,
+    alarms: alarms.map(a => ({...a, customUrl:''})),
+    alarmHist, presets,
+    timers: timers.map(t => ({...t, url:'', repeatLeft: t.repeatLeft === Infinity ? 'inf' : t.repeatLeft})),
+    tid, reminders, hyd, sleepHist, sleepStart, sessions, history, minutes, hw,
+    widgets, wid, savedSW, myCities, todayAcc, watchWorn, events, habits, workouts, wkActive, recentColors,
+    swAcc: swMs(), swLaps: swState.laps};
+}
+function save() {
+  if (wiping) return;
+  try { storeSet(JSON.stringify(snapshot())); lastSaveMsg = new Date().toLocaleTimeString('en-IN'); } catch (e) {}
+}
+function load() {
+  const raw = storeGet();
+  if (!raw) return false;
+  try {
+    const d = JSON.parse(raw);
+    setupDone = !!d.setupDone; trackOn = !!d.trackOn; everOn = !!d.everOn;
+    if (d.S) S = {...S, ...d.S, privacy: {...S.privacy, ...(d.S.privacy||{})}};
+    if (d.alarms) alarms = d.alarms.map(a => ({...a, customUrl:''}));
+    if (d.alarmHist) alarmHist = d.alarmHist;
+    if (d.presets) presets = d.presets;
+    if (d.timers) timers = d.timers.map(t => ({...t, url:'', repeatLeft: t.repeatLeft === 'inf' ? Infinity : t.repeatLeft}));
+    if (d.tid !== undefined) tid = d.tid;
+    if (d.reminders) reminders = d.reminders;
+    if (d.hyd) hyd = d.hyd;
+    if (d.sleepHist) sleepHist = d.sleepHist;
+    if (d.sleepStart !== undefined) sleepStart = d.sleepStart;
+    if (d.sessions) sessions = d.sessions;
+    if (d.history) history = d.history;
+    if (d.minutes) minutes = d.minutes;
+    if (d.hw) hw = d.hw;
+    if (d.widgets) widgets = d.widgets;
+    if (d.wid !== undefined) wid = d.wid;
+    if (d.savedSW) savedSW = d.savedSW;
+    if (d.myCities) myCities = d.myCities;
+    if (d.todayAcc) todayAcc = d.todayAcc;
+    if (d.watchWorn !== undefined) watchWorn = d.watchWorn;
+    if (d.swLaps) swState.laps = d.swLaps;
+    if (d.swAcc) swState.acc = d.swAcc;
+    if (d.events) events = d.events;
+    if (d.habits) habits = d.habits;
+    if (d.workouts) workouts = d.workouts;
+    if (d.wkActive !== undefined) wkActive = d.wkActive;
+    if (d.recentColors) recentColors = d.recentColors;
+    if (timers.some(t => t.tone === 'custom')) setTimeout(() => toast('Custom timer tune ke liye audio file dobara chunein'), 800);
+    return true;
+  } catch (e) { return false; }
+}
+function seedHistory() {
+  for (let i = 1; i <= 29; i++) {
+    const steps = 3000 + ((i*1373) % 6000);
+    history.push({date: dStr(addDays(new Date(), -i)), steps, km: steps*stride()/1000, kcal: steps*0.04, sample: true});
+  }
+}
+/* move finished days from minutes into history (daily reset archive) */
+function archivePast() {
+  const t = today(), byDate = {};
+  for (const k of Object.keys(minutes)) {
+    const date = k.slice(0, 10);
+    if (date === t) continue;
+    byDate[date] = (byDate[date] || 0) + Math.max(minutes[k].w, minutes[k].p);
+    delete minutes[k];
+  }
+  for (const date of Object.keys(byDate)) {
+    if (history.some(h => h.date === date)) continue;
+    const steps = byDate[date];
+    history.unshift({date, steps, km: steps*stride()/1000, kcal: steps*0.04, sample: false});
+  }
+}
+
+/* ================= step engine ================= */
+function phoneDaily() {
+  const b = hw.base[today()];
+  return b === undefined ? 0 : Math.max(0, hw.last - b);
+}
+function addSteps(n, src) {
+  if (!trackOn) return;
+  if (src === 'p') {
+    if (hw.base[today()] === undefined) hw.base[today()] = hw.last;   // first step of the day starts from 0
+    hw.last += n;
+  }
+  const k = `${today()} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
+  minutes[k] = minutes[k] || {w:0, p:0};
+  minutes[k][src] += n;
+  const now = Date.now();
+  for (let i = 0; i < n; i++) stepTimes.push(now);
+  lastStepAt = now;
+  renderWalk();
+}
+function totalSteps() {
+  const pre = today() + ' '; let s = 0;
+  for (const k in minutes) if (k.startsWith(pre)) s += Math.max(minutes[k].w, minutes[k].p);  // merge: max per minute
+  return s;
+}
+function activeMin() { const pre = today() + ' '; return Object.keys(minutes).filter(k => k.startsWith(pre) && (minutes[k].w || minutes[k].p)).length; }
+function demoSteps(n) {
+  if (!trackOn) return toast('Pehle Step counter ON karein');
+  if (watchWorn) addSteps(n, 'w');
+  if (sensorOn || !watchWorn) addSteps(n, 'p');
+}
+function setTracking(v) {
+  trackOn = v;
+  if (v && !everOn) { everOn = true; hw.base[today()] = hw.last; toast('Step tracking 0 se shuru hui'); }
+  else if (v) toast('Tracking chalu. Pehle ka data safe hai.');
+  else toast('Tracking band. Naye steps record nahi honge.');
+  $('#trackSw').setAttribute('aria-pressed', v);
+  renderWalk(); save();
+}
+function resetToday() {
+  const pre = today() + ' ';
+  for (const k of Object.keys(minutes)) if (k.startsWith(pre)) delete minutes[k];
+  hw.base[today()] = hw.last;
+  todayAcc = {date: today(), walkSec: 0, runSec: 0};
+  stepTimes = [];
+  renderWalk(); save(); toast('Aaj ke steps 0 par reset. History safe hai.');
+}
+function resetHistory() {
+  askConfirm('Saara activity history delete karein? Ye wapas nahi hoga.', 'Delete', () => {
+  history = []; sessions = [];
+  renderReports(); renderActHist(); save(); toast('Activity history delete ho gayi');
+  });
+}
+/* cumulative counter reboot: counter restarts at 0, today's count must not change */
+function phoneRestart() {
+  const daily = phoneDaily();
+  hw.reboots++;
+  hw.last = 0;
+  hw.base[today()] = 0 - daily;
+  renderWalk(); save();
+  toast(`Phone restart: counter 0 se, aaj ke ${daily} steps safe`);
+}
+let stepTimes = [], sensorOn = false;
+let lastProc = 0, aboveT = false, lastPeak = 0, shakeLast = 0, goalHit = false;
+window.addEventListener('devicemotion', e => {
+  if (!sensorOn || !S.privacy.motion || !trackOn) return;
+  const now = performance.now();
+  if (now - lastProc < (S.saver ? 250 : 60)) return;
+  lastProc = now;
+  const a = e.accelerationIncludingGravity; if (!a) return;
+  const mag = Math.sqrt((a.x||0)**2 + (a.y||0)**2 + (a.z||0)**2);
+  const dev = Math.abs(mag - 9.81);
+  if (dev > 1.5 && !aboveT && Date.now() - lastPeak > 300) { aboveT = true; lastPeak = Date.now(); addSteps(1, 'p'); }
+  if (dev < 0.6) aboveT = false;
+  if (dev > 16 && Date.now() - shakeLast > 400) {
+    shakeLast = Date.now();
+    if (ringing && chal && chal.type === 'shake') { chal.count++; updateChal(); }
+  }
+});
+$('#tSensor').onclick = async () => {
+  if (sensorOn) { sensorOn = false; $('#tSensor').setAttribute('aria-pressed', false); renderWalk(); return; }
+  if (!S.privacy.motion) return toast('Motion permission off hai (Settings)');
+  if (typeof DeviceMotionEvent === 'undefined') { $('#sensorMsg').textContent = 'Is device par motion sensor nahi mila. Demo button se test karein.'; return; }
+  try {
+    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') { $('#sensorMsg').textContent = 'Sensor permission nahi mili.'; return; }
+    }
+    sensorOn = true; $('#sensorMsg').textContent = ''; $('#tSensor').setAttribute('aria-pressed', true); renderWalk();
+  } catch (err) { $('#sensorMsg').textContent = 'Sensor start nahi hua.'; }
+};
+bindSw('#tWatch', () => watchWorn, v => { watchWorn = v; renderWalk(); save(); });
+bindSw('#trackSw', () => trackOn, setTracking);
+bindSw('#sSaver', () => S.saver, v => { S.saver = v; save(); });
+bindSw('#pMotion', () => S.privacy.motion, v => { S.privacy.motion = v; if (!v) { sensorOn = false; $('#tSensor').setAttribute('aria-pressed', false); } save(); });
+bindSw('#pGps', () => S.privacy.gps, v => { S.privacy.gps = v; save(); });
+bindSw('#pWx', () => S.privacy.wx, v => { S.privacy.wx = v; save(); });
+bindSw('#pVoice', () => S.privacy.voice, v => { S.privacy.voice = v; save(); });
+$('#demo').onclick = () => demoSteps(100);
+$('#phoneRestart').onclick = phoneRestart;
+$('#resetToday').onclick = resetToday;
+$('#resetHist').onclick = resetHistory;
+
+/* ================= clock ================= */
+function buildAnalog() {
+  let s = '<circle class="ring" cx="100" cy="100" r="96"/>';
+  for (let i = 0; i < 60; i++) {
+    const maj = i % 5 === 0;
+    s += `<line class="tk ${maj?'maj':''}" x1="100" y1="${maj?8:12}" x2="100" y2="${maj?20:17}" transform="rotate(${i*6} 100 100)"/>`;
+  }
+  s += '<line id="hH" class="hand h" x1="100" y1="106" x2="100" y2="58"/>';
+  s += '<line id="hM" class="hand m" x1="100" y1="110" x2="100" y2="36"/>';
+  s += '<line id="hS" class="hand s" x1="100" y1="124" x2="100" y2="24"/>';
+  s += '<circle class="pin" cx="100" cy="100" r="5"/>';
+  $('#ana').innerHTML = s;
+}
+function setFace(n) {
+  $('#ana').setAttribute('class', `ana f${n}`);
+  $$('#faces .chip').forEach((c, i) => c.classList.toggle('on', i + 1 === n));
+}
+$('#faces').innerHTML = [1,2,3].map(n => `<button class="chip" data-f="${n}">Stil ${n}</button>`).join('');
+$('#faces').onclick = e => { const b = e.target.closest('[data-f]'); if (b) setFace(+b.dataset.f); };
+$('#vDig').onclick = () => { $('#clock').style.display=''; $('#anaCard').style.display='none'; $('#vDig').classList.add('on'); $('#vAna').classList.remove('on'); };
+$('#vAna').onclick = () => { $('#clock').style.display='none'; $('#anaCard').style.display=''; $('#vAna').classList.add('on'); $('#vDig').classList.remove('on'); };
+$('#fsBtn').onclick = () => { $('#fs').classList.add('show'); try { navigator.wakeLock && navigator.wakeLock.request('screen'); } catch (e) {} };
+$('#fs').onclick = () => $('#fs').classList.remove('show');
+function clockStr(now, fmt24, showSec) {
+  let h = now.getHours(), suffix = '';
+  if (!fmt24) { suffix = h < 12 ? ' AM' : ' PM'; h = h % 12 || 12; }
+  return `${fmt24 ? pad(h) : h}:${pad(now.getMinutes())}${showSec ? ':' + pad(now.getSeconds()) : ''}${suffix}`;
+}
+function renderClock(now) {
+  const str = clockStr(now, S.fmt24, S.showSec);
+  $('#clock').textContent = str;
+  $('#fsClock').textContent = str;
+  $('#date').textContent = now.toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'}) + ' · ' + LOCAL.replace('_', ' ');
+  const hr = now.getHours() % 12, mn = now.getMinutes(), sc = now.getSeconds();
+  $('#hH').setAttribute('transform', `rotate(${hr*30 + mn*0.5} 100 100)`);
+  $('#hM').setAttribute('transform', `rotate(${mn*6 + sc*0.1} 100 100)`);
+  $('#hS').setAttribute('transform', `rotate(${sc*6} 100 100)`);
+}
+$('#sFmt').onchange = e => { S.fmt24 = e.target.value === '24'; renderAlarms(); save(); };
+$('#sSec').onchange = e => { S.showSec = e.target.value === 'on'; save(); };
+
+/* ================= sound engine ================= */
+let actx = null, toneObj = null, vibIv = null, sleepNode = null;
+function ensureCtx() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function stopTone() {
+  if (!toneObj) return;
+  clearInterval(toneObj.iv);
+  if (toneObj.audio) toneObj.audio.pause();
+  if (toneObj.master) { try { toneObj.master.disconnect(); } catch (e) {} }
+  toneObj = null;
+}

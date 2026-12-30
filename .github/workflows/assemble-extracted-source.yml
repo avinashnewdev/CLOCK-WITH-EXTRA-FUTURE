@@ -1,0 +1,43 @@
+name: Assemble extracted Android and web source
+
+on:
+  push:
+    branches:
+      - "native-android/chronos-v1"
+    paths:
+      - ".upload-parts/**"
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out native Android branch
+        uses: actions/checkout@v4
+        with:
+          ref: native-android/chronos-v1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Reconstruct extracted source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/java/com/avinash/chronos web-prototype
+          cat .upload-parts/android/MainActivity.kt/part* > android/app/src/main/java/com/avinash/chronos/MainActivity.kt
+          cat .upload-parts/web-prototype/chronos_clock_v14.html/part* > web-prototype/chronos_clock_v14.html
+          test -s android/app/src/main/java/com/avinash/chronos/MainActivity.kt
+          test -s web-prototype/chronos_clock_v14.html
+          grep -q '</html>' web-prototype/chronos_clock_v14.html
+          rm -rf .upload-parts
+
+      - name: Commit reconstructed files
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Assemble extracted source files"
+          git push origin HEAD:native-android/chronos-v1

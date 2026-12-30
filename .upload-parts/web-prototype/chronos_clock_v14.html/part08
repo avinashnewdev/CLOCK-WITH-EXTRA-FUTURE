@@ -1,0 +1,227 @@
+  $('#mode').textContent = watchWorn ? 'Mode A: Watch' : 'Mode B: Phone';
+  const a = currentAct();
+  $('#act').textContent = !trackOn ? 'Tracking band' : a === 'idle' ? 'Ruka hua' : a === 'walk' ? 'Chal rahe ho' : 'Daud rahe ho';
+  $('#trackLbl').textContent = trackOn
+    ? `ON · aaj ${t.toLocaleString('en-IN')} steps · phone counter ${hw.last.toLocaleString('en-IN')} (cumulative)`
+    : 'OFF · naye steps record nahi honge (purana data safe hai)';
+  if (!goalHit && t >= S.goal) { goalHit = true; if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast('Daily goal poora hua!'); }
+  $('#nudge').hidden = Date.now() - lastStepAt < 60*60000;
+  if (sess.on) {
+    $('#sessInfo').textContent = `Session ${fmtDur(sessElapsed())} · ${t - sess.steps0} steps${sess.paused ? ' · paused' : ''}${sess.gpsOn ? ' · GPS ' + (sess.gpsDist/1000).toFixed(2) + ' km' : ''}`;
+  } else $('#sessInfo').textContent = '';
+  updateChal();
+}
+
+/* walking session + GPS */
+let sess = {on:false, paused:false, start:0, pauseAcc:0, pauseStart:0, steps0:0, gpsOn:false, gpsId:null, prev:null, gpsDist:0};
+function sessElapsed() {
+  const end = sess.paused ? sess.pauseStart : Date.now();
+  return (end - sess.start - sess.pauseAcc) / 1000;
+}
+$('#sessBtn').onclick = () => {
+  if (sess.on) return;
+  if (!trackOn) return toast('Pehle Step counter ON karein');
+  sess = {on:true, paused:false, start:Date.now(), pauseAcc:0, pauseStart:0, steps0:totalSteps(), gpsOn:sess.gpsOn, gpsId:null, prev:null, gpsDist:0};
+  if (sess.gpsOn) startGps();
+  $('#sessBtn').textContent = 'Chal raha hai'; $('#sessBtn').disabled = true;
+  $('#sPause').disabled = false; $('#sFin').disabled = false; $('#sumCard').innerHTML = '';
+  renderWalk();
+};
+$('#sPause').onclick = () => {
+  if (!sess.on) return;
+  if (!sess.paused) { sess.paused = true; sess.pauseStart = Date.now(); $('#sPause').textContent = 'Resume'; }
+  else { sess.pauseAcc += Date.now() - sess.pauseStart; sess.paused = false; $('#sPause').textContent = 'Pause'; }
+  renderWalk();
+};
+$('#sFin').onclick = () => {
+  if (!sess.on) return;
+  if (sess.paused) { sess.pauseAcc += Date.now() - sess.pauseStart; sess.paused = false; }
+  stopGps();
+  const secs = sessElapsed(), steps = totalSteps() - sess.steps0;
+  const usedGps = sess.gpsOn && sess.gpsDist > 0;
+  const km = usedGps ? sess.gpsDist/1000 : steps*stride()/1000;
+  const speed = secs > 0 ? km/(secs/3600) : 0;
+  const kcal = 3.5 * S.weight * (secs/3600);
+  sessions.unshift({date: today(), steps, km, secs, speed, kcal, gps: usedGps});
+  sess.on = false;
+  $('#sessBtn').textContent = 'Start'; $('#sessBtn').disabled = false;
+  $('#sPause').disabled = true; $('#sPause').textContent = 'Pause'; $('#sFin').disabled = true;
+  $('#sumCard').innerHTML = `<div class="list-item"><b>Session summary</b>
+    <div class="label">${steps} steps · ${km.toFixed(2)} km · ${fmtDur(secs)} · ${speed.toFixed(1)} km/h · ${Math.round(kcal)} kcal${usedGps ? ' · GPS route' : ''}</div></div>`;
+  renderWalk(); renderActHist(); save(); toast('Session save ho gaya');
+};
+$('#sGps').onclick = () => {
+  if (sess.on) return toast('Session ke pehle GPS chunein');
+  if (!sess.gpsOn && !S.privacy.gps) return toast('GPS permission off hai (Settings)');
+  sess.gpsOn = !sess.gpsOn;
+  $('#sGps').textContent = 'GPS route: ' + (sess.gpsOn ? 'chalu' : 'band');
+  $('#sGps').classList.toggle('on', sess.gpsOn);
+};
+function startGps() {
+  if (!navigator.geolocation) { toast('GPS is browser mein nahi hai'); sess.gpsOn = false; return; }
+  sess.gpsId = navigator.geolocation.watchPosition(pos => {
+    const cur = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+    if (sess.prev && pos.coords.accuracy < 30) { const d = hav(sess.prev, cur); if (d < 200) sess.gpsDist += d; }
+    if (!sess.prev || pos.coords.accuracy < 30) sess.prev = cur;
+  }, () => toast('GPS permission nahi mili. Steps se distance dikhai ja rahi hai.'), {enableHighAccuracy: true});
+}
+function stopGps() { if (sess.gpsId != null && navigator.geolocation) navigator.geolocation.clearWatch(sess.gpsId); sess.gpsId = null; }
+
+/* ================= widgets (customization engine) ================= */
+let wxCache = null, wxFetching = false, batt = 'Supported nahi';
+if (navigator.getBattery) navigator.getBattery().then(b => { const upd = () => { batt = Math.round(b.level*100) + '%'; }; upd(); b.onlevelchange = upd; }).catch(() => {});
+function newWidget(type, style) {
+  const dark = style === 'dark';
+  return {id: ++wid, type, size:'M', design:'digital', bg: dark ? '#151515' : '#ffffff', bgAlpha: 90,
+    text: dark ? '#F3F2EE' : '#161616', font:'Manrope', fsize:48, weight:300, radius:24,
+    borderColor:'#000000', borderW:0, shadow:true, showDate:true, showSec:true, fmt24: S.fmt24,
+    showWx:true, showSteps:true, layout:'stack', tap:'none', refresh:'sec', bgImg:''};
+}
+const hexA = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a/100})`;
+};
+function nextAlarmText() {
+  const now = new Date();
+  for (let d = 0; d < 8; d++) {
+    const day = addDays(now, d);
+    for (const a of alarms) {
+      if (!a.on) continue;
+      const k = dStr(day);
+      const ok = a.repeat === 'daily' || (a.repeat === 'custom' && a.days.includes(day.getDay())) || (a.repeat === 'date' && a.date === k);
+      if (!ok) continue;
+      const t = new Date(day); t.setHours(a.h, a.m, 0, 0);
+      if (t > now) return `${d === 0 ? 'Aaj' : t.toLocaleDateString('en-IN', {weekday:'short'})} ${fmtHM(a.h, a.m)} · ${a.label}`;
+    }
+  }
+  return 'Koi alarm nahi';
+}
+function analogSVG(now, color) {
+  const h = now.getHours() % 12 * 30 + now.getMinutes() * 0.5, m = now.getMinutes() * 6 + now.getSeconds() * 0.1, s = now.getSeconds() * 6;
+  return `<svg viewBox="0 0 200 200" style="width:110px;height:110px"><circle cx="100" cy="100" r="96" fill="none" stroke="${color}" stroke-opacity=".3" stroke-width="4"/>
+    <line x1="100" y1="100" x2="100" y2="50" stroke="${color}" stroke-width="8" stroke-linecap="round" transform="rotate(${h} 100 100)"/>
+    <line x1="100" y1="100" x2="100" y2="28" stroke="${color}" stroke-width="5" stroke-linecap="round" transform="rotate(${m} 100 100)"/>
+    <line x1="100" y1="110" x2="100" y2="20" stroke="#F2601F" stroke-width="2" transform="rotate(${s} 100 100)"/></svg>`;
+}
+function widgetInner(w) {
+  const now = new Date();
+  const timeStr = clockStr(now, w.fmt24, w.showSec);
+  const dateStr = now.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+  const steps = totalSteps(), km = (steps*stride()/1000).toFixed(2), kcal = Math.round(todayRec().kcal);
+  const timer = timers.find(t => t.run) || timers.find(t => t.rem > 0 && t.rem < t.total);
+  const clockBlock = w.design === 'analog' && (w.type === 'analog' || w.type === 'clockdate' || w.type === 'clockwx' || w.type === 'digital')
+    ? analogSVG(now, w.text) : `<div class="wt" style="font-size:${w.fsize}px;font-weight:${w.weight}">${timeStr}</div>`;
+  const wxTxt = wxCache ? `${wxCache.temp}°C · ${wxCache.label}` : 'Mausam: Weather section se fetch karein';
+  let body = '';
+  switch (w.type) {
+    case 'digital': body = `<div class="wt" style="font-size:${w.fsize}px;font-weight:${w.weight}">${timeStr}</div>`; break;
+    case 'analog': body = analogSVG(now, w.text); break;
+    case 'date': body = `<div class="wt" style="font-size:${Math.round(w.fsize*0.6)}px;font-weight:${w.weight}">${now.toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long'})}</div>`; break;
+    case 'clockdate': body = clockBlock + (w.showDate ? `<div class="wsub">${dateStr}</div>` : ''); break;
+    case 'clockwx': body = clockBlock + (w.showWx ? `<div class="wsub">${wxTxt}</div>` : ''); break;
+    case 'alarm': body = `<div class="wsub" style="font-size:15px;opacity:1">Agla alarm</div><div class="wt" style="font-size:${Math.round(w.fsize*0.5)}px">${nextAlarmText()}</div>`; break;
+    case 'timer': body = timer ? `<div class="wsub">${timer.label}</div><div class="wt" style="font-size:${w.fsize}px;font-weight:${w.weight}">${fmtHMS(timer.rem)}</div>` : '<div class="wsub">Koi timer nahi chal raha</div>'; break;
+    case 'stopwatch': body = `<div class="wsub">Stopwatch</div><div class="wt" style="font-size:${Math.round(w.fsize*0.8)}px">${fmtSW(swMs())}</div>`; break;
+    case 'steps': body = `<div class="wsub">Aaj ke steps</div><div class="wt" style="font-size:${w.fsize}px;font-weight:${w.weight}">${steps.toLocaleString('en-IN')}</div><div class="wsub">goal ${S.goal.toLocaleString('en-IN')}</div>`; break;
+    case 'fitness': body = `<div class="wt" style="font-size:${Math.round(w.fsize*0.8)}px">${steps.toLocaleString('en-IN')}</div><div class="wsub">${km} km · ${kcal} kcal</div>`; break;
+    case 'battery': body = `<div class="wsub">Phone battery</div><div class="wt" style="font-size:${w.fsize}px">${batt}</div>`; break;
+    case 'world': body = myCities.slice(0, 3).map(c => { const p = tzParts(CITIES[c], now); return `<div class="wsub" style="opacity:1">${c} ${pad(p.hour)}:${pad(p.minute)}</div>`; }).join(''); break;
+  }
+  if (w.showSteps && ['digital','analog','clockdate','clockwx','date'].includes(w.type)) body += `<div class="wsub">${steps.toLocaleString('en-IN')} steps</div>`;
+  return body;
+}
+const SIZE = {S:[150,150], M:[320,150], L:[320,220]};
+function widgetEl(w) {
+  const [W, H] = SIZE[w.size];
+  const bg = hexA(w.bg, w.bgAlpha);
+  const img = w.bgImg ? `background-image:url(${w.bgImg});` : '';
+  return `<div class="wgt ${w.layout==='row'?'row':''}" data-wt="${w.id}" style="width:${W}px;height:${H}px;background-color:${bg};${img}color:${w.text};font-family:${w.font},system-ui,sans-serif;border-radius:${w.radius}px;border:${w.borderW}px solid ${w.borderColor};box-shadow:${w.shadow?'0 8px 24px rgba(0,0,0,.18)':'none'}">${widgetInner(w)}</div>`;
+}
+function renderWidgets() {
+  $('#wgrid').innerHTML = widgets.length ? widgets.map(widgetEl).join('') : '<p class="hint">Koi widget nahi. Naya widget banayein.</p>';
+  $('#wsel').innerHTML = widgets.map(w => `<button class="wsel ${w.id===curWid?'on':''}" data-ws="${w.id}">#${w.id} ${WIDGET_TYPES.find(t=>t[0]===w.type)[1]}</button>`).join('');
+  if (!widgets.find(w => w.id === curWid) && widgets.length) curWid = widgets[0].id;
+}
+let curWid = null;
+$('#wNewType').innerHTML = WIDGET_TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+$('#wAdd').onclick = () => {
+  const w = newWidget($('#wNewType').value, 'light');
+  widgets.push(w); curWid = w.id;
+  renderWidgets(); populateForm(); save();
+};
+$('#wsel').onclick = e => { const b = e.target.closest('[data-ws]'); if (b) { curWid = +b.dataset.ws; renderWidgets(); populateForm(); } };
+$('#wgrid').onclick = e => {
+  const el = e.target.closest('[data-wt]'); if (!el) return;
+  const w = widgets.find(x => x.id == el.dataset.wt);
+  const map = {alarm:'alarm', timer:'timer', sw:'sw', walk:'walk'};
+  if (w && w.tap !== 'none' && map[w.tap]) switchTab(map[w.tap]);
+  else if (w) { curWid = w.id; renderWidgets(); populateForm(); }
+};
+$('#wDel').onclick = () => {
+  widgets = widgets.filter(w => w.id !== curWid);
+  curWid = widgets[0] ? widgets[0].id : null;
+  renderWidgets(); populateForm(); save();
+};
+function formHTML() {
+  return `
+  <div class="field"><span>Size</span><select data-k="size" class="inp"><option value="S">Small</option><option value="M">Medium</option><option value="L">Large</option></select></div>
+  <div class="field"><span>Design</span><select data-k="design" class="inp"><option value="digital">Digital</option><option value="analog">Analog</option></select></div>
+  <div class="field"><span>Background</span><div class="swatches" id="swBg"></div></div>
+  <div class="field"><span>Background transparency</span><input type="range" min="0" max="100" data-k="bgAlpha" data-num></div>
+  <div class="field"><span>Text</span><div class="swatches" id="swText"></div></div>
+  <div class="field"><span>Font</span><select data-k="font" class="inp"><option value="Manrope">Manrope</option><option value="Georgia">Serif</option><option value="monospace">Monospace</option><option value="system-ui">System</option></select></div>
+  <div class="field"><span>Font size</span><input type="range" min="20" max="96" data-k="fsize" data-num></div>
+  <div class="field"><span>Font weight</span><select data-k="weight" data-num class="inp"><option value="200">Light</option><option value="300">Regular</option><option value="500">Medium</option><option value="700">Bold</option></select></div>
+  <div class="field"><span>Border radius</span><input type="range" min="0" max="48" data-k="radius" data-num></div>
+  <div class="field"><span>Border</span><div class="swatches" id="swBorder"></div></div>
+  <div class="field"><span>Border width</span><input type="range" min="0" max="4" data-k="borderW" data-num></div>
+  <div class="field"><span>Shadow</span><input type="checkbox" data-k="shadow"></div>
+  <div class="field"><span>Date dikhayein</span><input type="checkbox" data-k="showDate"></div>
+  <div class="field"><span>Seconds dikhayein</span><input type="checkbox" data-k="showSec"></div>
+  <div class="field"><span>24 hour format</span><input type="checkbox" data-k="fmt24"></div>
+  <div class="field"><span>Weather dikhayein</span><input type="checkbox" data-k="showWx"></div>
+  <div class="field"><span>Steps dikhayein</span><input type="checkbox" data-k="showSteps"></div>
+  <div class="field"><span>Layout</span><select data-k="layout" class="inp"><option value="stack">Stack (upar-neeche)</option><option value="row">Row (side-by-side)</option></select></div>
+  <div class="field"><span>Tap action</span><select data-k="tap" class="inp"><option value="none">Kuch nahi</option><option value="alarm">Alarm kholein</option><option value="timer">Timer kholein</option><option value="sw">Stopwatch kholein</option><option value="walk">Steps kholein</option></select></div>
+  <div class="field"><span>Refresh</span><select data-k="refresh" class="inp"><option value="sec">Har second</option><option value="min">Har minute</option></select></div>
+  <div class="field"><span>Background image</span><input type="file" accept="image/*" data-k="bgImgFile" style="width:150px"></div>`;
+}
+$('#wForm').innerHTML = formHTML();
+function curW() { return widgets.find(w => w.id === curWid); }
+function populateForm() {
+  const w = curW();
+  $$('#wForm [data-k]').forEach(el => {
+    if (!w) { el.disabled = true; return; }
+    el.disabled = false;
+    const k = el.dataset.k;
+    if (k === 'bgImgFile') return;
+    if (el.type === 'checkbox') el.checked = !!w[k];
+    else el.value = w[k];
+  });
+  $('#wDel').disabled = !w; $('#wDup').disabled = !w;
+  if (w) { renderSwatches('#swBg', 'bg', w.bg); renderSwatches('#swText', 'text', w.text); renderSwatches('#swBorder', 'borderColor', w.borderColor); }
+  paintRanges();
+}
+$('#wForm').oninput = $('#wForm').onchange = e => {
+  const el = e.target, w = curW(); if (!w || !el.dataset.k) return;
+  const k = el.dataset.k;
+  if (k === 'bgImgFile') {
+    const f = el.files[0]; if (!f) return;
+    if (f.size > 400000) return toast('Image 400 KB se chhoti rakhein');
+    const r = new FileReader(); r.onload = () => { w.bgImg = r.result; renderWidgets(); save(); }; r.readAsDataURL(f);
+    return;
+  }
+  if (el.type === 'checkbox') w[k] = el.checked;
+  else if (el.dataset.num !== undefined) w[k] = +el.value;
+  else w[k] = el.value;
+  renderWidgets(); save();
+};
+function ensureWeatherForWidgets() {
+  if (wxCache || wxFetching || !S.privacy.wx || !widgets.some(w => w.type === 'clockwx')) return;
+  wxFetching = true;
+  fetchWeather('Pune').finally(() => { wxFetching = false; });
+}
+async function fetchWeather(city) {
+  const c = COORDS[city];
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[0]}&longitude=${c[1]}&current_weather=true`);
+  const j = await r.json(), w = j.current_weather;

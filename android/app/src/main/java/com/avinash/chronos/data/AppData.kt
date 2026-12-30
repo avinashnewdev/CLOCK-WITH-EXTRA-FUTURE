@@ -1,0 +1,176 @@
+package com.avinash.chronos.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Persistent, on-device application records. No account or cloud sync is used. */
+data class AlarmItem(
+    val id: Long = System.currentTimeMillis(),
+    val hour: Int,
+    val minute: Int,
+    val label: String = "Alarm",
+    val repeat: String = "once", // once, daily, weekdays, custom
+    val daysMask: Int = 0,
+    val date: String = "",
+    val tone: String = "system",
+    val enabled: Boolean = true,
+    val snoozeMinutes: Int = 5,
+    val vibration: Boolean = true,
+    val skipNext: Boolean = false
+)
+
+data class HabitItem(
+    val id: Long = System.currentTimeMillis(),
+    val name: String,
+    val category: String = "Personal",
+    val priority: String = "Medium",
+    val archived: Boolean = false,
+    val completedDays: Set<String> = emptySet()
+) {
+    val doneToday: Boolean get() = LocalDate.now().toString() in completedDays
+    fun toggledToday(): HabitItem {
+        val key = LocalDate.now().toString()
+        return copy(completedDays = if (key in completedDays) completedDays - key else completedDays + key)
+    }
+}
+
+data class CalendarEventItem(
+    val id: Long = System.currentTimeMillis(),
+    val title: String,
+    val date: String = LocalDate.now().toString(),
+    val category: String = "Personal",
+    val description: String = ""
+)
+
+data class TimerItem(
+    val id: Long = System.currentTimeMillis(),
+    val label: String,
+    val durationMs: Long,
+    val endAtMs: Long = 0L,
+    val remainingMs: Long = durationMs,
+    val running: Boolean = false
+)
+
+data class WorkoutItem(
+    val id: Long = System.currentTimeMillis(),
+    val type: String,
+    val durationMinutes: Long,
+    val calories: Int,
+    val date: String = LocalDate.now().toString()
+)
+
+data class SleepItem(
+    val id: Long = System.currentTimeMillis(),
+    val startAtMs: Long,
+    val endAtMs: Long,
+    val durationMinutes: Long
+)
+
+object LocalStore {
+    private const val PREFS = "chronos_native_v1"
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun getString(context: Context, key: String, default: String = "") = prefs(context).getString(key, default) ?: default
+    fun putString(context: Context, key: String, value: String) { prefs(context).edit().putString(key, value).apply() }
+    fun getLong(context: Context, key: String, default: Long = 0L) = prefs(context).getLong(key, default)
+    fun putLong(context: Context, key: String, value: Long) { prefs(context).edit().putLong(key, value).apply() }
+    fun getInt(context: Context, key: String, default: Int = 0) = prefs(context).getInt(key, default)
+    fun putInt(context: Context, key: String, value: Int) { prefs(context).edit().putInt(key, value).apply() }
+    fun getBoolean(context: Context, key: String, default: Boolean = false) = prefs(context).getBoolean(key, default)
+    fun putBoolean(context: Context, key: String, value: Boolean) { prefs(context).edit().putBoolean(key, value).apply() }
+
+    fun alarms(context: Context): List<AlarmItem> = decode(context, "alarms") { a ->
+        AlarmItem(
+            id = a.optLong("id"), hour = a.optInt("hour"), minute = a.optInt("minute"),
+            label = a.optString("label", "Alarm"), repeat = a.optString("repeat", "once"),
+            daysMask = a.optInt("daysMask"), date = a.optString("date"),
+            tone = a.optString("tone", "system"), enabled = a.optBoolean("enabled", true),
+            snoozeMinutes = a.optInt("snoozeMinutes", 5), vibration = a.optBoolean("vibration", true),
+            skipNext = a.optBoolean("skipNext", false)
+        )
+    }
+    fun saveAlarms(context: Context, list: List<AlarmItem>) = encode(context, "alarms", list.map { a ->
+        JSONObject().put("id", a.id).put("hour", a.hour).put("minute", a.minute).put("label", a.label)
+            .put("repeat", a.repeat).put("daysMask", a.daysMask).put("date", a.date).put("tone", a.tone)
+            .put("enabled", a.enabled).put("snoozeMinutes", a.snoozeMinutes).put("vibration", a.vibration)
+            .put("skipNext", a.skipNext)
+    })
+    fun alarm(context: Context, id: Long) = alarms(context).firstOrNull { it.id == id }
+    fun saveAlarm(context: Context, item: AlarmItem) {
+        val all = alarms(context).toMutableList()
+        val index = all.indexOfFirst { it.id == item.id }
+        if (index >= 0) all[index] = item else all.add(item)
+        saveAlarms(context, all)
+    }
+
+    fun timers(context: Context): List<TimerItem> = decode(context, "timers") { a ->
+        TimerItem(a.optLong("id"), a.optString("label", "Timer"), a.optLong("durationMs"),
+            a.optLong("endAtMs"), a.optLong("remainingMs"), a.optBoolean("running"))
+    }
+    fun saveTimers(context: Context, list: List<TimerItem>) = encode(context, "timers", list.map { t ->
+        JSONObject().put("id", t.id).put("label", t.label).put("durationMs", t.durationMs)
+            .put("endAtMs", t.endAtMs).put("remainingMs", t.remainingMs).put("running", t.running)
+    })
+
+    fun habits(context: Context): List<HabitItem> = decode(context, "habits") { a ->
+        val days = a.optJSONArray("completedDays") ?: JSONArray()
+        HabitItem(a.optLong("id"), a.optString("name"), a.optString("category", "Personal"),
+            a.optString("priority", "Medium"), a.optBoolean("archived"),
+            (0 until days.length()).map { days.optString(it) }.toSet())
+    }
+    fun saveHabits(context: Context, list: List<HabitItem>) = encode(context, "habits", list.map { h ->
+        val days = JSONArray(); h.completedDays.sorted().forEach(days::put)
+        JSONObject().put("id", h.id).put("name", h.name).put("category", h.category)
+            .put("priority", h.priority).put("archived", h.archived).put("completedDays", days)
+    })
+
+    fun events(context: Context): List<CalendarEventItem> = decode(context, "events") { a ->
+        CalendarEventItem(a.optLong("id"), a.optString("title"), a.optString("date"),
+            a.optString("category", "Personal"), a.optString("description"))
+    }
+    fun saveEvents(context: Context, list: List<CalendarEventItem>) = encode(context, "events", list.map { e ->
+        JSONObject().put("id", e.id).put("title", e.title).put("date", e.date)
+            .put("category", e.category).put("description", e.description)
+    })
+
+    fun workouts(context: Context): List<WorkoutItem> = decode(context, "workouts") { a ->
+        WorkoutItem(a.optLong("id"), a.optString("type"), a.optLong("durationMinutes"),
+            a.optInt("calories"), a.optString("date"))
+    }
+    fun saveWorkouts(context: Context, list: List<WorkoutItem>) = encode(context, "workouts", list.map { w ->
+        JSONObject().put("id", w.id).put("type", w.type).put("durationMinutes", w.durationMinutes)
+            .put("calories", w.calories).put("date", w.date)
+    })
+
+    fun sleepHistory(context: Context): List<SleepItem> = decode(context, "sleepHistory") { a ->
+        SleepItem(a.optLong("id"), a.optLong("startAtMs"), a.optLong("endAtMs"), a.optLong("durationMinutes"))
+    }
+    fun saveSleepHistory(context: Context, list: List<SleepItem>) = encode(context, "sleepHistory", list.map { s ->
+        JSONObject().put("id", s.id).put("startAtMs", s.startAtMs).put("endAtMs", s.endAtMs)
+            .put("durationMinutes", s.durationMinutes)
+    })
+
+    fun reset(context: Context) { prefs(context).edit().clear().apply() }
+    fun exportJson(context: Context): String = JSONObject().apply {
+        put("schemaVersion", 1)
+        put("exportedAt", System.currentTimeMillis())
+        put("alarms", JSONArray(getString(context, "alarms", "[]")))
+        put("timers", JSONArray(getString(context, "timers", "[]")))
+        put("habits", JSONArray(getString(context, "habits", "[]")))
+        put("events", JSONArray(getString(context, "events", "[]")))
+        put("workouts", JSONArray(getString(context, "workouts", "[]")))
+        put("sleepHistory", JSONArray(getString(context, "sleepHistory", "[]")))
+    }.toString(2)
+
+    private inline fun <T> decode(context: Context, key: String, transform: (JSONObject) -> T): List<T> {
+        return try {
+            val array = JSONArray(getString(context, key, "[]"))
+            (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.let(transform) }
+        } catch (_: Exception) { emptyList() }
+    }
+    private fun encode(context: Context, key: String, values: List<JSONObject>) {
+        val array = JSONArray(); values.forEach(array::put); putString(context, key, array.toString())
+    }
+}

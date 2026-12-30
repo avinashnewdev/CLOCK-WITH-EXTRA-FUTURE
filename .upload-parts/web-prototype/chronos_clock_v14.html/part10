@@ -1,0 +1,369 @@
+  for (const k of keys) for (const e of eventsOn(k)) if (!q || e.title.toLowerCase().includes(q)) rows += evRow(e, k);
+  $('#calEvents').innerHTML = rows || `<div class="list-item hint">${q ? 'Search se koi event nahi mila' : 'Is range mein koi event nahi'}</div>`;
+  let up = '', n = 0;
+  const now = new Date();
+  for (let i = 0; i < 30 && n < 6; i++) {
+    const k = dStr(addDays(now, i));
+    for (const e of eventsOn(k)) { if (n >= 6) break; up += evRow(e, k); n++; }
+  }
+  $('#calUpcoming').innerHTML = up || '<div class="list-item hint">Agle 30 din mein koi event nahi</div>';
+}
+function evRow(e, k) {
+  const time = e.allDay ? 'Poora din' : `${fmtHM(...e.start.split(':').map(Number))}${e.end ? ' – ' + fmtHM(...e.end.split(':').map(Number)) : ''}`;
+  return `<div class="list-item row" data-ev="${e.id}" data-evk="${k}" style="cursor:pointer">
+    <div class="row" style="justify-content:flex-start;gap:12px;min-width:0"><i class="ev-dot" style="background:${e.color}"></i>
+      <div style="min-width:0"><b>${esc(e.title)}</b>${e.imp ? ' <span class="tag">Important</span>' : ''}
+      <div class="label">${time} · ${e.cat}${e.rep !== 'none' ? ' · ' + e.rep : ''}</div></div></div>
+    <span class="label">${k.slice(5)}</span></div>`;
+}
+function openEv(e, k) {
+  evEditId = e ? e.id : null;
+  $('#evTitleH').textContent = e ? 'Event edit karein' : 'Naya event';
+  $('#evTitle').value = e ? e.title : '';
+  $('#evDate').value = e ? e.date : (k || calSel);
+  $('#evAll').checked = e ? !!e.allDay : false;
+  $('#evStart').value = e && e.start ? e.start : '09:00';
+  $('#evEnd').value = e && e.end ? e.end : '10:00';
+  $('#evRep').value = e ? e.rep : 'none';
+  $('#evRem').value = e ? String(e.rem) : '15';
+  $('#evCat').value = e ? e.cat : 'Personal';
+  $('#evImp').checked = e ? !!e.imp : false;
+  $('#evDesc').value = e ? (e.desc || '') : '';
+  evColor = e ? e.color : '#F2601F';
+  $('#evDel').style.display = e ? '' : 'none';
+  colorRow($('#evColSw'), () => evColor, hex => { evColor = hex; });
+  openSh('sh-ev');
+}
+function saveEv() {
+  const title = $('#evTitle').value.trim();
+  if (!title) return toast('Event ka title likhein');
+  const allDay = $('#evAll').checked, start = $('#evStart').value, end = $('#evEnd').value;
+  if (!allDay && end < start) return toast('End time start se pehle nahi ho sakta');
+  const data = {title, date: $('#evDate').value || today(), allDay, start: allDay ? '' : start, end: allDay ? '' : end,
+    rep: $('#evRep').value, rem: +$('#evRem').value, cat: $('#evCat').value, color: evColor,
+    imp: $('#evImp').checked, desc: $('#evDesc').value.trim()};
+  if (evEditId) Object.assign(events.find(x => x.id == evEditId) || {}, data);
+  else events.push({id: Date.now(), ...data});
+  evEditId = null; closeAll(); renderCalendar(); save(); toast('Event save ho gaya');
+}
+function delEv() {
+  if (!evEditId) return;
+  const id = evEditId;
+  askConfirm('Ye event delete karein?', 'Delete', () => {
+    events = events.filter(x => x.id != id);
+    evEditId = null; closeAll(); renderCalendar(); save(); toast('Event delete ho gaya');
+  });
+}
+function eventReminders(hmNow, dk) {
+  for (const e of eventsOn(dk)) {
+    if (e.allDay || !e.start) continue;
+    const [h, m] = e.start.split(':').map(Number);
+    const t = h * 60 + m - e.rem; if (t < 0) continue;
+    const at = `${pad(Math.floor(t/60))}:${pad(t%60)}`;
+    const key = 'ev' + e.id + dk + hmNow;
+    if (at === hmNow && !fired[key]) { fired[key] = true; toast(`${e.title} · ${e.rem ? e.rem + ' min mein' : 'abhi'}`); if (navigator.vibrate) navigator.vibrate(200); }
+  }
+}
+
+/* ---------- habits ---------- */
+let hbView = 'active', hbFilter = null, hbEditId = null, hbColor = '#F2601F';
+function habitStats(h) {
+  const done = h.done || {};
+  let cur = 0, d = new Date();
+  if (!done[dStr(d)]) d = addDays(d, -1);
+  while (done[dStr(d)]) { cur++; d = addDays(d, -1); }
+  const keys = Object.keys(done).filter(k => done[k]).sort();
+  let longest = 0, run = 0, prev = null;
+  for (const k of keys) {
+    run = prev && dStr(addDays(new Date(prev + 'T00:00:00'), 1)) === k ? run + 1 : 1;
+    longest = Math.max(longest, run); prev = k;
+  }
+  const start = new Date(h.start + 'T00:00:00');
+  let days = 0, ok = 0;
+  for (let i = 0; i < 30; i++) { const x = addDays(new Date(), -i); if (x < start) break; days++; if (done[dStr(x)]) ok++; }
+  return {cur, longest, pct: days ? Math.round(ok / days * 100) : 0, today: !!done[today()]};
+}
+function renderHabits() {
+  if (!$('#hbList')) return;
+  const act = habits.filter(h => !h.archived);
+  const doneToday = act.filter(h => habitStats(h).today).length;
+  const pct = act.length ? Math.round(doneToday / act.length * 100) : 0;
+  $('#hbPct').textContent = pct + '%';
+  $('#hbSub').textContent = `${doneToday} / ${act.length} aaj poore`;
+  $('#hbBar').style.width = pct + '%';
+  $$('[data-hv]').forEach(b => b.classList.toggle('on', b.dataset.hv === hbView));
+  $('#hbCats').innerHTML = HAB_CATS.map(c => `<button class="chip mini ${hbFilter === c ? 'on' : ''}" data-hc="${c}">${c}</button>`).join('');
+  let list = hbView === 'arch' ? habits.filter(h => h.archived) : act;
+  if (hbFilter) list = list.filter(h => h.cat === hbFilter);
+  $('#hbList').innerHTML = list.length ? list.map(h => {
+    const st = habitStats(h);
+    const freq = h.freq === 'daily' ? 'Roz' : h.freq === 'weekly' ? 'Hafte mein' : 'Mahine mein';
+    return `<div class="list-item">
+      <div class="row">
+        <div class="row" style="justify-content:flex-start;gap:12px;min-width:0">
+          <button class="hb-check ${st.today ? 'on' : ''}" data-hcheck="${h.id}" aria-label="Aaj poora kiya">${ico('check')}</button>
+          <div style="min-width:0"><b>${esc(h.name)}</b>
+            <div class="label" style="color:${h.color}">${h.cat} · ${freq} · ${h.prio}</div>
+            <div class="label">Streak ${st.cur} · Best ${st.longest} · ${st.pct}% (30 din)</div></div>
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">
+        <button class="chip" data-hedit="${h.id}">${ico('edit')} Edit</button>
+        <button class="chip" data-harch="${h.id}">${h.archived ? 'Restore' : 'Archive'}</button>
+      </div>
+    </div>`;
+  }).join('') : `<div class="list-item hint">${hbView === 'arch' ? 'Archive khali hai' : 'Abhi koi habit nahi. + dabakar banayein.'}</div>`;
+  renderDays();
+}
+let hbMonOff = 0;
+function renderDays() {
+  const el = $('#hbDays'); if (!el) return;
+  const act = habits.filter(h => !h.archived), t = today();
+  const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + hbMonOff);
+  const y = base.getFullYear(), mo = base.getMonth();
+  const n = new Date(y, mo + 1, 0).getDate();
+  let ok = 0, html = '';
+  for (let d = 1; d <= n; d++) {
+    const k = dStr(new Date(y, mo, d));
+    const req = act.filter(h => h.start <= k);
+    const on = req.length > 0 && req.every(h => (h.done || {})[k]);
+    if (on) ok++;
+    html += `<div class="hb-cell ${on ? 'on' : ''} ${k === t ? 'today' : ''}" title="${k}">${on ? ico('check') : ''}</div>`;
+  }
+  el.innerHTML = html;
+  $('#hbMonLbl').textContent = base.toLocaleDateString('en-IN', {month: 'long', year: 'numeric'});
+  $('#hbDaysSum').textContent = `${ok} / ${n} din poore`;
+  $('#hbNext').disabled = hbMonOff >= 0;
+  $('#hbNext').style.opacity = hbMonOff >= 0 ? '.35' : '1';
+}
+function openHb(h) {
+  hbEditId = h ? h.id : null;
+  $('#hbTitleH').textContent = h ? 'Habit edit karein' : 'Nayi habit';
+  $('#hbName').value = h ? h.name : '';
+  $('#hbCat').value = h ? h.cat : 'Health';
+  $('#hbPrio').value = h ? h.prio : 'Medium';
+  $('#hbFreq').value = h ? h.freq : 'daily';
+  $('#hbRem').value = h ? (h.rem || '') : '';
+  hbColor = h ? h.color : '#F2601F';
+  $('#hbDel').style.display = h ? '' : 'none';
+  colorRow($('#hbColSw'), () => hbColor, hex => { hbColor = hex; });
+  openSh('sh-hb');
+}
+function saveHb() {
+  const name = $('#hbName').value.trim();
+  if (!name) return toast('Habit ka naam likhein');
+  const data = {name, cat: $('#hbCat').value, prio: $('#hbPrio').value, freq: $('#hbFreq').value, rem: $('#hbRem').value, color: hbColor};
+  if (hbEditId) Object.assign(habits.find(x => x.id == hbEditId) || {}, data);
+  else habits.push({id: Date.now(), start: today(), done: {}, archived: false, ...data});
+  hbEditId = null; closeAll(); renderHabits(); save(); toast('Habit save ho gayi');
+}
+function delHb() {
+  if (!hbEditId) return;
+  const id = hbEditId;
+  askConfirm('Ye habit delete karein? Iski history bhi hat jayegi.', 'Delete', () => {
+    habits = habits.filter(x => x.id != id);
+    hbEditId = null; closeAll(); renderHabits(); save(); toast('Habit delete ho gayi');
+  });
+}
+function habitReminders(hmNow, dk) {
+  for (const h of habits) {
+    if (h.archived || !h.rem || h.rem !== hmNow || (h.done || {})[dk]) continue;
+    const key = 'hb' + h.id + dk;
+    if (!fired[key]) { fired[key] = true; toast('Habit: ' + h.name); }
+  }
+}
+
+/* ---------- fitness ---------- */
+function renderFitness() {
+  if (!$('#fAge')) return;
+  $('#fAge').value = S.age; $('#fWt').value = S.weight; $('#fHt').value = S.height;
+  const bmi = S.weight / Math.pow(S.height / 100, 2);
+  const cat = bmi < 18.5 ? 'kam wazan' : bmi < 25 ? 'normal' : bmi < 30 ? 'zyada' : 'bahut zyada';
+  $('#fBmi').textContent = `BMI ${bmi.toFixed(1)} · ${cat}`;
+  $('#fStep').textContent = `Step length ~ ${(S.height * 0.415).toFixed(0)} cm (height se estimate)`;
+  $('#wkLog').innerHTML = workouts.slice(0, 10).map(w => `<div class="list-item row"><div><b>${esc(w.label)}</b><div class="label">${w.date} · ${Math.round(w.mins)} min</div></div><span class="tag">${Math.round(w.kcal)} kcal</span></div>`).join('') || '<div class="list-item hint">Abhi koi workout nahi</div>';
+  const wk = []; for (let i = 0; i < 7; i++) wk.push(dStr(addDays(new Date(), -i)));
+  const wsum = workouts.filter(w => wk.includes(w.date)).reduce((a, w) => a + w.kcal, 0);
+  const ssum = [todayRec(), ...history.filter(h => wk.includes(h.date))].reduce((a, r) => a + (r.kcal || 0), 0);
+  $('#wkWeek').innerHTML = `Workout <b>${Math.round(wsum)} kcal</b> · Steps se <b>${Math.round(ssum)} kcal</b> · Total <b>${Math.round(wsum + ssum)} kcal</b>`;
+  updateWorkoutInfo();
+}
+function updateWorkoutInfo() {
+  if (!$('#wkBtn')) return;
+  $('#wkBtn').textContent = wkActive ? 'Workout khatam karein' : 'Workout shuru karein';
+  $('#wkBtn').className = 'btn ' + (wkActive ? 'ghost' : 'accent');
+  $('#wkInfo').textContent = wkActive ? `${wkActive.label} chal raha hai · ${fmtDur((Date.now() - wkActive.start) / 1000)}` : '';
+}
+
+/* ---------- theme & preferences ---------- */
+function applyTheme() {
+  const dark = S.theme === 'dark' || (S.theme === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#thL').classList.toggle('on', S.theme === 'light');
+  $('#thD').classList.toggle('on', S.theme === 'dark');
+  $('#thS').classList.toggle('on', S.theme === 'system');
+}
+function applyPrefs() {
+  applyTheme();
+  document.documentElement.style.setProperty('--accent', S.accent);
+  const c = $('#clock'); c.style.fontFamily = S.cFont; c.style.fontSize = S.cSize + 'px';
+  $('#cSize').value = S.cSize; $('#cFont').value = S.cFont;
+  colorRow($('#accSw'), () => S.accent, hex => { S.accent = hex; document.documentElement.style.setProperty('--accent', hex); });
+}
+
+/* ================= v5 wiring ================= */
+$$('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab === 'health' ? 'walk' : b.dataset.tab));
+$$('[data-go]').forEach(b => b.onclick = () => switchTab(b.dataset.go));
+$('#menuSet').onclick = e => { const b = e.target.closest('[data-open]'); if (b) openSh(b.dataset.open); };
+$('#calPrev').onclick = () => { calCur.setMonth(calCur.getMonth() - 1); renderCalendar(); };
+$('#calNext').onclick = () => { calCur.setMonth(calCur.getMonth() + 1); renderCalendar(); };
+$('#calToday').onclick = () => { calCur = new Date(); calCur.setDate(1); calSel = today(); renderCalendar(); };
+$('#calGrid').onclick = e => { const b = e.target.closest('[data-day]'); if (!b) return; calSel = b.dataset.day; renderCalendar(); };
+$$('[data-cv]').forEach(b => b.onclick = () => { calView = b.dataset.cv; $$('[data-cv]').forEach(x => x.classList.toggle('on', x === b)); renderCalList(); });
+$('#calSearch').oninput = renderCalList;
+$('#calAdd').onclick = () => openEv(null, calSel);
+const evClick = e => { const r = e.target.closest('[data-ev]'); if (!r) return; const ev = events.find(x => x.id == r.dataset.ev); if (ev) openEv(ev, r.dataset.evk); };
+$('#calEvents').onclick = evClick; $('#calUpcoming').onclick = evClick;
+$('#evSave').onclick = saveEv; $('#evDel').onclick = delEv;
+$('#hbAdd').onclick = () => openHb(null);
+$('#hbSave').onclick = saveHb; $('#hbDel').onclick = delHb;
+$('#hbCats').onclick = e => { const b = e.target.closest('[data-hc]'); if (!b) return; hbFilter = hbFilter === b.dataset.hc ? null : b.dataset.hc; renderHabits(); };
+$$('[data-hv]').forEach(b => b.onclick = () => { hbView = b.dataset.hv; renderHabits(); });
+$('#hbList').onclick = e => {
+  const c = e.target.closest('[data-hcheck]'), ed = e.target.closest('[data-hedit]'), ar = e.target.closest('[data-harch]');
+  if (c) {
+    const h = habits.find(x => x.id == c.dataset.hcheck); const k = today();
+    h.done = h.done || {};
+    if (h.done[k]) delete h.done[k]; else h.done[k] = true;
+    const st = habitStats(h);
+    if (h.done[k] && st.cur > 0 && st.cur % 7 === 0) toast(`${st.cur} din ki streak!`);
+    renderHabits(); save();
+  }
+  if (ed) { const h = habits.find(x => x.id == ed.dataset.hedit); if (h) openHb(h); }
+  if (ar) { const h = habits.find(x => x.id == ar.dataset.harch); if (h) { h.archived = !h.archived; renderHabits(); save(); } }
+};
+$('#wkBtn').onclick = () => {
+  if (wkActive) {
+    const mins = (Date.now() - wkActive.start) / 60000;
+    workouts.unshift({date: today(), label: wkActive.label, type: wkActive.type, mins, kcal: wkActive.met * S.weight * mins / 60});
+    wkActive = null; renderFitness(); save(); toast('Workout save ho gaya');
+    return;
+  }
+  const type = $('#wkType').value;
+  const label = type === 'custom' ? ($('#wkCustom').value.trim() || 'Custom workout') : {walking:'Walking', running:'Running', cycling:'Cycling'}[type];
+  wkActive = {type, label, met: MET[type], start: Date.now()};
+  renderFitness(); save(); toast('Workout chalu');
+};
+$('#fAge').onchange = e => { S.age = +e.target.value || 25; save(); };
+$('#fWt').onchange = e => { S.weight = +e.target.value || 65; $('#sWeight').value = S.weight; renderFitness(); renderWalk(); save(); };
+$('#fHt').onchange = e => { S.height = +e.target.value || 170; $('#sHeight').value = S.height; renderFitness(); renderWalk(); save(); };
+$('#thL').onclick = () => { S.theme = 'light'; applyTheme(); save(); };
+$('#thD').onclick = () => { S.theme = 'dark'; applyTheme(); save(); };
+$('#thS').onclick = () => { S.theme = 'system'; applyTheme(); save(); };
+$('#theme').onclick = () => { S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save(); };
+$('#cSize').oninput = e => { S.cSize = +e.target.value; const c = $('#clock'); c.style.fontSize = S.cSize + 'px'; save(); };
+$('#cFont').onchange = e => { S.cFont = e.target.value; $('#clock').style.fontFamily = S.cFont; save(); };
+function wipeEverything() {
+  wiping = true;
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  memCopy = null;
+  location.reload();
+}
+$('#resetDef').onclick = () => askConfirm('Default settings par reset karein? History, habits, events, workouts aur sab settings hamesha ke liye delete honge.', 'Reset', wipeEverything);
+$('#clearAll').onclick = () => askConfirm('Saara app data (history, habits, events, workouts, settings) hamesha ke liye delete hoga.', 'Clear', wipeEverything);
+$('#wkCustom').oninput = () => {};
+
+/* ===== v7: in-app colour editor ===== */
+let colTarget = null, colCur = '#F2601F';
+function setColor(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  $('#colR').value = (n >> 16) & 255; $('#colG').value = (n >> 8) & 255; $('#colB').value = n & 255;
+  syncCol();
+}
+function syncCol() {
+  const r = +$('#colR').value, g = +$('#colG').value, b = +$('#colB').value;
+  colCur = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  $('#colHex').value = colCur; $('#colPrev').style.background = colCur;
+  $('#colRv').textContent = r; $('#colGv').textContent = g; $('#colBv').textContent = b;
+  paintRanges();
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('[data-custom]'); if (!c) return;
+  colTarget = c.closest('.swatches');
+  setColor(colTarget && colTarget._cur ? colTarget._cur : '#F2601F');
+  $('#colOv').classList.add('show');
+});
+['#colR', '#colG', '#colB'].forEach(id => $(id).oninput = syncCol);
+$('#colHex').oninput = e => { const v = e.target.value.trim(); if (/^#?[0-9a-f]{6}$/i.test(v)) setColor(v[0] === '#' ? v : '#' + v); };
+$('#colApply').onclick = () => {
+  if (colTarget && colTarget._pick) colTarget._pick(colCur);
+  $('#colOv').classList.remove('show');
+};
+$('#colClose').onclick = () => $('#colOv').classList.remove('show');
+$('#colOv').onclick = e => { if (e.target.id === 'colOv') $('#colOv').classList.remove('show'); };
+
+
+
+/* ===== v11: in-app confirmation (replaces browser confirm) ===== */
+function askConfirm(msg, okText, onOk) {
+  $('#cfMsg').textContent = lang === 'en' ? i18nText(msg) : msg;
+  $('#cfOk').textContent = lang === 'en' ? (I18N_EN[okText] || okText) : okText;
+  $('#cfOk').onclick = () => { $('#cfOv').classList.remove('show'); onOk(); };
+  $('#cfNo').onclick = () => $('#cfOv').classList.remove('show');
+  $('#cfOv').classList.add('show');
+}
+
+/* ===== v12: language (Hinglish / English) ===== */
+var lang = 'hi';
+const I18N_EN = {"din poore":"days done","+ Naya alarm": "+ New alarm", "1 baar aur": "1 more time", "1 din pehle": "1 day before", "1 ghanta pehle": "1 hour before", "1 ghante se koi step nahi. 5 minute ki walk par chalein.": "No steps for 1 hour. Take a 5-minute walk.", "15 min pehle": "15 min before", "20 steps chalein": "Walk 20 steps", "3 baar aur": "3 more times", "30 min pehle": "30 min before", "5 min pehle": "5 min before", "Add": "Add", "Agla mahina": "Next month", "Band karein": "Stop", "Band karein tak": "until stopped", "Band karne ka tarika": "How to dismiss", "Battery saver": "Battery saver", "City search (jaise Lon, Tok)": "City search (e.g. Lon, Tok)", "Custom minute": "Custom minutes", "Event search karein": "Search events", "Full screen clock": "Full-screen clock", "Habit add": "Add habit", "Hydration": "Hydration", "Jaise: 8 glass paani": "e.g. Drink 8 glasses of water", "Jaise: Doctor appointment": "e.g. Doctor appointment", "Jaise: Gym": "e.g. Gym", "Jaise: Medicine lo": "e.g. Take medicine", "Jaise: Mujhe call karein": "e.g. Please call me", "Jaise: Yoga": "e.g. Yoga", "Motion": "Motion", "Night mode": "Night mode", "Optional": "Optional", "Phone sensor": "Phone sensor", "Pichla mahina": "Previous month", "Step counter on off": "Step counter on/off", "Theme badlein": "Change theme", "Voice": "Voice", "Watch": "Watch", "Aage ke events": "Upcoming events", "Aaj": "Today", "Aaj ka progress": "Today's progress", "Aaj ke steps reset": "Reset today's steps", "Aaj reset karne se purana history nahi hatega. Din badalne par count apne aap 0 se shuru hota hai.": "Resetting today does not delete past history. The count starts from 0 automatically on a new day.", "Abhi": "Now", "Accent colour": "Accent colour", "Active": "Active", "Activity history": "Activity history", "Alarm": "Alarm", "Alarm history": "Alarm history", "Alarms (har alarm ki tune alag)": "Alarms (each alarm has its own tune)", "Analog": "Analog", "Anniversary": "Anniversary", "Appearance": "Appearance", "Backup export (JSON)": "Export backup (JSON)", "Bedtime & sleep": "Bedtime & sleep", "Bolein": "Speak", "Breathing exercise": "Breathing exercise", "Chhupayein": "Hide", "Colour": "Colour", "Custom din": "Custom days", "Custom naam": "Custom name", "Custom timer (1 second se 24 ghante)": "Custom timer (1 second to 24 hours)", "DST apne aap time zone rules se handle hota hai.": "DST is handled automatically using time zone rules.", "Daily step goal": "Daily step goal", "Default (settings)": "Default (from settings)", "Default settings reset": "Reset to default settings", "Default widget style": "Default widget style", "Demo +100 steps": "Demo +100 steps", "Dikhayein": "Show", "Din": "Day", "Dono buttons sab data saaf karke app ko fresh install jaisa kar dete hain. Koi history nahi bachegi.": "Both buttons erase all data and restore the app to a fresh install. No history will be kept.", "Ek baar": "Once", "Focus (Pomodoro)": "Focus (Pomodoro)", "Focus shuru": "Start focus", "GPS route: band": "GPS route: off", "Ghante (0-24)": "Hours (0-24)", "Hafta": "Week", "Hafte mein": "Weekly", "Har din": "Daily", "Har kitne min par": "Every how many min", "Har widget ki settings alag rehti hain (jaise ek white aur ek black). Ye preview designer hai. Home screen par lagne wala widget native app mein banega.": "Each widget keeps its own settings (for example, one white and one black). This is a preview designer. The home-screen widget will be built in the native app.", "History reset": "Reset history", "Hydration reminder": "Hydration reminder", "Internet se live data aayega (Open-Meteo, bina API key).": "Live data comes from the internet (Open-Meteo, no API key needed).", "Jaise: \"timer 5 minute\", \"alarm 7 am\", \"stopwatch start\"": "e.g. \"timer 5 minute\", \"alarm 7 am\", \"stopwatch start\"", "Kaam 25 min": "Work 25 min", "Kaam 50 min": "Work 50 min", "Kaam khatam hone par 5 min ki break reminder aata hai.": "A 5-minute break reminder appears when work ends.", "Lagatar": "Continuous", "Last result share karein": "Share last result", "Mahina": "Month", "Mahine mein": "Monthly", "Math sawal": "Math question", "Mausam dekhein": "Check weather", "Meri audio file": "My audio file", "Minute (0-59)": "Minutes (0-59)", "Naam": "Name", "Naya alarm": "New alarm", "Naya event": "New event", "Naya widget": "New widget", "Nayi habit": "New habit", "Night mode (screen dim)": "Night mode (dim screen)", "Notifications allow karein": "Allow notifications", "Pakka hai?": "Are you sure?", "Phone hilaayein": "Shake phone", "Phone restart simulate": "Simulate phone restart", "Phone silent ya DND par ho to alarm ki awaaz nahi aayegi. Volume aur DND check karein.": "If the phone is on silent or DND, the alarm sound will not play. Check the volume and DND.", "Pichle 30 din": "Last 30 days", "Pocket ya haath mein bhi steps ginta hai": "Counts steps even in pocket or hand", "Poora din": "All day", "Presets (min)": "Presets (min)", "Reminder jodein": "Add reminder", "Reminder ke time par alert aata hai. Google Calendar sync sirf native app mein.": "An alert appears at the reminder time. Google Calendar sync is only in the native app.", "Reminder nahi": "No reminder", "Repeat nahi": "No repeat", "Repeat timer": "Repeat timer", "Roz": "Daily", "Ruka hua": "Idle", "Saal mein": "Yearly", "Second (0-59)": "Seconds (0-59)", "Sensor permissions (alag-alag)": "Sensor permissions (separate)", "Shuru karein": "Start", "Shuru karne par guide dikhega": "The guide will show when you start", "Silent mode warning": "Silent mode warning", "Simulation. Off par phone sensor takeover karta hai": "Simulation. When off, the phone sensor takes over", "Sirf button": "Button only", "Smart wake-up window": "Smart wake-up window", "Smartwatch pehni hai": "Wearing smartwatch", "Smartwatch, Health Connect (heart rate, SpO₂) aur Wear OS sirf native Android app mein possible hain.": "Smartwatch, Health Connect (heart rate, SpO₂) and Wear OS are only possible in the native Android app.", "Sone chala": "Went to sleep", "Sone ka time": "Bedtime", "Sound chalayein": "Play sound", "Specific date (ek baar)": "Specific date (once)", "Step tracking shuru karein": "Start step tracking", "Stop & save": "Stop & save", "Sunein": "Listen", "Swagat hai! Setup karein": "Welcome! Set up", "Timer ki default tune": "Default timer tune", "Timer shuru": "Start timer", "Turant": "Instant", "Umar": "Age", "Uth gaya": "Woke up", "Uthne ka time": "Wake-up time", "Wake-up alarm banayein": "Create wake-up alarm", "Water Drinking": "Drinking water", "Widgets (customization)": "Widgets (customization)", "Widgets ka design \"More\" tab mein banayein. Asli home-screen widget sirf native Android app mein lagega.": "Design widgets in the Widgets tab. A real home-screen widget will be added in the native Android app.", "Workout shuru karein": "Start workout", "Ye boxes apne aap tick hote hain, jab aap ki saari active habits us din poori hoti hain. Inhe edit nahi kiya ja sakta.": "These boxes tick automatically when all your active habits are done that day. They cannot be edited.", "Ye settings baad mein badal sakte hain.": "You can change these settings later.", "Chal rahe ho": "Walking", "Daud rahe ho": "Running", "Tracking band": "Tracking off", "Koi alarm chalu nahi": "No alarm is on", "Wind-down chal raha hai: screen kam karein": "Wind-down in progress: dim the screen", "Pause": "Pause", "Off": "Off", "On": "On", "Band": "Off", "Daily goal poora hua!": "Daily goal reached!", "Aaj ke steps 0 par reset. History safe hai.": "Today's steps reset to 0. History is safe.", "Activity history delete ho gayi": "Activity history deleted", "Agla alarm skip hua": "Next alarm skipped", "Alarm history clear": "Alarm history cleared", "Alarm miss ho gaya (auto-stop)": "Alarm missed (auto-stopped)", "Audio is browser mein support nahi": "Audio is not supported in this browser", "Audio play nahi hua. Dobara try karein.": "Audio did not play. Try again.", "Auto-stop ho gaya": "Auto-stopped", "Backup file bana": "Backup file created", "Command samajh nahi aayi": "Command not understood", "Copy ho gaya": "Copied", "Custom timer tune ke liye audio file dobara chunein": "Choose the audio file again for the custom timer tune", "Custom tune ke liye audio file chunein": "Choose an audio file for the custom tune", "Daily wake-up alarm bana diya": "Daily wake-up alarm created", "End time start se pehle nahi ho sakta": "End time cannot be before start", "Event delete ho gaya": "Event deleted", "Event ka title likhein": "Enter an event title", "Event save ho gaya": "Event saved", "GPS is browser mein nahi hai": "GPS is not available in this browser", "GPS permission nahi mili. Steps se distance dikhai ja rahi hai.": "GPS permission denied. Showing distance from steps.", "GPS permission off hai (Settings)": "GPS permission is off (Settings)", "Good night. Neend ka timer chal gaya.": "Good night. Sleep timer started.", "Habit delete ho gayi": "Habit deleted", "Habit ka naam likhein": "Enter a habit name", "Habit save ho gayi": "Habit saved", "Image 400 KB se chhoti rakhein": "Keep the image under 400 KB", "Is timer ki tune badli": "This timer's tune changed", "Kam se kam ek din chunein": "Choose at least one day", "Motion permission off hai (Settings)": "Motion permission is off (Settings)", "Paani piyein": "Drink water", "Pehle \"Sone chala\" dabayein": "Tap \"Went to sleep\" first", "Pehle Step counter ON karein": "Turn on the step counter first", "Pehle audio file chunein": "Choose an audio file first", "Pehle result save karein": "Save a result first", "Pehle start karein": "Start first", "Pehle stop karein": "Stop first", "Result save ho gaya": "Result saved", "Saara activity history delete karein? Ye wapas nahi hoga.": "Delete all activity history? This cannot be undone.", "Saara app data (history, habits, events, workouts, settings) hamesha ke liye delete hoga.": "All app data (history, habits, events, workouts, settings) will be deleted permanently.", "Saved results clear": "Saved results cleared", "Session ke pehle GPS chunein": "Choose GPS before the session", "Session save ho gaya": "Session saved", "Sleep sound chal raha hai": "Sleep sound is playing", "Sone ka time aa raha hai. Screen band karein.": "Bedtime is coming. Turn off the screen.", "Step tracking 0 se shuru hui": "Step tracking started from 0", "Stopwatch chal gaya": "Stopwatch started", "Time aur text dono likhein": "Enter both time and text", "Timer chalu ho gaya": "Timer started", "Timer dobara shuru hua": "Timer restarted", "Tracking band. Naye steps record nahi honge.": "Tracking off. New steps will not be recorded.", "Tracking chalu. Pehle ka data safe hai.": "Tracking on. Earlier data is safe.", "Voice permission off hai (Settings)": "Voice permission is off (Settings)", "Weather permission off hai (Settings)": "Weather permission is off (Settings)", "Widget copy ho gaya": "Widget copied", "Workout chalu": "Workout started", "Workout save ho gaya": "Workout saved", "Ye city list mein nahi hai": "This city is not in the list", "Ye event delete karein?": "Delete this event?", "Ye habit delete karein? Iski history bhi hat jayegi.": "Delete this habit? Its history will also be removed.", "Default settings par reset karein? History, habits, events, workouts aur sab settings hamesha ke liye delete honge.": "Reset to default settings? History, habits, events, workouts and all settings will be permanently deleted.", "Phone restart: counter 0 se, aaj ke": "Phone restart: counter back to 0, today's", "min ka timer": "min timer", "din ki streak!": "day streak!", "min mein": "min before", "Agla alarm": "Next alarm", "Wind-down": "Wind-down", "ghante ki neend": "hours of sleep", "OFF · naye steps record nahi honge (purana data safe hai)": "OFF · new steps are not recorded (older data is safe)", "ON · aaj": "ON · today", "Din · ": "Day · ", "Raat · ": "Night · ", "Raat": "Night", "aapke time se": "from your time", "Neend:": "Sleep:", "Health Connect": "Health Connect"};
+const I18N_KEYS = Object.keys(I18N_EN).filter(k => k.length >= 6).sort((a, b) => b.length - a.length);
+function i18nText(v) {
+  const t = v.trim();
+  if (I18N_EN[t] !== undefined) return v.replace(t, I18N_EN[t]);
+  let out = v;
+  for (const k of I18N_KEYS) if (out.includes(k)) out = out.split(k).join(I18N_EN[k]);
+  return out;
+}
+const I18N_NODE = new WeakMap();
+function i18nNode(n) {
+  const cur = n.nodeValue; if (!cur) return;
+  const rec = I18N_NODE.get(n);
+  const base = rec && cur === rec.en ? rec.orig : cur;
+  const nv = lang === 'en' ? i18nText(base) : base;
+  I18N_NODE.set(n, {orig: base, en: nv});
+  if (nv !== cur) n.nodeValue = nv;
+}
+function i18nEl(el) {
+  el.__i18n = el.__i18n || {};
+  for (const a of ['placeholder', 'aria-label', 'title']) {
+    if (!el.hasAttribute(a)) continue;
+    const cur = el.getAttribute(a), rec = el.__i18n[a];
+    const base = rec && cur === rec.en ? rec.orig : cur;
+    const nv = lang === 'en' ? (I18N_EN[base.trim()] !== undefined ? I18N_EN[base.trim()] : base) : base;
+    el.__i18n[a] = {orig: base, en: nv};
+    if (nv !== cur) el.setAttribute(a, nv);
+  }
+}
+function i18nRoot(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let n; while ((n = w.nextNode())) { if (n.nodeType === 3) i18nNode(n); else i18nEl(n); }
+}
+const i18nObs = new MutationObserver(muts => {
+  if (lang !== 'en') return;
+  for (const m of muts) {
+    if (m.type === 'characterData') i18nNode(m.target);
+    m.addedNodes.forEach(n => { if (n.nodeType === 3) i18nNode(n); else if (n.nodeType === 1) i18nRoot(n); });
+  }
+});
+function applyLang() {
+  $('#lgHi').classList.toggle('on', lang === 'hi');
+  $('#lgEn').classList.toggle('on', lang === 'en');
+  document.documentElement.lang = lang;
+  i18nRoot($('#phone'));
+}
+function setLang(l) { lang = l; S.lang = l; applyLang(); save(); }
+$('#lgHi').onclick = () => setLang('hi');
+$('#lgEn').onclick = () => setLang('en');
+
+/* ===== v13: month navigation for the habit grid ===== */
+$('#hbPrev').onclick = () => { hbMonOff--; renderDays(); };

@@ -1,0 +1,169 @@
+  <div class="menu" id="menuSet"><button data-open="sh-set"><span class="ic"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg></span><span>Preferences<small>Format, weight, timer tune, privacy</small></span><span class="chev"><svg class="ico" aria-hidden="true" style="transform:rotate(-90deg)"><use href="#i-chev"/></svg></span></button></div>
+  <div class="sect">Data</div>
+  <div class="card">
+    <button class="btn ghost" id="resetDef">Default settings reset</button>
+    <button class="btn ghost" id="clearAll" style="margin-top:10px;color:var(--accent)">Clear app data</button>
+    <p class="hint">Dono buttons sab data saaf karke app ko fresh install jaisa kar dete hain. Koi history nahi bachegi.</p>
+  </div>
+</section>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="clock"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg></span>Clock</button>
+    <button class="tab" data-tab="calendar"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg></span>Calendar</button>
+    <button class="tab" data-tab="health"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-health"/></svg></span>Health</button>
+    <button class="tab" data-tab="habits"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-habit"/></svg></span>Habits</button>
+    <button class="tab" data-tab="widgets"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-widgets"/></svg></span>Widgets</button>
+    <button class="tab" data-tab="settings"><span class="ti"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg></span>Settings</button>
+  </nav>
+
+  <!-- Alarm form -->
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet"><div class="grab"></div>
+    <div class="row" style="margin-bottom:14px"><h2 id="alarmTitle" style="margin:0;font-size:22px">Naya alarm</h2><button class="iconbtn" id="closeSheet" aria-label="Band karein"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <label class="label">Time<input type="time" class="inp" id="aTime" value="07:00"></label>
+    <label class="label" style="display:block;margin-top:12px">Label<input class="inp" id="aLabel" placeholder="Jaise: Gym"></label>
+    <label class="label" style="display:block;margin-top:12px">Repeat
+      <select id="aRepeat" class="inp"><option value="custom">Custom din</option><option value="daily">Har din</option><option value="date">Specific date (ek baar)</option></select>
+    </label>
+    <div id="aDaysRow" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
+    <label class="label" id="aDateRow" style="display:none;margin-top:12px">Date<input type="date" class="inp" id="aDate"></label>
+    <div class="grid2" style="margin-top:12px">
+      <label class="label">Tune<select id="aTone" class="inp"><option value="chime">Chime</option><option value="beep">Beep</option><option value="pulse">Pulse</option><option value="rise">Rising</option><option value="custom">Meri audio file</option></select></label>
+      <label class="label">Preview<button class="btn ghost" id="aPrev" style="margin-top:0">Sunein</button></label>
+    </div>
+    <input type="file" accept="audio/*" id="aFile" style="display:none;margin-top:8px;width:100%">
+    <div class="grid2" style="margin-top:12px">
+      <label class="label">Volume<input type="range" min="10" max="100" value="40" id="aVol" style="width:100%"></label>
+      <label class="label">Volume fade-in<select id="aFade" class="inp"><option value="0">Turant</option><option value="15">15 sec</option><option value="30" selected>30 sec</option><option value="60">1 min</option></select></label>
+      <label class="label">Vibration<select id="aVib" class="inp"><option value="1">On</option><option value="0">Off</option></select></label>
+      <label class="label">Vibration pattern<select id="aVibPat" class="inp"><option value="short">Short</option><option value="long">Long</option><option value="pulse">Pulse</option><option value="heart">Heartbeat</option></select></label>
+      <label class="label">Snooze<select id="aSnooze" class="inp"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option></select></label>
+      <label class="label">Auto-stop<select id="aAuto" class="inp"><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option></select></label>
+      <label class="label">Smart wake-up window<select id="aSmart" class="inp"><option value="0">Band</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option></select></label>
+    </div>
+    <label class="label" style="display:block;margin-top:12px">Band karne ka tarika
+      <select id="aChal" class="inp"><option value="none">Sirf button</option><option value="math">Math sawal</option><option value="shake">Phone hilaayein</option><option value="walk">20 steps chalein</option></select>
+    </label>
+    <button class="btn accent" id="saveAlarm" style="margin-top:18px">Save</button>
+  </div>
+
+  <div class="sheet" id="sh-set"><div class="grab"></div><div class="sh-head"><h2>Settings, timer tune &amp; privacy</h2><button class="iconbtn" data-close aria-label="Band karein"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+        
+        <div class="grid2">
+          <label class="label">Time format<select id="sFmt" class="inp"><option value="12">12 hour</option><option value="24">24 hour</option></select></label>
+          <label class="label">Seconds<select id="sSec" class="inp"><option value="on">Dikhayein</option><option value="off">Chhupayein</option></select></label>
+          <label class="label">Weight (kg)<input type="number" class="inp" id="sWeight" value="65"></label>
+          <label class="label">Height (cm)<input type="number" class="inp" id="sHeight" value="170"></label>
+          <label class="label">Daily step goal<input type="number" class="inp" id="sGoal" value="8000"></label>
+          <label class="label">Emergency message<input class="inp" id="sEmerg" placeholder="Jaise: Mujhe call karein"></label>
+        </div>
+        <div class="label" style="margin:14px 0 4px">Timer ki default tune</div>
+        <div class="grid2">
+          <label class="label">Tune<select id="sTT" class="inp"><option value="chime">Chime</option><option value="beep">Beep</option><option value="pulse">Pulse</option><option value="rise">Rising</option></select></label>
+          <label class="label">Vibration<select id="sTV" class="inp"><option value="1">On</option><option value="0">Off</option></select></label>
+          <label class="label">Volume<input type="range" min="10" max="100" value="50" id="sTVol" style="width:100%"></label>
+          <label class="label">Sound duration<select id="sTD" class="inp"><option value="10">10 sec</option><option value="30">30 sec</option><option value="60">1 min</option><option value="0">Band karein tak</option></select></label>
+        </div>
+        <div class="row" style="margin-top:12px"><span>Battery saver</span><button class="sw" id="sSaver" role="switch" aria-pressed="false" aria-label="Battery saver"></button></div>
+        <div class="label" style="margin:12px 0 4px">Sensor permissions (alag-alag)</div>
+        <div class="row"><span>Motion / steps</span><button class="sw" id="pMotion" role="switch" aria-pressed="true" aria-label="Motion"></button></div>
+        <div class="row" style="margin-top:8px"><span>GPS route</span><button class="sw" id="pGps" role="switch" aria-pressed="true" aria-label="GPS"></button></div>
+        <div class="row" style="margin-top:8px"><span>Weather</span><button class="sw" id="pWx" role="switch" aria-pressed="true" aria-label="Weather"></button></div>
+        <div class="row" style="margin-top:8px"><span>Voice</span><button class="sw" id="pVoice" role="switch" aria-pressed="true" aria-label="Voice"></button></div>
+        <button class="btn ghost" id="backup" style="margin-top:14px">Backup export (JSON)</button>
+        <p class="hint">Smartwatch, Health Connect (heart rate, SpO₂) aur Wear OS sirf native Android app mein possible hain.</p>
+      </div>
+  <div class="sheet" id="sh-ev"><div class="grab"></div>
+    <div class="sh-head"><h2 id="evTitleH">Naya event</h2><button class="iconbtn" data-close aria-label="Band karein"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <label class="label">Title<input class="inp" id="evTitle" placeholder="Jaise: Doctor appointment"></label>
+    <div class="grid2" style="margin-top:12px">
+      <label class="label">Date<input type="date" class="inp" id="evDate"></label>
+      <label class="label">Repeat<select id="evRep" class="inp"><option value="none">Ek baar</option><option value="daily">Roz</option><option value="weekly">Hafte mein</option><option value="monthly">Mahine mein</option><option value="yearly">Saal mein</option></select></label>
+      <label class="label">Start<input type="time" class="inp" id="evStart" value="09:00"></label>
+      <label class="label">End<input type="time" class="inp" id="evEnd" value="10:00"></label>
+      <label class="label">Reminder<select id="evRem" class="inp"><option value="0">Abhi</option><option value="5">5 min pehle</option><option value="15">15 min pehle</option><option value="60">1 ghanta pehle</option><option value="1440">1 din pehle</option></select></label>
+      <label class="label">Category<select id="evCat" class="inp"><option>Personal</option><option>Work</option><option>Health</option><option>Study</option><option>Payment</option><option>Birthday</option><option>Anniversary</option><option>Meeting</option></select></label>
+    </div>
+    <div class="row" style="margin-top:12px"><span>Poora din</span><input type="checkbox" id="evAll"></div>
+    <div class="row" style="margin-top:8px"><span>Important</span><input type="checkbox" id="evImp"></div>
+    <label class="label" style="display:block;margin-top:12px">Description<input class="inp" id="evDesc" placeholder="Optional"></label>
+    <div class="field"><span>Colour</span><div class="swatches" id="evColSw"></div></div>
+    <button class="btn accent" id="evSave" style="margin-top:14px">Save</button>
+    <button class="btn ghost" id="evDel" style="margin-top:8px">Delete</button>
+  </div>
+  <div class="sheet" id="sh-hb"><div class="grab"></div>
+    <div class="sh-head"><h2 id="hbTitleH">Nayi habit</h2><button class="iconbtn" data-close aria-label="Band karein"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <label class="label">Naam<input class="inp" id="hbName" placeholder="Jaise: 8 glass paani"></label>
+    <div class="grid2" style="margin-top:12px">
+      <label class="label">Category<select id="hbCat" class="inp"><option>Health</option><option>Fitness</option><option>Study</option><option>Work</option><option>Personal Development</option><option>Sleep</option><option>Meditation</option><option>Water Drinking</option><option>Reading</option><option>Custom</option></select></label>
+      <label class="label">Priority<select id="hbPrio" class="inp"><option>High</option><option selected>Medium</option><option>Low</option></select></label>
+      <label class="label">Frequency<select id="hbFreq" class="inp"><option value="daily">Roz</option><option value="weekly">Hafte mein</option><option value="monthly">Mahine mein</option></select></label>
+      <label class="label">Reminder<input type="time" class="inp" id="hbRem"></label>
+    </div>
+    <div class="field" style="margin-top:14px"><span>Colour</span><div class="swatches" id="hbColSw"></div></div>
+    <button class="btn accent" id="hbSave" style="margin-top:12px">Save</button>
+    <button class="btn ghost" id="hbDel" style="margin-top:8px">Delete</button>
+  </div>
+  <div class="overlay" id="colOv"><div class="ringbox" style="text-align:left">
+    <div class="sh-head"><h2>Custom colour</h2><button class="iconbtn" id="colClose" aria-label="Band karein"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div style="display:flex;justify-content:center;margin:4px 0 16px"><div id="colPrev" style="width:88px;height:88px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line),0 8px 20px rgba(0,0,0,.12)"></div></div>
+    <label class="label">HEX<input class="inp" id="colHex" maxlength="7" placeholder="#F2601F"></label>
+    <label class="label" style="margin-top:12px">Red <span id="colRv">0</span><input type="range" min="0" max="255" id="colR"></label>
+    <label class="label" style="margin-top:10px">Green <span id="colGv">0</span><input type="range" min="0" max="255" id="colG"></label>
+    <label class="label" style="margin-top:10px">Blue <span id="colBv">0</span><input type="range" min="0" max="255" id="colB"></label>
+    <button class="btn accent" id="colApply" style="margin-top:18px">Apply</button>
+  </div></div>
+  <div class="overlay" id="cfOv"><div class="ringbox" style="text-align:left">
+    <h2 style="margin:0 0 8px;font-size:20px;font-weight:800">Pakka hai?</h2>
+    <p class="hint" id="cfMsg" style="font-size:15px;color:var(--ink);margin:0"></p>
+    <div class="row2"><button class="btn ghost" id="cfNo">Cancel</button><button class="btn accent" id="cfOk">Delete</button></div>
+  </div></div>
+  <!-- Setup (first launch only) -->
+  <div class="overlay" id="setup">
+    <div class="ringbox" style="text-align:left">
+      <h2 style="margin:0 0 6px;font-size:22px">Swagat hai! Setup karein</h2>
+      <p class="hint">Ye settings baad mein badal sakte hain.</p>
+      <div class="row" style="margin:12px 0"><span>Step tracking shuru karein</span><input type="checkbox" id="suTrack"></div>
+      <div class="row" style="margin:12px 0"><span>Notifications allow karein</span><input type="checkbox" id="suNotif" checked></div>
+      <label class="label">Default widget style<select id="suStyle" class="inp"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <button class="btn accent" id="suGo" style="margin-top:16px">Shuru karein</button>
+    </div>
+  </div>
+
+  <!-- Full screen clock -->
+  <div class="fs" id="fs"><div class="fsb" id="fsClock">--:--</div></div>
+
+  <!-- Ringing -->
+  <div class="overlay" id="ring">
+    <div class="ringbox">
+      <div class="label" id="ringKicker">Alarm</div>
+      <div id="ringLabel" style="font-size:20px;font-weight:600"></div>
+      <div class="big" id="ringTime"></div>
+      <div class="hint" id="emerg" style="display:none;color:var(--accent)"></div>
+      <div id="chal"></div>
+      <div class="row2">
+        <button class="btn ghost" id="snoozeBtn">Snooze</button>
+        <button class="btn accent" id="dismissBtn" disabled>Band karein</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const pad = n => String(n).padStart(2, '0');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dStr = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => dStr(new Date());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const DAYS = ['Ravi','Som','Mang','Budh','Guru','Shukr','Shani'];
+const DLET = ['Ra','So','Ma','Bu','Gu','Sh','Sa'];
+const TONE_NAME = {def:'Default', chime:'Chime', beep:'Beep', pulse:'Pulse', rise:'Rising', custom:'Meri file'};
+const TONE_NOTES = {chime:[659,880,988], beep:[880], pulse:[520], rise:[392,523,659,784]};
+const CHAL_NAME = {none:'Sirf button', math:'Math', shake:'Hilaayein', walk:'Steps'};
+const TABS = {clock:'Clock', alarm:'Alarm', timer:'Timers', sw:'Stopwatch', walk:'Walk', more:'More'};
