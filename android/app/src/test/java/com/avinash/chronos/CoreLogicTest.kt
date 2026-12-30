@@ -200,4 +200,17 @@ class CoreLogicTest {
         assertEquals(null, CoreLogic.estimatedStepLengthCm(300.0))
     }
 
+    @Test fun stepCadenceMatchesHtmlWalkRunThreshold() {
+        assertEquals("idle", CoreLogic.classifyStepCadence(0))
+        assertEquals("walk", CoreLogic.classifyStepCadence(12))
+        assertEquals("run", CoreLogic.classifyStepCadence(13))
+        assertEquals("run", CoreLogic.classifyStepCadence(20))
+    }
+
+    @Test fun stepCadenceCanUseAnotherWindowLength() {
+        assertEquals("walk", CoreLogic.classifyStepCadence(5, 3))
+        assertEquals("run", CoreLogic.classifyStepCadence(8, 3))
+        assertEquals("idle", CoreLogic.classifyStepCadence(5, 0))
+    }
+
 }
