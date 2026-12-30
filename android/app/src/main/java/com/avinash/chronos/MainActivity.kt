@@ -133,6 +133,7 @@ import com.avinash.chronos.data.HydrationSettings
 import com.avinash.chronos.data.SleepScheduleSettings
 import com.avinash.chronos.sleep.SleepScheduleScheduler
 import com.avinash.chronos.sleep.SleepSoundService
+import com.avinash.chronos.walk.WalkTrackingService
 import com.avinash.chronos.reminders.ReminderScheduler
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
@@ -1321,6 +1322,29 @@ private fun HealthTab(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    var walkSnapshot by remember { mutableStateOf(LocalStore.walkSnapshot(context)) }
+    var walkHistory by remember { mutableStateOf(LocalStore.walkHistory(context)) }
+    val walkPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val locationGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (locationGranted) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, WalkTrackingService::class.java).setAction(WalkTrackingService.ACTION_START)
+            )
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            walkSnapshot = LocalStore.walkSnapshot(context)
+            walkHistory = LocalStore.walkHistory(context)
+            delay(1000L)
+        }
+    }
     val pages = listOf("Steps", "Fitness", "Breathing", "Sleep", "Reminders")
     var workoutType by remember { mutableStateOf("Walking") }
     var workoutMinutes by remember { mutableStateOf("20") }
@@ -1330,6 +1354,81 @@ private fun HealthTab(
         SegmentedTabs(pages, page, accent, onPage)
         when (page) {
             "Steps" -> {
+                CardSurface {
+                    Text("GPS walking session", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (!walkSnapshot.active) "Track distance, steps, duration and estimated calories."
+                        else if (walkSnapshot.paused) "Walking session paused"
+                        else "GPS session active · keep FITCLOCK running in the notification area",
+                        fontSize = 12.sp, color = AppMuted
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("DISTANCE", color = AppMuted, fontSize = 10.sp)
+                            Text(String.format(Locale.getDefault(), "%.2f km", walkSnapshot.distanceMeters / 1000.0), fontSize = 22.sp)
+                        }
+                        Column {
+                            Text("STEPS", color = AppMuted, fontSize = 10.sp)
+                            Text(walkSnapshot.steps.toString(), fontSize = 22.sp)
+                        }
+                        Column {
+                            Text("TIME", color = AppMuted, fontSize = 10.sp)
+                            Text(formatStopwatch(walkSnapshot.elapsedMs), fontSize = 18.sp)
+                        }
+                    }
+                    if (!walkSnapshot.active) {
+                        PrimaryButton("Start walking", accent, onClick = {
+                            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            if (fine || coarse) {
+                                ContextCompat.startForegroundService(context,
+                                    Intent(context, WalkTrackingService::class.java).setAction(WalkTrackingService.ACTION_START))
+                            } else {
+                                walkPermissionLauncher.launch(arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    Manifest.permission.ACTIVITY_RECOGNITION
+                                ))
+                            }
+                        })
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (walkSnapshot.paused) {
+                                PrimaryButton("Resume", accent, modifier = Modifier.weight(1f), onClick = {
+                                    ContextCompat.startForegroundService(context,
+                                        Intent(context, WalkTrackingService::class.java).setAction(WalkTrackingService.ACTION_RESUME))
+                                })
+                            } else {
+                                OutlinedButton(onClick = {
+                                    context.startService(Intent(context, WalkTrackingService::class.java).setAction(WalkTrackingService.ACTION_PAUSE))
+                                }, modifier = Modifier.weight(1f)) { Text("Pause") }
+                            }
+                            OutlinedButton(onClick = {
+                                context.startService(Intent(context, WalkTrackingService::class.java).setAction(WalkTrackingService.ACTION_FINISH))
+                            }, modifier = Modifier.weight(1f)) { Text("Finish") }
+                        }
+                    }
+                    Text("GPS needs location permission. Step count uses the device step detector when available.",
+                        fontSize = 10.sp, color = AppMuted)
+                }
+                if (walkHistory.isNotEmpty()) {
+                    CardSurface {
+                        Text("Walking history", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        walkHistory.take(10).forEach { session ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                                Text(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(java.util.Date(session.startedAtMs)),
+                                    fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                                Text(
+                                    String.format(Locale.getDefault(), "%.2f km · %d steps · %.0f kcal · %s",
+                                        session.distanceMeters / 1000.0, session.steps, session.calories, formatStopwatch(session.elapsedMs)),
+                                    color = AppMuted, fontSize = 11.sp
+                                )
+                            }
+                            Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                        }
+                    }
+                }
+
                 CardSurface {
                     Text("Today's steps", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
