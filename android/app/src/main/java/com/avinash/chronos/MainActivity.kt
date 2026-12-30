@@ -131,6 +131,7 @@ import com.avinash.chronos.data.StopwatchResult
 import com.avinash.chronos.data.ReminderItem
 import com.avinash.chronos.data.HydrationSettings
 import com.avinash.chronos.data.SleepScheduleSettings
+import com.avinash.chronos.data.StepDayRecord
 import com.avinash.chronos.sleep.SleepScheduleScheduler
 import com.avinash.chronos.sleep.SleepSoundService
 import com.avinash.chronos.walk.WalkTrackingService
@@ -169,6 +170,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        LocalStore.archiveStepDayIfNeeded(this)
         LocalStore.events(this).forEach { EventScheduler.schedule(this, it) }
         LocalStore.reminders(this).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(this, it) }
         val hydration = LocalStore.hydrationSettings(this)
@@ -201,6 +203,7 @@ private fun ChronosApp() {
     var hydrationSettings by remember { mutableStateOf(LocalStore.hydrationSettings(context)) }
     var tracking by remember { mutableStateOf(LocalStore.getBoolean(context, "tracking", false)) }
     var stepCount by remember { mutableLongStateOf(LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)) }
+    var stepHistory by remember { mutableStateOf(LocalStore.stepHistory(context)) }
     var defaultTimerTone by remember { mutableStateOf(LocalStore.getString(context, "defaultTimerTone", "chime")) }
     var defaultTimerVibration by remember { mutableStateOf(LocalStore.getBoolean(context, "defaultTimerVibration", true)) }
     var defaultTimerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "defaultTimerVolume", 50)) }
@@ -265,7 +268,9 @@ private fun ChronosApp() {
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
+            LocalStore.archiveStepDayIfNeeded(context)
             stepCount = LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)
+            stepHistory = LocalStore.stepHistory(context)
             val refreshed = LocalStore.timers(context).map { timer ->
                 if (timer.running) {
                     val left = (timer.endAtMs - now).coerceAtLeast(0L)
@@ -545,6 +550,15 @@ private fun ChronosApp() {
                             onPage = { healthPage = it },
                             stepCount = stepCount,
                             goal = dailyGoal.toIntOrNull() ?: 8000,
+                            stepHistory = stepHistory,
+                            onResetTodaySteps = {
+                                LocalStore.resetTodaySteps(context)
+                                stepCount = 0L
+                            },
+                            onClearStepHistory = {
+                                LocalStore.clearStepHistory(context)
+                                stepHistory = emptyList()
+                            },
                             tracking = tracking,
                             onTracking = { enabled ->
                                 if (enabled) {
@@ -1340,7 +1354,9 @@ private fun ClockTab(
 
 @Composable
 private fun HealthTab(
-    page: String, onPage: (String) -> Unit, stepCount: Long, goal: Int, tracking: Boolean, onTracking: (Boolean) -> Unit,
+    page: String, onPage: (String) -> Unit, stepCount: Long, goal: Int,
+    stepHistory: List<StepDayRecord>, onResetTodaySteps: () -> Unit, onClearStepHistory: () -> Unit,
+    tracking: Boolean, onTracking: (Boolean) -> Unit,
     age: String, weight: String, height: String, onProfile: (String, String, String) -> Unit,
     workouts: List<WorkoutItem>, activeWorkout: WorkoutSession?, nowMs: Long,
     onStartWorkout: (String, String, Double) -> Unit, onFinishWorkout: () -> Unit,
