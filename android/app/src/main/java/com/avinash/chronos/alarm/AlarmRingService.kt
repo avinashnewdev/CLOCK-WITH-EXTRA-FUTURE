@@ -38,14 +38,17 @@ class AlarmRingService : Service() {
         val id = intent?.getLongExtra(AlarmScheduler.EXTRA_ID, 0L) ?: 0L
         val label = intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Alarm"
         val snooze = intent?.getIntExtra("snooze", 5) ?: 5
-        val notification = buildNotification(id, label, snooze)
+        val isTimer = intent?.hasExtra("timer_tone") == true
+        val notification = buildNotification(id, label, snooze, allowSnooze = !isTimer)
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification,
             android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         else startForeground(NOTIFICATION_ID, notification)
 
         if (intent?.hasExtra("timer_tone") == true) {
             startTimerFeedback(
-                tone = intent.getStringExtra("timer_tone") ?: "chime",
+                tone = intent.getStringExtra("timer_tone")?.let { selected ->
+                    if (selected == "def") com.avinash.chronos.data.LocalStore.getString(this, "defaultTimerTone", "chime") else selected
+                } ?: "chime",
                 volume = intent.getIntExtra("timer_volume", 50),
                 vibrate = intent.getBooleanExtra("timer_vibration", true),
                 durationSeconds = intent.getIntExtra("timer_sound_duration", 30)
@@ -143,10 +146,11 @@ class AlarmRingService : Service() {
         vibrator = null
     }
 
-    private fun buildNotification(id: Long, label: String, snooze: Int): Notification {
+    private fun buildNotification(id: Long, label: String, snooze: Int, allowSnooze: Boolean): Notification {
         val screen = PendingIntent.getActivity(this, 11,
             Intent(this, RingingActivity::class.java).putExtra(AlarmScheduler.EXTRA_ID, id)
-                .putExtra(AlarmScheduler.EXTRA_LABEL, label).putExtra("snooze", snooze),
+                .putExtra(AlarmScheduler.EXTRA_LABEL, label).putExtra("snooze", snooze)
+                .putExtra("timer", !allowSnooze),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getBroadcast(this, 12,
             Intent(this, AlarmActionReceiver::class.java).setAction(AlarmActionReceiver.ACTION_STOP),
@@ -164,7 +168,7 @@ class AlarmRingService : Service() {
             .setOngoing(true)
             .setAutoCancel(false)
             .setFullScreenIntent(screen, true)
-            .addAction(android.R.drawable.ic_media_pause, "Snooze", snoozeIntent)
+            .apply { if (allowSnooze) addAction(android.R.drawable.ic_media_pause, "Snooze", snoozeIntent) }
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop)
             .build()
     }
