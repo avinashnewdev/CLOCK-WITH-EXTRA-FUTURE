@@ -96,6 +96,7 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra("alarm_vibration_pattern", alarm.vibrationPattern)
             putExtra("alarm_auto_stop", alarm.autoStopMinutes)
             putExtra("alarm_challenge", alarm.challenge)
+            putExtra("emergency_message", LocalStore.getString(context, "emergencyMessage", ""))
         }
         try {
             if (Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(context, service)
