@@ -310,6 +310,8 @@ private fun ChronosApp(
     var breathRunning by remember { mutableStateOf(false) }
     var breathSeconds by remember { mutableLongStateOf(0L) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+    var pendingBackupUri by remember { mutableStateOf<Uri?>(null) }
 
     val appScope = rememberCoroutineScope()
     val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
@@ -388,6 +390,15 @@ private fun ChronosApp(
             runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(LocalStore.exportJson(context).toByteArray()) } }
                 .onSuccess { Toast.makeText(context, "Chronos backup exported", Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, "Backup could not be written", Toast.LENGTH_LONG).show() }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            pendingBackupUri = uri
+            showRestoreConfirm = true
         }
     }
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -947,6 +958,7 @@ private fun ChronosApp(
                             canScheduleAlarms = AlarmScheduler.canSchedule(context),
                             onAlarmPermission = { AlarmScheduler.requestPermission(context) },
                             onExport = { exportLauncher.launch("chronos-backup.json") },
+                            onImport = { importLauncher.launch(arrayOf("application/json", "text/json", "text/plain")) },
                             onClear = { showClearConfirm = true },
                             onNotificationPermission = {
                                 if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -1017,6 +1029,59 @@ private fun ChronosApp(
                 LocalStore.saveEvents(context, events)
                 editingEvent = null
                 showEventDialog = false
+            }
+        )
+    }
+    if (showRestoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRestoreConfirm = false; pendingBackupUri = null },
+            title = { Text("Restore backup?") },
+            text = { Text("This replaces all current FITCLOCK data and settings on this device. Export a backup of your current data first if you need to keep it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRestoreConfirm = false
+                    val uri = pendingBackupUri
+                    pendingBackupUri = null
+                    val result = runCatching {
+                        val backupText = uri?.let { selected ->
+                            context.contentResolver.openInputStream(selected)
+                                ?.bufferedReader()
+                                ?.use { it.readText() }
+                        } ?: error("Could not read the selected backup file.")
+
+                        val oldAlarms = LocalStore.alarms(context)
+                        val oldEvents = LocalStore.events(context)
+                        val oldReminders = LocalStore.reminders(context)
+
+                        // Import validates the entire file before replacing local preferences.
+                        LocalStore.importJson(context, backupText)
+
+                        oldAlarms.forEach { AlarmScheduler.cancel(context, it.id) }
+                        oldEvents.forEach { EventScheduler.cancel(context, it.id) }
+                        oldReminders.forEach { ReminderScheduler.cancelDaily(context, it.id) }
+                        ReminderScheduler.cancelHydration(context)
+
+                        LocalStore.alarms(context).filter { it.enabled }.forEach { AlarmScheduler.schedule(context, it) }
+                        LocalStore.events(context).forEach { EventScheduler.schedule(context, it) }
+                        LocalStore.reminders(context).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(context, it) }
+                        val restoredHydration = LocalStore.hydrationSettings(context)
+                        if (restoredHydration.enabled) ReminderScheduler.scheduleHydration(context, restoredHydration)
+                        SleepScheduleScheduler.rescheduleNextDay(context)
+
+                        context.stopService(Intent(context, StepTrackingService::class.java))
+                        context.stopService(Intent(context, WalkTrackingService::class.java))
+                        ChronosClockWidgetProvider.refreshAll(context)
+                    }
+                    result.onSuccess {
+                        Toast.makeText(context, "Backup restored. App data refreshed.", Toast.LENGTH_LONG).show()
+                        activity?.recreate()
+                    }.onFailure {
+                        Toast.makeText(context, "Restore failed: ${it.message ?: "Invalid backup"}", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Restore", color = accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreConfirm = false; pendingBackupUri = null }) { Text("Cancel") }
             }
         )
     }
@@ -3075,7 +3140,7 @@ private fun SettingsTab(
     language: String, onLanguage: (String) -> Unit, theme: String, onTheme: (String) -> Unit,
     accentHex: String, onAccent: (String) -> Unit, weight: String, height: String, goal: String,
     onProfile: (String, String, String) -> Unit, canScheduleAlarms: Boolean, onAlarmPermission: () -> Unit,
-    onExport: () -> Unit, onClear: () -> Unit, onNotificationPermission: () -> Unit
+    onExport: () -> Unit, onImport: () -> Unit, onClear: () -> Unit, onNotificationPermission: () -> Unit
 ) {
     var localWeight by remember(weight) { mutableStateOf(weight) }
     var localHeight by remember(height) { mutableStateOf(height) }
@@ -3198,6 +3263,7 @@ private fun SettingsTab(
             Text("Data and privacy", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Text("App records are stored locally. Backup export is manual. Weather is fetched from Open-Meteo when requested.", fontSize = 12.sp, color = AppMuted)
             PrimaryButton("Export backup (JSON)", accent, onClick = onExport)
+            OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("Restore backup (JSON)") }
             OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text("Clear app data", color = accent) }
         }
     }

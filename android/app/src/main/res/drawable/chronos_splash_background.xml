@@ -1,8 +1,0 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/chronos_icon_background" />
-    <item>
-        <bitmap
-            android:src="@drawable/chronos_logo"
-            android:gravity="center" />
-    </item>
-</layer-list>

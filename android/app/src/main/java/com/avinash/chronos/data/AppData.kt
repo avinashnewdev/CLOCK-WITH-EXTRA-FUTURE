@@ -639,9 +639,33 @@ object LocalStore {
     }
 
     fun reset(context: Context) { prefs(context).edit().clear().apply() }
+
+    /**
+     * Exports the complete local preference store. Type tags preserve SharedPreferences
+     * primitive types and string sets instead of silently converting everything to strings.
+     */
     fun exportJson(context: Context): String = JSONObject().apply {
-        put("schemaVersion", 1)
+        put("schemaVersion", 2)
         put("exportedAt", System.currentTimeMillis())
+        put("preferences", JSONObject().apply {
+            prefs(context).all.toSortedMap().forEach { (key, raw) ->
+                val entry = JSONObject()
+                when (raw) {
+                    is String -> entry.put("type", "string").put("value", raw)
+                    is Boolean -> entry.put("type", "boolean").put("value", raw)
+                    is Int -> entry.put("type", "int").put("value", raw)
+                    is Long -> entry.put("type", "long").put("value", raw)
+                    is Float -> entry.put("type", "float").put("value", raw.toDouble())
+                    is Set<*> -> {
+                        val values = JSONArray()
+                        raw.filterIsInstance<String>().forEach(values::put)
+                        entry.put("type", "stringSet").put("value", values)
+                    }
+                    else -> null
+                }?.let { put(key, it) }
+            }
+        })
+        // Keep the original v1 top-level arrays for simple inspection and compatibility.
         put("alarms", JSONArray(getString(context, "alarms", "[]")))
         put("timers", JSONArray(getString(context, "timers", "[]")))
         put("habits", JSONArray(getString(context, "habits", "[]")))
@@ -650,6 +674,94 @@ object LocalStore {
         put("sleepHistory", JSONArray(getString(context, "sleepHistory", "[]")))
         put("stopwatchHistory", JSONArray(getString(context, "stopwatchHistory", "[]")))
     }.toString(2)
+
+    /**
+     * Imports v2 full snapshots or the older v1 data-only export. All input is parsed
+     * and validated before the SharedPreferences editor is cleared or written.
+     */
+    fun importJson(context: Context, content: String) {
+        val root = JSONObject(content)
+        val version = root.optInt("schemaVersion", -1)
+        require(version == 1 || version == 2) { "Unsupported backup version." }
+
+        if (version == 2) {
+            val encoded = root.optJSONObject("preferences")
+                ?: throw IllegalArgumentException("Backup is missing its preferences snapshot.")
+            val restored = linkedMapOf<String, Any>()
+            val keys = encoded.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                require(key.isNotBlank()) { "Backup contains an invalid preference key." }
+                val item = encoded.optJSONObject(key)
+                    ?: throw IllegalArgumentException("Invalid preference entry: $key")
+                val type = item.optString("type")
+                val value = item.opt("value")
+                val decoded: Any = when (type) {
+                    "string" -> value as? String
+                        ?: throw IllegalArgumentException("Invalid string preference: $key")
+                    "boolean" -> value as? Boolean
+                        ?: throw IllegalArgumentException("Invalid boolean preference: $key")
+                    "int" -> (value as? Number)?.toInt()
+                        ?: throw IllegalArgumentException("Invalid integer preference: $key")
+                    "long" -> (value as? Number)?.toLong()
+                        ?: throw IllegalArgumentException("Invalid long preference: $key")
+                    "float" -> (value as? Number)?.toFloat()
+                        ?: throw IllegalArgumentException("Invalid float preference: $key")
+                    "stringSet" -> {
+                        val array = value as? JSONArray
+                            ?: throw IllegalArgumentException("Invalid string-set preference: $key")
+                        (0 until array.length()).map { index ->
+                            array.optString(index).also { require(it.isNotEmpty()) }
+                        }.toSet()
+                    }
+                    else -> throw IllegalArgumentException("Unknown preference type for $key.")
+                }
+                restored[key] = decoded
+            }
+
+            // Do not pretend an old in-progress sensor session is still running after restore.
+            restored["tracking"] = false
+            restored["step_needs_baseline"] = true
+            restored["walkActive"] = false
+            restored["walkPaused"] = false
+            restored["walkStartedAtMs"] = 0L
+            restored["walkElapsedMs"] = 0L
+            restored["walkSegmentStartElapsed"] = 0L
+            restored["walkDistanceCm"] = 0L
+            restored["walkSteps"] = 0L
+
+            val editor = prefs(context).edit().clear()
+            restored.forEach { (key, value) ->
+                when (value) {
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+            editor.apply()
+            return
+        }
+
+        // v1 backups contained only these arrays; preserve current settings and other records.
+        val legacyKeys = listOf(
+            "alarms", "timers", "habits", "events", "workouts", "sleepHistory", "stopwatchHistory"
+        )
+        val legacy = linkedMapOf<String, String>()
+        legacyKeys.forEach { key ->
+            if (root.has(key)) {
+                val array = root.optJSONArray(key)
+                    ?: throw IllegalArgumentException("Invalid backup list: $key")
+                legacy[key] = array.toString()
+            }
+        }
+        require(legacy.isNotEmpty()) { "Backup contains no restorable data." }
+        val editor = prefs(context).edit()
+        legacy.forEach { (key, value) -> editor.putString(key, value) }
+        editor.apply()
+    }
 
     private inline fun <T> decode(context: Context, key: String, transform: (JSONObject) -> T): List<T> {
         return try {

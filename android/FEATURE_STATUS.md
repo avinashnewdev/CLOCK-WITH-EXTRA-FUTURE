@@ -19,7 +19,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 | Calendar | Expanded native parity — device checks pending | Day/week/month views, search/upcoming, recurrence, all-day/time, reminder lead time, categories, important/description/color, local scheduled notifications and boot restore. Google Calendar provider sync and device delivery tests remain |
 | Habits | Expanded native parity — device checks pending | Habit editor with categories, priority, daily/weekly/monthly frequency, reminder time and color; active/archive and category filters; current/longest streak, 30-day completion, monthly completed/missed grid; native reminder scheduling and device parity remain |
 | Widgets | Expanded native designer + launcher configuration — device checks pending | 12 preview types, saved independent designs, add/select/duplicate/delete, size/design, colors/opacity, font/size/weight, shape, shadow, date/seconds/24h/weather/steps toggles, layout, refresh and tap actions; launcher configuration selects a saved design per instance and renders supported content. Background-image upload, full RemoteViews styling parity and launcher/OEM tests remain |
-| Settings | Expanded native parity — device checks pending | Language/theme/accent, clock font/size, 12/24-hour and seconds, timer defaults, weight/height/goal/emergency message, battery saver, separate Motion/GPS/Weather/Voice privacy gates, notification/exact-alarm access, JSON export and clear-data. Full localization and backup import/restore remain |
+| Settings | Expanded native parity — device checks pending | Language/theme/accent, clock font/size, 12/24-hour and seconds, timer defaults, weight/height/goal/emergency message, battery saver, separate Motion/GPS/Weather/Voice privacy gates, notification/exact-alarm access, versioned full-preferences JSON export and confirmed import/restore (v1 compatibility), clear-data. Full localization and device parity remain |
 | Watch / Health Connect | Not implemented | Requires compatible Wear OS/Health Connect source and explicit data-type permissions |
 
 The original prototype and FRD remain the source of truth for feature behaviour. Health values must never be fabricated when a sensor/data source is unavailable.
@@ -47,3 +47,11 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - GPS accuracy, step sensors, permissions, background service behavior, alarm delivery, notification restrictions and audio playback still need device/OEM verification.
 - Pixel-level comparison against the original HTML has not yet been completed.
 - Remaining major parity areas include Android AppWidget background-image rendering and complete style parity, step walk/run cadence and watch integration, GPS route map and detailed activity reports, richer Fitness metrics, world-clock city search, voice/weather behavior, remaining settings/localization, emulator/physical-device visual checks and release signing.
+
+
+## Backup restore progress — 30 December 2026
+
+- JSON backup schema v2 now captures the complete local SharedPreferences store with explicit primitive/string-set type tags, while retaining the old top-level record arrays.
+- Restore supports v2 full snapshots and v1 data-only backups; it validates entries before replacing preferences.
+- Settings includes a separate Restore backup action with an overwrite confirmation. Successful restores reschedule enabled alarms, calendar events, daily reminders, hydration and bedtime reminders, then refreshes launcher widgets.
+- In-progress step/GPS sensor flags are reset during restore; a sensor session is not falsely presented as running. Real-device validation of restore/rescheduling remains required.
