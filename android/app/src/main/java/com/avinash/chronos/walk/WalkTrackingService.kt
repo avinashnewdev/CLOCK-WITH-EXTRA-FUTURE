@@ -22,6 +22,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.avinash.chronos.MainActivity
+import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.WalkHistoryItem
 import com.avinash.chronos.data.WalkSessionSnapshot
@@ -149,9 +150,11 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
         if (location.accuracy <= 35f) {
             val previous = previousLocation
             if (previous != null) {
-                val delta = previous.distanceTo(location).toDouble()
-                // Reject GPS teleport spikes while retaining genuine walking movement.
-                if (delta in 0.5..80.0) currentDistance += delta
+                currentDistance += CoreLogic.acceptedWalkDistanceDelta(
+                    previous.latitude, previous.longitude,
+                    location.latitude, location.longitude,
+                    location.accuracy
+                )
             }
             previousLocation = location
         }
