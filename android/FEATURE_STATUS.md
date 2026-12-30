@@ -4,7 +4,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 
 | Area | Native status | Remaining work |
 |---|---|---|
-| Clock | Implemented foundation | Analog faces, date/seconds preferences, localization and pixel comparison |
+| Clock | Implemented foundation | Analog faces, date/seconds preferences and pixel comparison; shared text localization added, visual/device checks remain |
 | Alarm | Expanded native parity — device checks pending | Per-alarm sound/custom audio, volume/fade, vibration patterns, snooze/auto-stop, Smart Wake checks from recent step sensor activity, Math/Shake/20-step dismiss challenges and persistent history. Smart-wake usability, alarm accuracy, silent-mode/OEM tests remain |
 | Timer | Expanded native parity — device checks pending | 1-second to 24-hour custom timer; tune preview, volume, vibration, sound auto-stop; repeat and continuous repeat; editable presets; pause/resume/reset/+1 min; settings-inherited defaults; exact AlarmManager scheduling; 25/50-minute Pomodoro with background 5-minute breaks and persisted cycle count. Custom audio, complete foreground countdown controls, OEM/device testing and visual comparison remain |
 | Stopwatch | Expanded native parity — lifecycle checks pending | Persisted stopwatch history and draft, cumulative lap splits, Best/Worst/Average lap display, Stop & Save, share last result and clear history; emulator/device lifecycle and pixel checks remain |
@@ -85,3 +85,11 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 
 - A location jump greater than 80 metres is ignored without replacing the last trusted GPS baseline, preventing an outlier from drawing a misleading long segment on the route trace.
 - Added unit regression coverage for rejecting inaccurate fixes, rejecting teleport spikes and accepting normal walking-sized GPS segments.
+
+
+## Hindi/English localization — 30 December 2026
+
+- Added shared language propagation for all native Jetpack Compose screens and dialogs; the Settings choice switches between English and the HTML prototype's Roman-script Hinglish.
+- Reused the HTML source dictionary and added native-only strings (400+ key/value entries). Unknown/user-entered text is preserved rather than guessed or modified.
+- Added five regression tests covering language switching helpers and parameterized labels. CI run #168 passed on commit `e72c42b0c03aecf482bc397f515df8f4fb7f4259`.
+- Not yet complete at device level: unlisted/variable text, Toast and Android speech-recognition surfaces, RemoteViews/launcher widget text, accessibility labels and screen-by-screen visual acceptance remain.
