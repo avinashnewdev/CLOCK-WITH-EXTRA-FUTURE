@@ -398,7 +398,11 @@ private fun ChronosApp() {
                                     timerVolume, timerSoundDuration) { timers = it }
                             },
                             focusWorkMinutes = focusWorkMinutes,
-                            onFocusWorkMinutes = { focusWorkMinutes = it },
+                            onFocusWorkMinutes = { selected ->
+                                focusWorkMinutes = selected
+                                timers = timers.map { if (it.focusMode) it.copy(focusWorkMinutes = selected) else it }
+                                LocalStore.saveTimers(context, timers)
+                            },
                             onStartFocus = {
                                 addFocusTimer(context, focusWorkMinutes, timers) { timers = it }
                             },
@@ -1028,7 +1032,7 @@ private fun ClockTab(
                         color = AppMuted, fontSize = 11.sp)
                 }
 
-                timers.forEach { timer ->
+                timers.filterNot { it.focusMode }.forEach { timer ->
                     val rem = if (timer.running) (timer.endAtMs - now).coerceAtLeast(0L) else timer.remainingMs
                     val repeatLabel = when {
                         timer.focusMode -> "${timer.focusCycles} focus cycles complete"
