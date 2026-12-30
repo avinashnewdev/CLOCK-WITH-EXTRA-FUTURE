@@ -1419,6 +1419,12 @@ private fun HealthTab(
                 var sleepGoal by remember(sleepSettings.sleepGoalHours) { mutableIntStateOf(sleepSettings.sleepGoalHours) }
                 var soundKind by remember { mutableStateOf("white") }
                 var soundTimer by remember { mutableIntStateOf(0) }
+                LaunchedEffect(sleepSoundPlaying, soundTimer) {
+                    if (sleepSoundPlaying && soundTimer > 0) {
+                        delay(soundTimer * 60_000L)
+                        onSleepSoundStop()
+                    }
+                }
 
                 CardSurface {
                     Text("Bedtime & sleep schedule", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
