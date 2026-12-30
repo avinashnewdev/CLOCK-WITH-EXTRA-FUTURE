@@ -3,6 +3,7 @@ package com.avinash.chronos.ui
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.ComponentName
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -55,6 +56,11 @@ class WidgetConfigActivity : ComponentActivity() {
 
         setResult(Activity.RESULT_CANCELED)
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            finish()
+            return
+        }
+        val provider = ComponentName(this, ChronosClockWidgetProvider::class.java)
+        if (widgetId !in AppWidgetManager.getInstance(this).getAppWidgetIds(provider)) {
             finish()
             return
         }
