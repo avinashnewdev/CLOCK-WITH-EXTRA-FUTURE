@@ -123,6 +123,13 @@ data class StopwatchResult(
     val worstLapMs: Long? get() = lapSplitsMs.takeIf { it.size > 1 }?.maxOrNull()
 }
 
+data class SleepScheduleSettings(
+    val bedtime: String = "23:00",
+    val wakeTime: String = "06:30",
+    val reminderLeadMinutes: Int = 30,
+    val sleepGoalHours: Int = 8
+)
+
 data class SleepItem(
     val id: Long = System.currentTimeMillis(),
     val startAtMs: Long,
@@ -328,6 +335,19 @@ object LocalStore {
         JSONObject().put("id", w.id).put("type", w.type).put("durationMinutes", w.durationMinutes)
             .put("calories", w.calories).put("date", w.date)
     })
+
+    fun sleepSchedule(context: Context) = SleepScheduleSettings(
+        bedtime = getString(context, "sleepBedtime", "23:00"),
+        wakeTime = getString(context, "sleepWakeTime", "06:30"),
+        reminderLeadMinutes = getInt(context, "sleepReminderLead", 30).coerceIn(0, 60),
+        sleepGoalHours = getInt(context, "sleepGoalHours", 8).coerceIn(4, 12)
+    )
+    fun saveSleepSchedule(context: Context, value: SleepScheduleSettings) {
+        putString(context, "sleepBedtime", value.bedtime)
+        putString(context, "sleepWakeTime", value.wakeTime)
+        putInt(context, "sleepReminderLead", value.reminderLeadMinutes.coerceIn(0, 60))
+        putInt(context, "sleepGoalHours", value.sleepGoalHours.coerceIn(4, 12))
+    }
 
     fun sleepHistory(context: Context): List<SleepItem> = decode(context, "sleepHistory") { a ->
         SleepItem(a.optLong("id"), a.optLong("startAtMs"), a.optLong("endAtMs"), a.optLong("durationMinutes"))
