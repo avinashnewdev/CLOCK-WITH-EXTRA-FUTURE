@@ -68,6 +68,14 @@ class AlarmReceiver : BroadcastReceiver() {
             putExtra(AlarmScheduler.EXTRA_ID, id)
             putExtra(AlarmScheduler.EXTRA_LABEL, alarm.label)
             putExtra("snooze", alarm.snoozeMinutes)
+            putExtra("alarm_tone", alarm.tone)
+            putExtra("alarm_custom_audio", alarm.customAudioUri)
+            putExtra("alarm_volume", alarm.toneVolume)
+            putExtra("alarm_fade", alarm.fadeInSeconds)
+            putExtra("alarm_vibration", alarm.vibration)
+            putExtra("alarm_vibration_pattern", alarm.vibrationPattern)
+            putExtra("alarm_auto_stop", alarm.autoStopMinutes)
+            putExtra("alarm_challenge", alarm.challenge)
         }
         try {
             if (Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(context, service)
