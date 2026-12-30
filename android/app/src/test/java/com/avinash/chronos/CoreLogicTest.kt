@@ -177,4 +177,27 @@ class CoreLogicTest {
         ))
     }
 
+    @Test fun workoutCaloriesUseMetWeightAndExactElapsedMinutes() {
+        assertEquals(455, CoreLogic.estimateWorkoutCalories(70.0, 60.0, 6.5))
+        assertEquals(228, CoreLogic.estimateWorkoutCalories(70.0, 30.0, 6.5))
+    }
+
+    @Test fun workoutCaloriesRejectInvalidProfileAndDuration() {
+        assertEquals(0, CoreLogic.estimateWorkoutCalories(0.0, 60.0, 3.5))
+        assertEquals(0, CoreLogic.estimateWorkoutCalories(65.0, 0.0, 3.5))
+        assertEquals(0, CoreLogic.estimateWorkoutCalories(65.0, 30.0, 0.0))
+    }
+
+    @Test fun bmiAndHeightBasedStepLengthUseValidProfile() {
+        val bmi = CoreLogic.bmiValue(65.0, 170.0)
+        assertEquals(22.49, bmi!!, 0.02)
+        assertEquals("Normal", CoreLogic.bmiCategory(bmi))
+        assertEquals(70.55, CoreLogic.estimatedStepLengthCm(170.0)!!, 0.01)
+    }
+
+    @Test fun invalidBodyProfileDoesNotProduceBmiOrStepLength() {
+        assertEquals(null, CoreLogic.bmiValue(65.0, 0.0))
+        assertEquals(null, CoreLogic.estimatedStepLengthCm(300.0))
+    }
+
 }
