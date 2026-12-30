@@ -93,17 +93,35 @@ object AlarmScheduler {
 
     fun schedule(context: Context, alarm: AlarmItem): Boolean {
         if (!alarm.enabled) return false
-        val at = nextTriggerMillis(alarm) ?: return false
-        return scheduleAt(context, alarm.id, at, alarm.label)
+        val now = System.currentTimeMillis()
+        val targetAt = nextTriggerMillis(alarm, now) ?: return false
+        val wakeWindowMs = alarm.smartWakeMinutes.coerceIn(0, 45) * 60_000L
+        val firstCheckAt = if (wakeWindowMs > 0L && targetAt - wakeWindowMs > now)
+            targetAt - wakeWindowMs else targetAt
+        return scheduleAt(context, alarm.id, firstCheckAt, alarm.label, targetAt)
     }
 
-    fun scheduleAt(context: Context, id: Long, atMillis: Long, label: String): Boolean {
+    /** Schedule the next recurrence after the logical occurrence that just fired or was skipped. */
+    fun scheduleNextOccurrence(context: Context, alarm: AlarmItem, occurrenceAtMillis: Long): Boolean {
+        if (!alarm.enabled || alarm.repeat == "once" || alarm.repeat == "date") return false
+        val nextAt = nextTriggerMillis(alarm, occurrenceAtMillis + 1_000L) ?: return false
+        return scheduleAt(context, alarm.id, nextAt, alarm.label, nextAt)
+    }
+
+    fun scheduleAt(
+        context: Context,
+        id: Long,
+        atMillis: Long,
+        label: String,
+        logicalTriggerAtMillis: Long = atMillis
+    ): Boolean {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return false
         if (!canSchedule(context)) return false
         val fireIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_FIRE
             putExtra(EXTRA_ID, id)
             putExtra(EXTRA_LABEL, label)
+            putExtra(EXTRA_LOGICAL_TRIGGER_AT, logicalTriggerAtMillis)
         }
         val firePending = PendingIntent.getBroadcast(context, requestCode(id), fireIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -127,4 +145,5 @@ object AlarmScheduler {
     const val ACTION_FIRE = "com.avinash.chronos.ALARM_FIRE"
     const val EXTRA_ID = "alarm_id"
     const val EXTRA_LABEL = "alarm_label"
+    const val EXTRA_LOGICAL_TRIGGER_AT = "alarm_logical_trigger_at"
 }
