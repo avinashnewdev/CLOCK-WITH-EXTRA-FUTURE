@@ -1,6 +1,9 @@
 package com.avinash.chronos.data
 
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.Instant
 
 /** The same minute-bucket max merge rule used by the project FRD. */
 data class HabitStreakStats(
@@ -65,6 +68,40 @@ object CoreLogic {
         }
     }
     
+    /** Matches the HTML calendar recurrence rules (daily, weekday, day-of-month, yearly date). */
+    fun eventOccursOn(event: CalendarEventItem, date: LocalDate): Boolean {
+        val base = runCatching { LocalDate.parse(event.date) }.getOrNull() ?: return false
+        if (date < base) return false
+        return when (event.repeat) {
+            "daily" -> true
+            "weekly" -> date.dayOfWeek == base.dayOfWeek
+            "monthly" -> date.dayOfMonth == base.dayOfMonth
+            "yearly" -> date.dayOfMonth == base.dayOfMonth && date.month == base.month
+            else -> date == base
+        }
+    }
+
+    /** Next event reminder instant, using the device's local time zone. All-day events are excluded like the HTML app. */
+    fun nextEventReminderAtMillis(event: CalendarEventItem, nowMillis: Long): Long? {
+        if (event.allDay || event.startTime.isBlank()) return null
+        val base = runCatching { LocalDate.parse(event.date) }.getOrNull() ?: return null
+        val start = runCatching { LocalTime.parse(event.startTime) }.getOrNull() ?: return null
+        val reminder = event.reminderMinutes.coerceIn(0, 1440)
+        // The HTML reminder loop skips a reminder that would fall on the previous date.
+        if (start.hour * 60 + start.minute < reminder) return null
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        var candidate = if (today < base) base else today
+        repeat(3660) {
+            if (eventOccursOn(event, candidate)) {
+                val trigger = candidate.atTime(start).atZone(zone).minusMinutes(reminder.toLong()).toInstant().toEpochMilli()
+                if (trigger > nowMillis) return trigger
+            }
+            candidate = candidate.plusDays(1)
+        }
+        return null
+    }
+
     /** Mirrors the HTML habit streak and rolling 30-day completion calculation. */
     fun habitStreakStats(
         completedDays: Set<String>,
