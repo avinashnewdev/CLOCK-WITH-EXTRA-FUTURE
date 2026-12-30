@@ -27,7 +27,12 @@ class AlarmReceiver : BroadcastReceiver() {
             }
             val service = Intent(context, AlarmRingService::class.java).apply {
                 putExtra(AlarmScheduler.EXTRA_ID, id)
-                putExtra(AlarmScheduler.EXTRA_LABEL, timer?.label ?: intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Chronos timer")
+                val ringLabel = when {
+                    timer?.focusMode == true && timer.focusPhase == "work" -> "Work complete · take a 5-minute break"
+                    timer?.focusMode == true && timer.focusPhase == "break" -> "Break complete · start working"
+                    else -> timer?.label ?: intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "FITCLOCK timer"
+                }
+                putExtra(AlarmScheduler.EXTRA_LABEL, ringLabel)
                 putExtra("snooze", 5)
                 if (timer != null) {
                     putExtra("timer_tone", timer.tone)
