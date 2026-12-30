@@ -62,7 +62,11 @@ data class TimerItem(
     val vibrationMode: String = "def",
     val volume: Int = 50,
     /** -1 inherits app default, 0 means until stopped, otherwise auto-stop seconds. */
-    val soundDurationSeconds: Int = -1
+    val soundDurationSeconds: Int = -1,
+    val focusMode: Boolean = false,
+    val focusPhase: String = "work",
+    val focusWorkMinutes: Int = 25,
+    val focusCycles: Int = 0
 )
 
 data class WorkoutItem(
@@ -139,7 +143,11 @@ object LocalStore {
             tone = a.optString("tone", "def"),
             vibrationMode = a.optString("vibrationMode", "def"),
             volume = a.optInt("volume", 50),
-            soundDurationSeconds = a.optInt("soundDurationSeconds", -1)
+            soundDurationSeconds = a.optInt("soundDurationSeconds", -1),
+            focusMode = a.optBoolean("focusMode", false),
+            focusPhase = a.optString("focusPhase", "work"),
+            focusWorkMinutes = a.optInt("focusWorkMinutes", 25),
+            focusCycles = a.optInt("focusCycles", 0)
         )
     }
     fun saveTimers(context: Context, list: List<TimerItem>) = encode(context, "timers", list.map { t ->
@@ -148,6 +156,8 @@ object LocalStore {
             .put("repeatRemaining", t.repeatRemaining).put("tone", t.tone)
             .put("vibrationMode", t.vibrationMode).put("volume", t.volume)
             .put("soundDurationSeconds", t.soundDurationSeconds)
+            .put("focusMode", t.focusMode).put("focusPhase", t.focusPhase)
+            .put("focusWorkMinutes", t.focusWorkMinutes).put("focusCycles", t.focusCycles)
     })
     fun timer(context: Context, id: Long) = timers(context).firstOrNull { it.id == id }
     fun saveTimer(context: Context, item: TimerItem) {
