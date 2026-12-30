@@ -21,6 +21,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.localization.localizeChronosText
 
 class AlarmRingService : Service() {
     private var ringtone: Ringtone? = null
@@ -283,8 +284,8 @@ class AlarmRingService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Scheduled FITCLOCK alarms and timers"
+                NotificationChannel(CHANNEL_ID, localizeChronosText(this@AlarmRingService, "Alarms"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = localizeChronosText(this@AlarmRingService, "Scheduled FITCLOCK alarms and timers")
                     setSound(null, null)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 }
