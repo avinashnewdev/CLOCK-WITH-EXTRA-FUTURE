@@ -2843,6 +2843,16 @@ private fun WidgetAnalogFace(nowMs: Long, color: Color, size: androidx.compose.u
 
 @Composable
 private fun SettingsTab(
+    clockFont: String, onClockFont: (String) -> Unit,
+    clockSize: Int, onClockSize: (Int) -> Unit,
+    timeFormat: String, onTimeFormat: (String) -> Unit,
+    showSeconds: Boolean, onShowSeconds: (Boolean) -> Unit,
+    emergencyMessage: String, onEmergencyMessage: (String) -> Unit,
+    batterySaver: Boolean, onBatterySaver: (Boolean) -> Unit,
+    privacyMotion: Boolean, onPrivacyMotion: (Boolean) -> Unit,
+    privacyGps: Boolean, onPrivacyGps: (Boolean) -> Unit,
+    privacyWeather: Boolean, onPrivacyWeather: (Boolean) -> Unit,
+    privacyVoice: Boolean, onPrivacyVoice: (Boolean) -> Unit,
     defaultTimerTone: String, onDefaultTimerTone: (String) -> Unit,
     defaultTimerVibration: Boolean, onDefaultTimerVibration: (Boolean) -> Unit,
     defaultTimerVolume: Int, onDefaultTimerVolume: (Int) -> Unit,
@@ -2856,6 +2866,7 @@ private fun SettingsTab(
     var localHeight by remember(height) { mutableStateOf(height) }
     var localGoal by remember(goal) { mutableStateOf(goal) }
     var localAccent by remember(accentHex) { mutableStateOf(accentHex) }
+    var localEmergencyMessage by remember(emergencyMessage) { mutableStateOf(emergencyMessage) }
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         CardSurface {
@@ -2869,6 +2880,15 @@ private fun SettingsTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("#F2601F", "#6F8F72", "#64748B", "#8B6DB0").forEach { hex ->
                 Box(Modifier.size(28.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex))).clickable { localAccent = hex; onAccent(hex) })
             } }
+            Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
+            Text("Clock font", fontSize = 12.sp, color = AppMuted)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Manrope", "Georgia", "monospace", "system-ui").forEach { value ->
+                    FilterChip(value, clockFont == value, accent) { onClockFont(value) }
+                }
+            }
+            Text("Clock size · $clockSize", color = AppMuted, fontSize = 11.sp)
+            Slider(value = clockSize.toFloat(), onValueChange = { onClockSize(it.roundToInt()) }, valueRange = 40f..96f)
         }
         CardSurface {
             Text("Timer defaults", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
@@ -2893,11 +2913,65 @@ private fun SettingsTab(
             }
         }
         CardSurface {
+            Text("Clock preferences", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text("Time format", color = AppMuted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip("12 hour", timeFormat == "12", accent) { onTimeFormat("12") }
+                FilterChip("24 hour", timeFormat == "24", accent) { onTimeFormat("24") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Show seconds", fontSize = 13.sp)
+                Switch(checked = showSeconds, onCheckedChange = onShowSeconds)
+            }
+        }
+        CardSurface {
             Text("Preferences", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(localWeight, { localWeight = it }, label = { Text("Weight (kg)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(localHeight, { localHeight = it }, label = { Text("Height (cm)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(localGoal, { localGoal = it }, label = { Text("Daily step goal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             PrimaryButton("Save preferences", accent, onClick = { onProfile(localWeight, localHeight, localGoal) })
+            OutlinedTextField(
+                value = localEmergencyMessage,
+                onValueChange = { localEmergencyMessage = it.take(180) },
+                label = { Text("Emergency message") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedButton(
+                onClick = { onEmergencyMessage(localEmergencyMessage) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Save emergency message") }
+        }
+        CardSurface {
+            Text("Privacy & battery", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Battery saver")
+                    Text("Reduce app refresh work while enabled.", color = AppMuted, fontSize = 10.sp)
+                }
+                Switch(checked = batterySaver, onCheckedChange = onBatterySaver)
+            }
+            Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
+            listOf(
+                "Motion / steps" to privacyMotion,
+                "GPS route" to privacyGps,
+                "Weather" to privacyWeather,
+                "Voice" to privacyVoice
+            ).forEach { (label, checked) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, fontSize = 13.sp)
+                    Switch(checked = checked, onCheckedChange = { value ->
+                        when (label) {
+                            "Motion / steps" -> onPrivacyMotion(value)
+                            "GPS route" -> onPrivacyGps(value)
+                            "Weather" -> onPrivacyWeather(value)
+                            else -> onPrivacyVoice(value)
+                        }
+                    })
+                }
+            }
+            Text("Turning a source off prevents FITCLOCK from using that sensor or data source. Android permission settings still apply.",
+                fontSize = 10.sp, color = AppMuted)
         }
         CardSurface {
             Text("Permissions", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
