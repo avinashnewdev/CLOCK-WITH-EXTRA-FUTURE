@@ -6,7 +6,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 |---|---|---|
 | Clock | Implemented foundation | Analog faces, date/seconds preferences, localization and pixel comparison |
 | Alarm | Implemented foundation | Custom audio picker, fade, vibration patterns, full history, challenges, specific-date editing, silent-mode warning, OEM tests |
-| Timer | Partial | Repeat, sound/vibration controls, presets editor, Pomodoro, foreground countdown notification controls |
+| Timer | Partial — expanded native parity | 1-second to 24-hour custom timer; tune preview, volume, vibration, sound auto-stop; repeat and continuous repeat; editable presets; pause/resume/reset/+1 min; settings-inherited defaults; exact AlarmManager scheduling; 25/50-minute Pomodoro with background 5-minute breaks and persisted cycle count. Custom audio, complete foreground countdown controls, OEM/device testing and visual comparison remain |
 | Stopwatch | Partial — native feature port added | Persisted stopwatch history and draft, cumulative lap splits, Best/Worst/Average lap display, Stop & Save, share last result and clear history; emulator/device lifecycle and pixel checks remain |
 | World clock | Partial | Curated city search/catalog; current input accepts IANA time-zone IDs |
 | Weather | Implemented foundation | Forecast detail, cache and failure-state polish |
