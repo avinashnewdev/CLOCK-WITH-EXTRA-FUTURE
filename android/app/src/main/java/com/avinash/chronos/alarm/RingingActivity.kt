@@ -62,6 +62,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         alarmId = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0L)
         snoozeMinutes = intent.getIntExtra("snooze", 5)
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Alarm"
+        val emergencyMessage = intent.getStringExtra("emergency_message").orEmpty()
         val isTimer = intent.getBooleanExtra("timer", false)
         challenge = if (isTimer) "none" else intent.getStringExtra("challenge") ?: "none"
         val a = (alarmId % 9L).toInt() + 2
@@ -78,6 +79,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         setContent {
             RingingScreen(
                 label = label,
+                emergencyMessage = emergencyMessage,
                 showSnooze = !isTimer,
                 challenge = challenge,
                 challengeDone = challengeDone,
@@ -176,6 +178,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
 @Composable
 private fun RingingScreen(
     label: String,
+    emergencyMessage: String,
     showSnooze: Boolean,
     challenge: String,
     challengeDone: Boolean,
@@ -195,6 +198,10 @@ private fun RingingScreen(
         Text("FITCLOCK", color = Color(0xFFF2601F), fontSize = 14.sp)
         Spacer(Modifier.height(26.dp))
         Text(label, color = Color.White, fontSize = 26.sp)
+        if (emergencyMessage.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(emergencyMessage, color = Color(0xFFFFB38A), fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
         if (challenge != "none") {
             Spacer(Modifier.height(28.dp))
             Text(challengePrompt, color = Color.White, fontSize = 18.sp)
