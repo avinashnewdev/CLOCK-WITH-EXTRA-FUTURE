@@ -15,10 +15,39 @@ class AlarmReceiver : BroadcastReceiver() {
         // Timer completions and snoozes also use exact AlarmManager delivery.
         // They do not have an Alarm row, but must still notify/ring.
         if (alarm == null) {
+            val timer = LocalStore.timer(context, id)
+            if (timer != null) {
+                val shouldRepeat = timer.repeatRemaining != 0
+                val nextRepeatCount = when {
+                    timer.repeatRemaining == -1 -> -1
+                    timer.repeatRemaining > 0 -> timer.repeatRemaining - 1
+                    else -> 0
+                }
+                val nextTimer = if (shouldRepeat) {
+                    timer.copy(
+                        running = true,
+                        endAtMs = System.currentTimeMillis() + timer.durationMs,
+                        remainingMs = timer.durationMs,
+                        repeatRemaining = nextRepeatCount
+                    )
+                } else {
+                    timer.copy(running = false, endAtMs = 0L, remainingMs = 0L)
+                }
+                LocalStore.saveTimer(context, nextTimer)
+                if (shouldRepeat) {
+                    AlarmScheduler.scheduleAt(context, id, nextTimer.endAtMs, nextTimer.label)
+                }
+            }
             val service = Intent(context, AlarmRingService::class.java).apply {
                 putExtra(AlarmScheduler.EXTRA_ID, id)
-                putExtra(AlarmScheduler.EXTRA_LABEL, intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Chronos timer")
+                putExtra(AlarmScheduler.EXTRA_LABEL, timer?.label ?: intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Chronos timer")
                 putExtra("snooze", 5)
+                if (timer != null) {
+                    putExtra("timer_tone", timer.tone)
+                    putExtra("timer_vibration", timer.vibration)
+                    putExtra("timer_volume", timer.volume)
+                    putExtra("timer_sound_duration", timer.soundDurationSeconds)
+                }
             }
             try { ContextCompat.startForegroundService(context, service) } catch (_: Exception) { }
             return
