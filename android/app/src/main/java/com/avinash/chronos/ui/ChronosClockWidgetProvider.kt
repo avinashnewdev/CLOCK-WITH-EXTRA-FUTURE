@@ -274,7 +274,8 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             val heightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180).takeIf { it > 0 } ?: 180
             var width = (widthDp * density).toInt().coerceAtLeast(240)
             var height = (heightDp * density).toInt().coerceAtLeast(120)
-            val pixelLimit = 1_200_000.0
+            // Keep the bitmap comfortably below typical Binder transaction limits.
+            val pixelLimit = 160_000.0
             val scale = minOf(1.0, kotlin.math.sqrt(pixelLimit / (width.toDouble() * height.toDouble())))
             width = (width * scale).toInt().coerceAtLeast(1)
             height = (height * scale).toInt().coerceAtLeast(1)
