@@ -27,7 +27,11 @@ data class HabitItem(
     val category: String = "Personal",
     val priority: String = "Medium",
     val archived: Boolean = false,
-    val completedDays: Set<String> = emptySet()
+    val completedDays: Set<String> = emptySet(),
+    val startDate: String = LocalDate.now().toString(),
+    val frequency: String = "daily",
+    val reminderTime: String = "",
+    val color: String = "#F2601F"
 ) {
     val doneToday: Boolean get() = LocalDate.now().toString() in completedDays
     fun toggledToday(): HabitItem {
@@ -126,14 +130,25 @@ object LocalStore {
 
     fun habits(context: Context): List<HabitItem> = decode(context, "habits") { a ->
         val days = a.optJSONArray("completedDays") ?: JSONArray()
-        HabitItem(a.optLong("id"), a.optString("name"), a.optString("category", "Personal"),
-            a.optString("priority", "Medium"), a.optBoolean("archived"),
-            (0 until days.length()).map { days.optString(it) }.toSet())
+        HabitItem(
+            id = a.optLong("id"),
+            name = a.optString("name"),
+            category = a.optString("category", "Personal"),
+            priority = a.optString("priority", "Medium"),
+            archived = a.optBoolean("archived"),
+            completedDays = (0 until days.length()).map { days.optString(it) }.toSet(),
+            startDate = a.optString("startDate", LocalDate.now().toString()),
+            frequency = a.optString("frequency", "daily"),
+            reminderTime = a.optString("reminderTime"),
+            color = a.optString("color", "#F2601F")
+        )
     }
     fun saveHabits(context: Context, list: List<HabitItem>) = encode(context, "habits", list.map { h ->
         val days = JSONArray(); h.completedDays.sorted().forEach(days::put)
         JSONObject().put("id", h.id).put("name", h.name).put("category", h.category)
             .put("priority", h.priority).put("archived", h.archived).put("completedDays", days)
+            .put("startDate", h.startDate).put("frequency", h.frequency)
+            .put("reminderTime", h.reminderTime).put("color", h.color)
     })
 
     fun events(context: Context): List<CalendarEventItem> = decode(context, "events") { a ->
