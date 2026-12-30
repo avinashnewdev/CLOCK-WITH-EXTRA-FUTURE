@@ -110,7 +110,16 @@ data class WorkoutItem(
     val type: String,
     val durationMinutes: Long,
     val calories: Int,
-    val date: String = LocalDate.now().toString()
+    val date: String = LocalDate.now().toString(),
+    val label: String = type,
+    val startedAtMs: Long = 0L
+)
+
+data class WorkoutSession(
+    val type: String,
+    val label: String,
+    val met: Double,
+    val startedAtMs: Long
 )
 
 data class StopwatchResult(
@@ -347,13 +356,43 @@ object LocalStore {
     })
 
     fun workouts(context: Context): List<WorkoutItem> = decode(context, "workouts") { a ->
-        WorkoutItem(a.optLong("id"), a.optString("type"), a.optLong("durationMinutes"),
-            a.optInt("calories"), a.optString("date"))
+        WorkoutItem(
+            id = a.optLong("id"),
+            type = a.optString("type"),
+            durationMinutes = a.optLong("durationMinutes"),
+            calories = a.optInt("calories"),
+            date = a.optString("date"),
+            label = a.optString("label", a.optString("type")),
+            startedAtMs = a.optLong("startedAtMs")
+        )
     }
     fun saveWorkouts(context: Context, list: List<WorkoutItem>) = encode(context, "workouts", list.map { w ->
         JSONObject().put("id", w.id).put("type", w.type).put("durationMinutes", w.durationMinutes)
-            .put("calories", w.calories).put("date", w.date)
+            .put("calories", w.calories).put("date", w.date).put("label", w.label)
+            .put("startedAtMs", w.startedAtMs)
     })
+    fun workoutSession(context: Context): WorkoutSession? {
+        val raw = getString(context, "activeWorkout", "")
+        if (raw.isBlank()) return null
+        return runCatching {
+            val value = JSONObject(raw)
+            WorkoutSession(
+                type = value.optString("type", "walking"),
+                label = value.optString("label", "Walking"),
+                met = value.optDouble("met", 3.5).coerceIn(1.0, 20.0),
+                startedAtMs = value.optLong("startedAtMs")
+            )
+        }.getOrNull()
+    }
+    fun saveWorkoutSession(context: Context, session: WorkoutSession?) {
+        if (session == null) {
+            prefs(context).edit().remove("activeWorkout").apply()
+        } else {
+            putString(context, "activeWorkout", JSONObject()
+                .put("type", session.type).put("label", session.label)
+                .put("met", session.met).put("startedAtMs", session.startedAtMs).toString())
+        }
+    }
 
     fun walkSnapshot(context: Context) = WalkSessionSnapshot(
         active = getBoolean(context, "walkActive", false),
