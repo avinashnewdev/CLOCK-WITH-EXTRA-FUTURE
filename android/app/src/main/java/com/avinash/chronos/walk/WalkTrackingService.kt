@@ -117,6 +117,10 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     private fun requestGps() {
+        if (!LocalStore.getBoolean(this, "privacyGps", true)) {
+            updateNotification("GPS route is disabled in Privacy settings")
+            return
+        }
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!fine && !coarse) {
@@ -134,6 +138,7 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     private fun startSensors() {
+        if (!LocalStore.getBoolean(this, "privacyMotion", true)) return
         if (Build.VERSION.SDK_INT >= 29 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
         ) return
