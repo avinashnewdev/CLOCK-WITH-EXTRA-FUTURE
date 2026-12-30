@@ -205,6 +205,7 @@ private fun ChronosApp() {
     var laps by remember { mutableStateOf(LocalStore.stopwatchDraftLaps(context)) }
     var stopwatchSaved by remember { mutableStateOf(LocalStore.stopwatchHistory(context)) }
     var showAlarmDialog by remember { mutableStateOf(false) }
+    var editingAlarm by remember { mutableStateOf<AlarmItem?>(null) }
     var showHabitDialog by remember { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<HabitItem?>(null) }
     var showEventDialog by remember { mutableStateOf(false) }
@@ -372,7 +373,7 @@ private fun ChronosApp() {
                                     Toast.makeText(context, "Speech recognition is not available", Toast.LENGTH_LONG).show()
                                 }
                             },
-                            alarms = alarms, onAddAlarm = { showAlarmDialog = true },
+                            alarms = alarms, onAddAlarm = { editingAlarm = null; showAlarmDialog = true }, onEditAlarm = { editingAlarm = it; showAlarmDialog = true },
                             onToggleAlarm = { item ->
                                 val updated = item.copy(enabled = !item.enabled)
                                 updateAlarm(context, updated, alarms) { alarms = it }
@@ -659,15 +660,17 @@ private fun ChronosApp() {
     }
 
     if (showAlarmDialog) {
-        AlarmEditorDialog(onDismiss = { showAlarmDialog = false }, onSave = { item ->
+        AlarmEditorDialog(initial = editingAlarm, onDismiss = { showAlarmDialog = false }, onSave = { item ->
             if (!AlarmScheduler.canSchedule(context)) {
                 AlarmScheduler.requestPermission(context)
                 Toast.makeText(context, "Allow Alarms & reminders, then save the alarm again", Toast.LENGTH_LONG).show()
             } else {
-                addAlarm(context, item, alarms) { alarms = it }
+                if (editingAlarm == null) addAlarm(context, item, alarms) { alarms = it }
+                else updateAlarm(context, item, alarms) { alarms = it }
                 if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+            editingAlarm = null
             showAlarmDialog = false
         })
     }
@@ -1814,35 +1817,155 @@ private fun SettingsTab(
 }
 
 @Composable
-private fun AlarmEditorDialog(onDismiss: () -> Unit, onSave: (AlarmItem) -> Unit) {
-    var label by remember { mutableStateOf("Alarm") }
-    var time by remember { mutableStateOf("07:00") }
-    var repeat by remember { mutableStateOf("once") }
-    var snooze by remember { mutableStateOf(5) }
-    var error by remember { mutableStateOf("") }
+private fun AlarmEditorDialog(
+    initial: AlarmItem?,
+    onDismiss: () -> Unit,
+    onSave: (AlarmItem) -> Unit
+) {
     val context = LocalContext.current
-    val p = time.split(":")
-    AlertDialog(onDismissRequest = onDismiss,
-        title = { Text("New alarm") },
+    var label by remember(initial?.id) { mutableStateOf(initial?.label ?: "") }
+    var time by remember(initial?.id) { mutableStateOf("%02d:%02d".format(initial?.hour ?: 7, initial?.minute ?: 0)) }
+    var repeat by remember(initial?.id) { mutableStateOf(initial?.repeat ?: "custom") }
+    var daysMask by remember(initial?.id) { mutableIntStateOf(initial?.daysMask ?: ((1 shl 2) or (1 shl 3) or (1 shl 4) or (1 shl 5) or (1 shl 6))) }
+    var date by remember(initial?.id) { mutableStateOf(initial?.date ?: LocalDate.now().toString()) }
+    var tone by remember(initial?.id) { mutableStateOf(initial?.tone?.takeIf { it in listOf("chime", "beep", "pulse", "rise", "custom") } ?: "chime") }
+    var volume by remember(initial?.id) { mutableIntStateOf(initial?.toneVolume ?: 40) }
+    var fade by remember(initial?.id) { mutableIntStateOf(initial?.fadeInSeconds ?: 30) }
+    var vibration by remember(initial?.id) { mutableStateOf(initial?.vibration ?: true) }
+    var vibrationPattern by remember(initial?.id) { mutableStateOf(initial?.vibrationPattern ?: "short") }
+    var snooze by remember(initial?.id) { mutableIntStateOf(initial?.snoozeMinutes ?: 5) }
+    var autoStop by remember(initial?.id) { mutableIntStateOf(initial?.autoStopMinutes ?: 10) }
+    var smartWake by remember(initial?.id) { mutableIntStateOf(initial?.smartWakeMinutes ?: 0) }
+    var challenge by remember(initial?.id) { mutableStateOf(initial?.challenge ?: "none") }
+    var customAudio by remember(initial?.id) { mutableStateOf(initial?.customAudioUri ?: "") }
+    var error by remember { mutableStateOf("") }
+    val days = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    val tonePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            customAudio = uri.toString()
+            tone = "custom"
+        }
+    }
+    val pieces = time.split(":")
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "New alarm" else "Edit alarm") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(label, { label = it }, label = { Text("Label") }, singleLine = true)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                OutlinedTextField(label, { label = it }, label = { Text("Label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(onClick = {
-                    val h = p.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 7
-                    val m = p.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
-                    TimePickerDialog(context, { _, hour, minute -> time = "%02d:%02d".format(hour, minute) }, h, m, true).show()
+                    val h = pieces.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 7
+                    val min = pieces.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                    TimePickerDialog(context, { _, hour, minute -> time = "%02d:%02d".format(hour, minute) }, h, min, true).show()
                 }, modifier = Modifier.fillMaxWidth()) { Text("Time · $time") }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("once", "daily", "weekdays").forEach { FilterChip(it, repeat == it, MaterialTheme.colorScheme.primary) { repeat = it } } }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(5, 10, 15).forEach { FilterChip("Snooze $it", snooze == it, MaterialTheme.colorScheme.primary) { snooze = it } } }
+                Text("Repeat", color = AppMuted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("custom" to "Custom days", "daily" to "Daily", "date" to "Specific date").forEach { (key, text) ->
+                        FilterChip(text, repeat == key, MaterialTheme.colorScheme.primary) { repeat = key }
+                    }
+                }
+                if (repeat == "custom") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        days.forEachIndexed { index, day ->
+                            val bit = 1 shl (index + 1)
+                            FilterChip(day, daysMask and bit != 0, MaterialTheme.colorScheme.primary) {
+                                daysMask = if (daysMask and bit != 0) daysMask and bit.inv() else daysMask or bit
+                            }
+                        }
+                    }
+                }
+                if (repeat == "date") {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(date, fontSize = 13.sp)
+                        OutlinedButton(onClick = {
+                            val d = runCatching { LocalDate.parse(date) }.getOrDefault(LocalDate.now())
+                            DatePickerDialog(context, { _, year, month, day -> date = LocalDate.of(year, month + 1, day).toString() },
+                                d.year, d.monthValue - 1, d.dayOfMonth).show()
+                        }) { Text("Choose date") }
+                    }
+                }
+                Text("Tune", color = AppMuted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising", "custom" to "My audio").forEach { (key, text) ->
+                        FilterChip(text, tone == key, MaterialTheme.colorScheme.primary) { tone = key }
+                    }
+                }
+                if (tone == "custom") {
+                    OutlinedButton(onClick = { tonePicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (customAudio.isBlank()) "Choose audio file" else "Change audio file")
+                    }
+                } else {
+                    OutlinedButton(onClick = { previewTimerTone(tone, volume) }, modifier = Modifier.fillMaxWidth()) { Text("Preview tune") }
+                }
+                Text("Volume · $volume%", color = AppMuted, fontSize = 12.sp)
+                Slider(value = volume.toFloat(), onValueChange = { volume = it.roundToInt() }, valueRange = 10f..100f, steps = 17)
+                Text("Volume fade-in", color = AppMuted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(0 to "Instant", 15 to "15s", 30 to "30s", 60 to "1m").forEach { (v, text) ->
+                        FilterChip(text, fade == v, MaterialTheme.colorScheme.primary) { fade = v }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Vibration")
+                    Switch(checked = vibration, onCheckedChange = { vibration = it })
+                }
+                Text("Vibration pattern", color = AppMuted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("short" to "Short", "long" to "Long", "pulse" to "Pulse", "heart" to "Heartbeat").forEach { (v, text) ->
+                        FilterChip(text, vibrationPattern == v, MaterialTheme.colorScheme.primary) { vibrationPattern = v }
+                    }
+                }
+                Text("Snooze", color = AppMuted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(5, 10, 15).forEach { v -> FilterChip("$v min", snooze == v, MaterialTheme.colorScheme.primary) { snooze = v } }
+                }
+                Text("Auto-stop", color = AppMuted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(5, 10, 15).forEach { v -> FilterChip("$v min", autoStop == v, MaterialTheme.colorScheme.primary) { autoStop = v } }
+                }
+                Text("Smart wake-up window", color = AppMuted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf(0, 20, 30, 45).forEach { v -> FilterChip(if (v == 0) "Off" else "$v min", smartWake == v, MaterialTheme.colorScheme.primary) { smartWake = v } }
+                }
+                Text("Dismiss challenge", color = AppMuted, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("none" to "Button", "math" to "Math", "shake" to "Shake", "walk" to "20 steps").forEach { (v, text) ->
+                        FilterChip(text, challenge == v, MaterialTheme.colorScheme.primary) { challenge = v }
+                    }
+                }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             }
         },
-        confirmButton = { TextButton(onClick = {
-            val parts = time.split(":")
-            val h = parts.getOrNull(0)?.toIntOrNull(); val m = parts.getOrNull(1)?.toIntOrNull()
-            if (h == null || m == null || h !in 0..23 || m !in 0..59) error = "Enter a valid time"
-            else onSave(AlarmItem(hour = h, minute = m, label = label.ifBlank { "Alarm" }, repeat = repeat, snoozeMinutes = snooze))
-        }) { Text("Save", color = MaterialTheme.colorScheme.primary) } },
+        confirmButton = {
+            TextButton(onClick = {
+                val parts = time.split(":")
+                val hour = parts.getOrNull(0)?.toIntOrNull()
+                val minute = parts.getOrNull(1)?.toIntOrNull()
+                if (hour == null || minute == null || hour !in 0..23 || minute !in 0..59 ||
+                    (repeat == "custom" && daysMask == 0) ||
+                    (repeat == "date" && runCatching { LocalDate.parse(date) }.getOrNull() == null) ||
+                    (tone == "custom" && customAudio.isBlank())
+                ) {
+                    error = "Check time, repeat days and tune selection"
+                } else {
+                    onSave(AlarmItem(
+                        id = initial?.id ?: System.currentTimeMillis(),
+                        hour = hour, minute = minute,
+                        label = label.ifBlank { "Alarm" },
+                        repeat = repeat, daysMask = if (repeat == "custom") daysMask else 0,
+                        date = if (repeat == "date") date else "",
+                        tone = tone,
+                        enabled = initial?.enabled ?: true,
+                        snoozeMinutes = snooze, vibration = vibration,
+                        skipNext = initial?.skipNext ?: false,
+                        toneVolume = volume, fadeInSeconds = fade,
+                        vibrationPattern = vibrationPattern, autoStopMinutes = autoStop,
+                        smartWakeMinutes = smartWake, challenge = challenge, customAudioUri = customAudio
+                    ))
+                }
+            }) { Text("Save", color = MaterialTheme.colorScheme.primary) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
