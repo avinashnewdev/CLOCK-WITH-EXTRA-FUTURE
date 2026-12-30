@@ -419,13 +419,61 @@ private val chronosHinglish = mapOf(
     "App records are stored locally. Backup export is manual. Weather is fetched from Open-Meteo when requested." to "App records local device par save hote hain. Backup manually export karna hota hai. Weather request par Open-Meteo se aata hai.",
     "Reduce app refresh work while enabled." to "On rehne par app ka background refresh work kam hota hai.",
     "Turning a source off prevents FITCLOCK from using that sensor or data source. Android permission settings still apply." to "Kisi source ko off karne par FITCLOCK us sensor ya data source ka use nahi karega. Android permissions phir bhi lagu rahengi.",
-    "Used by timers that keep the Default option selected." to "Un timers mein use hota hai jahan Default option selected hai."
+    "Used by timers that keep the Default option selected." to "Un timers mein use hota hai jahan Default option selected hai.",
+    "Android home-screen widget" to "Android home-screen widget",
+    "Accent colour (HEX)" to "Accent colour (HEX)",
+    "Timer defaults" to "Timer defaults",
+    "Preferences" to "Preferences",
+    "Save emergency message" to "Emergency message save karein",
+    "Restore backup (JSON)" to "Backup restore (JSON)",
+    "Clear app data" to "App data saaf karein",
+    "Label" to "Label",
+    "Shadow" to "Shadow",
+    "Refresh" to "Refresh",
+    "Volume fade-in" to "Volume dheere badhayein",
+    "Vibration pattern" to "Vibration pattern",
+    "Snooze" to "Snooze",
+    "Auto-stop" to "Auto-stop",
+    "Dismiss challenge" to "Alarm band karne ka challenge",
+    "Priority" to "Priority",
+    "Frequency" to "Kitni baar",
+    "Reminder time" to "Reminder ka time",
+    "Pick" to "Chunein",
+    "Important" to "Zaroori",
+    "Important event" to "Zaroori event"
 )
 
 /** Pure translation helper; unknown text and user-entered content remain unchanged. */
 fun localizeChronosText(text: String, language: String): String {
     if (language != "hi") return text
-    return chronosHinglish[text] ?: text
+    chronosHinglish[text]?.let { return it }
+
+    val completeMatch = Regex("""(\\d+)% complete""").matchEntire(text)
+    if (completeMatch != null) return "${completeMatch.groupValues[1]}% poora"
+
+    return when {
+        text.startsWith("Every day · ") ->
+            "Har din · ${text.substringAfter("Every day · ")}"
+        text.startsWith("Interval selected: every ") ->
+            "Interval: har ${text.substringAfter("Interval selected: every ")}"
+        text.startsWith("Elapsed ") ->
+            "Beeta samay ${text.removePrefix("Elapsed ")}"
+        text.startsWith("Clock size · ") ->
+            "Ghadi ka size · ${text.substringAfter("Clock size · ")}"
+        text.startsWith("Background opacity · ") ->
+            "Background opacity · ${text.substringAfter("Background opacity · ")}"
+        text.startsWith("Font size · ") ->
+            "Font size · ${text.substringAfter("Font size · ")}"
+        text.startsWith("Corner radius · ") ->
+            "Corner radius · ${text.substringAfter("Corner radius · ")}"
+        text.startsWith("Border width · ") ->
+            "Border width · ${text.substringAfter("Border width · ")}"
+        text.startsWith("Live preview · ") ->
+            "Live preview · ${text.substringAfter("Live preview · ")}"
+        text.startsWith("Tap action: ") ->
+            "Tap action: ${text.substringAfter("Tap action: ")}"
+        else -> text
+    }
 }
 
 /** Material3 Text wrapper that reacts immediately to the selected app language. */
