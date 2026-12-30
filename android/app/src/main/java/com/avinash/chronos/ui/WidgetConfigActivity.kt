@@ -27,7 +27,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.avinash.chronos.localization.ChronosLanguageProvider
+import com.avinash.chronos.localization.ChronosText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,8 +74,9 @@ class WidgetConfigActivity : ComponentActivity() {
         val currentId = preferences.getLong(ChronosClockWidgetProvider.designKey(widgetId), designs.first().id)
 
         setContent {
-            MaterialTheme {
-                WidgetConfigScreen(
+            ChronosLanguageProvider(language = LocalStore.getString(this, "language", "hi")) {
+                MaterialTheme {
+                    WidgetConfigScreen(
                     designs = designs,
                     initialSelection = currentId,
                     onCancel = { finish() },
@@ -92,7 +94,8 @@ class WidgetConfigActivity : ComponentActivity() {
                         )
                         finish()
                     }
-                )
+                    )
+                }
             }
         }
     }
