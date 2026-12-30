@@ -139,6 +139,7 @@ data class WidgetDesignItem(
     val size: String = "M",
     val design: String = "digital",
     val background: String = "#FFFFFF",
+    val backgroundImageUri: String = "",
     val backgroundAlpha: Int = 90,
     val textColor: String = "#161616",
     val font: String = "Manrope",
@@ -435,6 +436,7 @@ object LocalStore {
             size = a.optString("size", "M"),
             design = a.optString("design", "digital"),
             background = a.optString("background", "#FFFFFF"),
+            backgroundImageUri = a.optString("backgroundImageUri", ""),
             backgroundAlpha = a.optInt("backgroundAlpha", 90),
             textColor = a.optString("textColor", "#161616"),
             font = a.optString("font", "Manrope"),
@@ -456,7 +458,8 @@ object LocalStore {
     }
     fun saveWidgetDesigns(context: Context, list: List<WidgetDesignItem>) = encode(context, "widgetDesigns", list.map { w ->
         JSONObject().put("id", w.id).put("type", w.type).put("size", w.size)
-            .put("design", w.design).put("background", w.background).put("backgroundAlpha", w.backgroundAlpha)
+            .put("design", w.design).put("background", w.background)
+            .put("backgroundImageUri", w.backgroundImageUri).put("backgroundAlpha", w.backgroundAlpha)
             .put("textColor", w.textColor).put("font", w.font).put("fontSize", w.fontSize)
             .put("fontWeight", w.fontWeight).put("radius", w.radius).put("borderColor", w.borderColor)
             .put("borderWidth", w.borderWidth).put("shadow", w.shadow).put("showDate", w.showDate)

@@ -8,6 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import com.avinash.chronos.MainActivity
@@ -169,15 +172,23 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             val bg = parseColor(design.background, Color.WHITE)
             val alpha = design.backgroundAlpha.coerceIn(0, 100) * 255 / 100
             val backgroundWithAlpha = Color.argb(alpha, Color.red(bg), Color.green(bg), Color.blue(bg))
-            views.setInt(R.id.widget_root, "setBackgroundColor", backgroundWithAlpha)
+            val imageBitmap = decodeWidgetBackground(context, design.backgroundImageUri)
+            views.setInt(R.id.widget_root, "setBackgroundColor", if (imageBitmap == null) backgroundWithAlpha else bg)
+            if (imageBitmap != null) {
+                views.setImageViewBitmap(R.id.widget_background, imageBitmap)
+                views.setInt(R.id.widget_background, "setImageAlpha", alpha)
+                views.setViewVisibility(R.id.widget_background, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_background, View.GONE)
+            }
             views.setInt(
-                R.id.widget_root,
+                R.id.widget_content,
                 "setOrientation",
                 if (design.layout == "row") android.widget.LinearLayout.HORIZONTAL else android.widget.LinearLayout.VERTICAL
             )
             val padding = (if (design.size == "S") 8f else if (design.size == "L") 18f else 14f) *
                 context.resources.displayMetrics.density
-            views.setViewPadding(R.id.widget_root, padding.toInt(), padding.toInt(), padding.toInt(), padding.toInt())
+            views.setViewPadding(R.id.widget_content, padding.toInt(), padding.toInt(), padding.toInt(), padding.toInt())
 
             val launch = Intent(context, MainActivity::class.java).apply {
                 val (tab, page) = when (design.tapAction) {
@@ -201,6 +212,24 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_clock, pending)
             views.setOnClickPendingIntent(R.id.widget_primary, pending)
             return views
+        }
+
+        private fun decodeWidgetBackground(context: Context, uriValue: String): Bitmap? {
+            if (uriValue.isBlank()) return null
+            return runCatching {
+                val uri = Uri.parse(uriValue)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, bounds)
+                } ?: return null
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+                var sample = 1
+                while (bounds.outWidth / sample > 640 || bounds.outHeight / sample > 640) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it, null, options)
+                }
+            }.getOrNull()
         }
 
         private fun parseColor(value: String, fallback: Int): Int =

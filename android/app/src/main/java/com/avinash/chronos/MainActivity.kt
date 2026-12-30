@@ -10,6 +10,8 @@ import android.media.ToneGenerator
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import android.net.Uri
 import android.os.Build
 import android.os.BatteryManager
@@ -2777,6 +2779,38 @@ private fun WidgetsTab(
         val current = selected ?: return
         onWidgetsChange(widgets.map { if (it.id == current.id) transform(it) else it })
     }
+    val widgetImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val result = runCatching {
+                widgetContext.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val bytes = widgetContext.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        require(output.size() + count <= 400_000) { "Choose an image smaller than 400 KB." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: error("Could not read the selected image.")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "The selected file is not a supported image." }
+                require(bounds.outWidth.toLong() * bounds.outHeight.toLong() <= 20_000_000L) {
+                    "Image dimensions must not exceed 20 megapixels."
+                }
+                require(selected != null) { "Select a widget design first." }
+                changeSelected { it.copy(backgroundImageUri = uri.toString()) }
+                ChronosClockWidgetProvider.refreshAll(widgetContext)
+            }
+            result.onSuccess {
+                Toast.makeText(widgetContext, "Widget background image saved", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(widgetContext, it.message ?: "Image could not be added", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val timePattern = if (selected?.format24Hour == true) {
         if (selected.showSeconds) "HH:mm:ss" else "HH:mm"
     } else {
@@ -2983,6 +3017,29 @@ private fun WidgetsTab(
                     listOf("stack" to "Stack", "row" to "Row").forEach { (value, label) ->
                         FilterChip(label, item.layout == value, accent) { changeSelected { it.copy(layout = value) } }
                     }
+                }
+            }
+
+            CardSurface {
+                Text("Background image", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (item.backgroundImageUri.isBlank()) "No image selected. Use a PNG, JPEG or WebP image up to 400 KB."
+                    else "A custom background image is saved for this design.",
+                    color = AppMuted,
+                    fontSize = 11.sp
+                )
+                OutlinedButton(
+                    onClick = { widgetImageLauncher.launch(arrayOf("image/png", "image/jpeg", "image/webp")) },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Choose background image") }
+                if (item.backgroundImageUri.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            changeSelected { it.copy(backgroundImageUri = "") }
+                            ChronosClockWidgetProvider.refreshAll(widgetContext)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Remove background image") }
                 }
             }
 

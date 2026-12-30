@@ -18,7 +18,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 | Reminders | Expanded native foundation — device checks pending | Daily time reminders and recurring 30/60/90-minute hydration notifications with boot restore; native edit/enable controls, notification permission and OEM delivery tests remain |
 | Calendar | Expanded native parity — device checks pending | Day/week/month views, search/upcoming, recurrence, all-day/time, reminder lead time, categories, important/description/color, local scheduled notifications and boot restore. Google Calendar provider sync and device delivery tests remain |
 | Habits | Expanded native parity — device checks pending | Habit editor with categories, priority, daily/weekly/monthly frequency, reminder time and color; active/archive and category filters; current/longest streak, 30-day completion, monthly completed/missed grid; native reminder scheduling and device parity remain |
-| Widgets | Expanded native designer + launcher configuration — device checks pending | 12 preview types, saved independent designs, add/select/duplicate/delete, size/design, colors/opacity, font/size/weight, shape, shadow, date/seconds/24h/weather/steps toggles, layout, refresh and tap actions; launcher configuration selects a saved design per instance and renders supported content. Background-image upload, full RemoteViews styling parity and launcher/OEM tests remain |
+| Widgets | Expanded native designer + launcher configuration — device checks pending | 12 preview types, saved independent designs, add/select/duplicate/delete, size/design, colors/opacity, font/size/weight, shape, shadow, date/seconds/24h/weather/steps toggles, layout, refresh and tap actions; per-design PNG/JPEG/WebP background images up to 400 KB are persisted and rendered behind native RemoteViews content. Preview image parity, all RemoteViews styles and launcher/OEM tests remain |
 | Settings | Expanded native parity — device checks pending | Language/theme/accent, clock font/size, 12/24-hour and seconds, timer defaults, weight/height/goal/emergency message, battery saver, separate Motion/GPS/Weather/Voice privacy gates, notification/exact-alarm access, versioned full-preferences JSON export and confirmed import/restore (v1 compatibility), clear-data. Full localization and device parity remain |
 | Watch / Health Connect | Not implemented | Requires compatible Wear OS/Health Connect source and explicit data-type permissions |
 
@@ -55,3 +55,10 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - Restore supports v2 full snapshots and v1 data-only backups; it validates entries before replacing preferences.
 - Settings includes a separate Restore backup action with an overwrite confirmation. Successful restores reschedule enabled alarms, calendar events, daily reminders, hydration and bedtime reminders, then refreshes launcher widgets.
 - In-progress step/GPS sensor flags are reset during restore; a sensor session is not falsely presented as running. Real-device validation of restore/rescheduling remains required.
+
+
+## Native widget background images — 30 December 2026
+
+- The designer accepts PNG, JPEG and WebP backgrounds up to 400 KB and 20 megapixels; selected document access is persisted.
+- Each widget design stores its own image URI. Native launcher AppWidget renders a sampled bitmap behind its content and applies the existing background opacity setting.
+- Unsupported/removed URIs fall back to the configured solid colour. Preview rendering and launcher/OEM verification remain pending.
