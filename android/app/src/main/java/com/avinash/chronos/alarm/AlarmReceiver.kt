@@ -44,9 +44,14 @@ class AlarmReceiver : BroadcastReceiver() {
                 putExtra("snooze", 5)
                 if (timer != null) {
                     putExtra("timer_tone", timer.tone)
-                    putExtra("timer_vibration", timer.vibration)
-                    putExtra("timer_volume", timer.volume)
-                    putExtra("timer_sound_duration", timer.soundDurationSeconds)
+                    putExtra("timer_vibration", when (timer.vibrationMode) {
+                        "on" -> true
+                        "off" -> false
+                        else -> LocalStore.getBoolean(context, "defaultTimerVibration", true)
+                    })
+                    putExtra("timer_volume", timer.volume.coerceIn(10, 100))
+                    putExtra("timer_sound_duration", if (timer.soundDurationSeconds < 0)
+                        LocalStore.getInt(context, "defaultTimerDuration", 30) else timer.soundDurationSeconds)
                 }
             }
             try { ContextCompat.startForegroundService(context, service) } catch (_: Exception) { }
