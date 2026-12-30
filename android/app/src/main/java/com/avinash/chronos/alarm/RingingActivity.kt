@@ -166,8 +166,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
     private fun snooze() {
         AlarmRingService.stop(this)
         getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
-        AlarmScheduler.scheduleAt(this, alarmId xor 0x40000000L,
-            System.currentTimeMillis() + snoozeMinutes * 60_000L, "Snoozed alarm")
+        AlarmScheduler.snooze(this, alarmId, snoozeMinutes)
         finish()
     }
 }
