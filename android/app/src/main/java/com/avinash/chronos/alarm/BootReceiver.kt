@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.avinash.chronos.calendar.EventScheduler
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.reminders.ReminderScheduler
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -18,5 +19,10 @@ class BootReceiver : BroadcastReceiver() {
         LocalStore.events(context).forEach { event ->
             EventScheduler.schedule(context, event)
         }
+        LocalStore.reminders(context).filter { it.enabled }.forEach { reminder ->
+            ReminderScheduler.scheduleDaily(context, reminder)
+        }
+        val hydration = LocalStore.hydrationSettings(context)
+        if (hydration.enabled) ReminderScheduler.scheduleHydration(context, hydration)
     }
 }
