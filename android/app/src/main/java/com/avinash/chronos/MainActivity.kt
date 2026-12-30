@@ -99,6 +99,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import com.avinash.chronos.localization.ChronosLanguageProvider
 import com.avinash.chronos.localization.ChronosText as Text
+import com.avinash.chronos.localization.localizeChronosText
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -216,6 +217,10 @@ private fun worldCityName(zone: String): String =
     WorldCityOptions.firstOrNull { it.second == zone }?.first
         ?: zone.substringAfterLast('/').replace('_', ' ')
 
+
+private fun showLocalizedToast(context: Context, message: String, duration: Int) {
+    Toast.makeText(context, localizeChronosText(context, message), duration).show()
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -412,13 +417,13 @@ private fun ChronosApp(
             LocalStore.putBoolean(context, "tracking", true)
             tracking = true
             ContextCompat.startForegroundService(context, Intent(context, StepTrackingService::class.java))
-        } else Toast.makeText(context, "Step tracking permission was not granted", Toast.LENGTH_LONG).show()
+        } else showLocalizedToast(context, "Step tracking permission was not granted", Toast.LENGTH_LONG)
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) {
             runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(LocalStore.exportJson(context).toByteArray()) } }
-                .onSuccess { Toast.makeText(context, "Chronos backup exported", Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, "Backup could not be written", Toast.LENGTH_LONG).show() }
+                .onSuccess { showLocalizedToast(context, "Chronos backup exported", Toast.LENGTH_SHORT) }
+                .onFailure { showLocalizedToast(context, "Backup could not be written", Toast.LENGTH_LONG) }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -455,7 +460,7 @@ private fun ChronosApp(
                 spoken.contains("stopwatch") && spoken.contains("start") -> {
                     stopwatchBase = SystemClock.elapsedRealtime(); stopwatchRunning = true
                 }
-                else -> Toast.makeText(context, "Command not understood", Toast.LENGTH_SHORT).show()
+                else -> showLocalizedToast(context, "Command not understood", Toast.LENGTH_SHORT)
             }
         }
     }
@@ -483,7 +488,7 @@ private fun ChronosApp(
                             weatherText = weatherText, weatherBusy = weatherBusy,
                             onWeather = {
                                 if (!privacyWeather) {
-                                    Toast.makeText(context, "Weather is disabled in Privacy settings", Toast.LENGTH_SHORT).show()
+                                    showLocalizedToast(context, "Weather is disabled in Privacy settings", Toast.LENGTH_SHORT)
                                 } else {
                                     weatherBusy = true
                                     // Open-Meteo is a public API; no secret key is embedded in the app.
@@ -502,7 +507,7 @@ private fun ChronosApp(
                             },
                             onVoice = {
                                 if (!privacyVoice) {
-                                    Toast.makeText(context, "Voice is disabled in Privacy settings", Toast.LENGTH_SHORT).show()
+                                    showLocalizedToast(context, "Voice is disabled in Privacy settings", Toast.LENGTH_SHORT)
                                 } else {
                                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -510,7 +515,7 @@ private fun ChronosApp(
                                         putExtra(RecognizerIntent.EXTRA_PROMPT, "Say: timer 5 minutes, alarm 7 am, stopwatch start")
                                     }
                                     runCatching { voiceLauncher.launch(intent) }.onFailure {
-                                        Toast.makeText(context, "Speech recognition is not available", Toast.LENGTH_LONG).show()
+                                        showLocalizedToast(context, "Speech recognition is not available", Toast.LENGTH_LONG)
                                     }
                                 }
                             },
@@ -622,13 +627,13 @@ private fun ChronosApp(
                                     stopwatchSaved = listOf(saved) + stopwatchSaved
                                     LocalStore.saveStopwatchHistory(context, stopwatchSaved)
                                     LocalStore.saveStopwatchDraft(context, stopwatchElapsed, laps)
-                                    Toast.makeText(context, "Stopwatch result saved", Toast.LENGTH_SHORT).show()
+                                    showLocalizedToast(context, "Stopwatch result saved", Toast.LENGTH_SHORT)
                                 }
                             },
                             onStopwatchShare = {
                                 val last = stopwatchSaved.firstOrNull()
                                 if (last == null) {
-                                    Toast.makeText(context, "Save a stopwatch result first", Toast.LENGTH_SHORT).show()
+                                    showLocalizedToast(context, "Save a stopwatch result first", Toast.LENGTH_SHORT)
                                 } else {
                                     val text = buildString {
                                         append("FITCLOCK stopwatch\nTotal: ${formatStopwatch(last.elapsedMs)}\n")
@@ -790,7 +795,7 @@ private fun ChronosApp(
                                 val minute = parts.getOrNull(1)?.toIntOrNull() ?: 30
                                 if (!AlarmScheduler.canSchedule(context)) {
                                     AlarmScheduler.requestPermission(context)
-                                    Toast.makeText(context, "Allow exact alarms before adding the wake-up alarm", Toast.LENGTH_LONG).show()
+                                    showLocalizedToast(context, "Allow exact alarms before adding the wake-up alarm", Toast.LENGTH_LONG)
                                 } else {
                                     val wakeAlarm = AlarmItem(
                                         hour = hour, minute = minute, label = "Sleep wake-up",
@@ -800,7 +805,7 @@ private fun ChronosApp(
                                     val existing = alarms.firstOrNull { it.label == "Sleep wake-up" }
                                     if (existing == null) addAlarm(context, wakeAlarm, alarms) { alarms = it }
                                     else updateAlarm(context, wakeAlarm.copy(id = existing.id), alarms) { alarms = it }
-                                    Toast.makeText(context, "Daily wake-up alarm saved", Toast.LENGTH_SHORT).show()
+                                    showLocalizedToast(context, "Daily wake-up alarm saved", Toast.LENGTH_SHORT)
                                 }
                             },
                             sleepSoundPlaying = sleepSoundPlaying,
@@ -900,11 +905,7 @@ private fun ChronosApp(
                                 }
                             },
                             onAddNative = {
-                                Toast.makeText(
-                                    context,
-                                    "Long-press the Android home screen and choose the FITCLOCK clock widget.",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                showLocalizedToast(context, "Long-press the Android home screen and choose the FITCLOCK clock widget.", Toast.LENGTH_LONG)
                             }
                         )
                         "Settings" -> SettingsTab(
@@ -1010,7 +1011,7 @@ private fun ChronosApp(
         AlarmEditorDialog(initial = editingAlarm, onDismiss = { showAlarmDialog = false }, onSave = { item ->
             if (!AlarmScheduler.canSchedule(context)) {
                 AlarmScheduler.requestPermission(context)
-                Toast.makeText(context, "Allow Alarms & reminders, then save the alarm again", Toast.LENGTH_LONG).show()
+                showLocalizedToast(context, "Allow Alarms & reminders, then save the alarm again", Toast.LENGTH_LONG)
             } else {
                 if (editingAlarm == null) addAlarm(context, item, alarms) { alarms = it }
                 else updateAlarm(context, item, alarms) { alarms = it }
@@ -1045,7 +1046,7 @@ private fun ChronosApp(
                 EventScheduler.schedule(context, item)
                 if (!item.allDay && !AlarmScheduler.canSchedule(context)) {
                     AlarmScheduler.requestPermission(context)
-                    Toast.makeText(context, "Allow exact alarms to receive calendar reminders", Toast.LENGTH_LONG).show()
+                    showLocalizedToast(context, "Allow exact alarms to receive calendar reminders", Toast.LENGTH_LONG)
                 }
                 if (Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -1113,10 +1114,10 @@ private fun ChronosApp(
                         ChronosClockWidgetProvider.refreshAll(context)
                     }
                     result.onSuccess {
-                        Toast.makeText(context, "Backup restored. App data refreshed.", Toast.LENGTH_LONG).show()
+                        showLocalizedToast(context, "Backup restored. App data refreshed.", Toast.LENGTH_LONG)
                         activity?.recreate()
                     }.onFailure {
-                        Toast.makeText(context, "Restore failed: ${it.message ?: "Invalid backup"}", Toast.LENGTH_LONG).show()
+                        showLocalizedToast(context, "Restore failed: ${it.message ?: "Invalid backup"}", Toast.LENGTH_LONG)
                     }
                 }) { Text("Restore", color = accent) }
             },
@@ -1157,7 +1158,7 @@ private fun ChronosApp(
                 dailyGoal = "8000"
                 LocalStore.putBoolean(context, "step_needs_baseline", true)
                 showClearConfirm = false
-                Toast.makeText(context, "App data cleared", Toast.LENGTH_SHORT).show()
+                showLocalizedToast(context, "App data cleared", Toast.LENGTH_SHORT)
             }) { Text("Clear data", color = accent) } },
             dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } })
     }
@@ -2663,7 +2664,7 @@ private fun EventEditorDialog(
             TextButton(onClick = {
                 val rem = reminder.toIntOrNull() ?: 15
                 if (title.isBlank() || rem !in 0..1440 || (!allDay && endTime < startTime)) {
-                    Toast.makeText(context, "Check title, reminder and event times", Toast.LENGTH_SHORT).show()
+                    showLocalizedToast(context, "Check title, reminder and event times", Toast.LENGTH_SHORT)
                 } else {
                     onSave(CalendarEventItem(
                         id = initial?.id ?: System.currentTimeMillis(),
@@ -2906,9 +2907,9 @@ private fun WidgetsTab(
                 ChronosClockWidgetProvider.refreshAll(widgetContext)
             }
             result.onSuccess {
-                Toast.makeText(widgetContext, "Widget background image saved", Toast.LENGTH_SHORT).show()
+                showLocalizedToast(widgetContext, "Widget background image saved", Toast.LENGTH_SHORT)
             }.onFailure {
-                Toast.makeText(widgetContext, it.message ?: "Image could not be added", Toast.LENGTH_LONG).show()
+                showLocalizedToast(widgetContext, it.message ?: "Image could not be added", Toast.LENGTH_LONG)
             }
         }
     }
