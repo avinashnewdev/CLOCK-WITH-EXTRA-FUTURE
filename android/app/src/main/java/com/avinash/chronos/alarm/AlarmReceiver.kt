@@ -75,12 +75,3 @@ class AlarmReceiver : BroadcastReceiver() {
         } catch (_: Exception) { }
     }
 }
-
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent?) {
-        LocalStore.alarms(context).filter { it.enabled }.forEach { AlarmScheduler.schedule(context, it) }
-        LocalStore.timers(context).filter { it.running && it.endAtMs > System.currentTimeMillis() }.forEach {
-            AlarmScheduler.scheduleAt(context, it.id, it.endAtMs, it.label)
-        }
-    }
-}
