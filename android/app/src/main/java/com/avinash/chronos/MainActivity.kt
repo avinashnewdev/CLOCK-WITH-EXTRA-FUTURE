@@ -970,7 +970,7 @@ private fun ChronosApp(
                             defaultTimerDuration = defaultTimerDuration,
                             onDefaultTimerDuration = { defaultTimerDuration = it; LocalStore.putInt(context, "defaultTimerDuration", it) },
                             language = language,
-                            onLanguage = { language = it; LocalStore.putString(context, "language", it) },
+                            onLanguage = { language = it; LocalStore.putString(context, "language", it); ChronosClockWidgetProvider.refreshAll(context) },
                             theme = theme,
                             onTheme = { theme = it; LocalStore.putString(context, "theme", it) },
                             accentHex = accentHex,
