@@ -234,8 +234,15 @@ private fun ChronosApp() {
         }
     }
     LaunchedEffect(stopwatchRunning) {
+        var lastPersistAt = SystemClock.elapsedRealtime()
         while (stopwatchRunning) {
-            stopwatchElapsed = stopwatchAccumulated + (SystemClock.elapsedRealtime() - stopwatchBase)
+            val elapsed = stopwatchAccumulated + (SystemClock.elapsedRealtime() - stopwatchBase)
+            stopwatchElapsed = elapsed
+            val elapsedNow = SystemClock.elapsedRealtime()
+            if (elapsedNow - lastPersistAt >= 5_000L) {
+                LocalStore.saveStopwatchDraft(context, elapsed, LocalStore.stopwatchDraftLaps(context))
+                lastPersistAt = elapsedNow
+            }
             delay(50)
         }
     }
@@ -385,9 +392,7 @@ private fun ChronosApp() {
                                     stopwatchRunning = false
                                 }
                                 if (stopwatchElapsed > 0L) {
-                                    val splits = laps.mapIndexed { index, total ->
-                                        CoreLogic.stopwatchLapSplits(laps)[index]
-                                    }
+                                    val splits = CoreLogic.stopwatchLapSplits(laps)
                                     val saved = StopwatchResult(elapsedMs = stopwatchElapsed, lapSplitsMs = splits)
                                     stopwatchSaved = listOf(saved) + stopwatchSaved
                                     LocalStore.saveStopwatchHistory(context, stopwatchSaved)
@@ -510,10 +515,6 @@ private fun ChronosApp() {
                             },
                             onArchive = { selected ->
                                 habits = habits.map { if (it.id == selected.id) it.copy(archived = !it.archived) else it }
-                                LocalStore.saveHabits(context, habits)
-                            },
-                            onDelete = { selected ->
-                                habits = habits.filterNot { it.id == selected.id }
                                 LocalStore.saveHabits(context, habits)
                             }
                         )
