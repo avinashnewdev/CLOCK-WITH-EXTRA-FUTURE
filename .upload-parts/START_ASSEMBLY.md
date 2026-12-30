@@ -1,1 +1,0 @@
-This marker starts the one-time GitHub Actions reconstruction of the uploaded split source files. It is removed with the temporary upload fragments.

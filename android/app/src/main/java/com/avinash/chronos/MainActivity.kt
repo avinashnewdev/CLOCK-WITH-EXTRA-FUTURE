@@ -382,29 +382,122 @@ private fun ChronosApp() {
                             events = events.filterNot { it.id == event.id }; LocalStore.saveEvents(context, events)
                         })
                         "Health" -> HealthTab(
-                            page = healthPage, onPage = { healthPage = it }, stepCount = stepCount,
-                            goal = dailyGoal.toIntOrNull() ?: 8000, tracking = tracking,
+                            page = healthPage,
+                            onPage = { healthPage = it },
+                            stepCount = stepCount,
+                            goal = dailyGoal.toIntOrNull() ?: 8000,
+                            tracking = tracking,
                             onTracking = { enabled ->
                                 if (enabled) {
-                                    if (Build.VERSION.SDK_INT >= 29 && ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) {
+                                    if (Build.VERSION.SDK_INT >= 29 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
+                                    ) {
                                         stepPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                                     } else {
-                                        tracking = true; LocalStore.putBoolean(context, "tracking", true)
+                                        tracking = true
+                                        LocalStore.putBoolean(context, "tracking", true)
                                         ContextCompat.startForegroundService(context, Intent(context, StepTrackingService::class.java))
                                     }
                                 } else {
-                                    tracking = false; LocalStore.putBoolean(context, "tracking", false)
+                                    tracking = false
+                                    LocalStore.putBoolean(context, "tracking", false)
                                     LocalStore.putBoolean(context, "step_needs_baseline", true)
                                     context.stopService(Intent(context, StepTrackingService::class.java))
                                 }
                             },
-                            language = language, onLanguage = { language = it; LocalStore.putString(context, "language", it) },
-                            theme = theme, onTheme = { theme = it; LocalStore.putString(context, "theme", it) },
-                            accentHex = accentHex, onAccent = { accentHex = it; LocalStore.putString(context, "accent", it) },
-                            weight = bodyWeight, height = bodyHeight, goal = dailyGoal,
+                            weight = bodyWeight,
+                            height = bodyHeight,
+                            onProfile = { weight, height ->
+                                bodyWeight = weight
+                                bodyHeight = height
+                                LocalStore.putString(context, "weight", weight)
+                                LocalStore.putString(context, "height", height)
+                            },
+                            workouts = workouts,
+                            onAddWorkout = { type, duration, calories ->
+                                val entry = WorkoutItem(type = type, durationMinutes = duration, calories = calories)
+                                workouts = listOf(entry) + workouts
+                                LocalStore.saveWorkouts(context, workouts)
+                            },
+                            breathMinutes = breathMinutes,
+                            onBreathMinutes = { value ->
+                                breathMinutes = value.coerceIn(1, 5)
+                                breathSeconds = 0L
+                                breathRunning = false
+                            },
+                            breathRunning = breathRunning,
+                            breathSeconds = breathSeconds,
+                            onBreathToggle = {
+                                if (breathRunning) {
+                                    breathRunning = false
+                                } else {
+                                    if (breathSeconds >= breathMinutes * 60L) breathSeconds = 0L
+                                    breathRunning = true
+                                }
+                            },
+                            sleepStart = sleepStart,
+                            sleepHistory = sleepHistory,
+                            onSleepStart = {
+                                sleepStart = System.currentTimeMillis()
+                                LocalStore.putLong(context, "sleepStart", sleepStart)
+                            },
+                            onSleepFinish = {
+                                if (sleepStart > 0L) {
+                                    val endedAt = System.currentTimeMillis()
+                                    val item = SleepItem(
+                                        startAtMs = sleepStart,
+                                        endAtMs = endedAt,
+                                        durationMinutes = ((endedAt - sleepStart).coerceAtLeast(0L) / 60_000L)
+                                    )
+                                    sleepHistory = listOf(item) + sleepHistory
+                                    LocalStore.saveSleepHistory(context, sleepHistory)
+                                    sleepStart = 0L
+                                    LocalStore.putLong(context, "sleepStart", 0L)
+                                }
+                            }
+                        )
+                        "Habits" -> HabitsTab(
+                            habits = habits,
+                            onAdd = { showHabitDialog = true },
+                            onToggle = { selected ->
+                                habits = habits.map { if (it.id == selected.id) it.toggledToday() else it }
+                                LocalStore.saveHabits(context, habits)
+                            },
+                            onArchive = { selected ->
+                                habits = habits.map { if (it.id == selected.id) it.copy(archived = !it.archived) else it }
+                                LocalStore.saveHabits(context, habits)
+                            },
+                            onDelete = { selected ->
+                                habits = habits.filterNot { it.id == selected.id }
+                                LocalStore.saveHabits(context, habits)
+                            }
+                        )
+                        "Widgets" -> WidgetsTab(
+                            onAdd = {
+                                Toast.makeText(
+                                    context,
+                                    "Long-press the Android home screen and choose the Chronos clock widget.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        )
+                        "Settings" -> SettingsTab(
+                            language = language,
+                            onLanguage = { language = it; LocalStore.putString(context, "language", it) },
+                            theme = theme,
+                            onTheme = { theme = it; LocalStore.putString(context, "theme", it) },
+                            accentHex = accentHex,
+                            onAccent = { accentHex = it; LocalStore.putString(context, "accent", it) },
+                            weight = bodyWeight,
+                            height = bodyHeight,
+                            goal = dailyGoal,
                             onProfile = { weight, height, goal ->
-                                bodyWeight = weight; bodyHeight = height; dailyGoal = goal
-                                LocalStore.putString(context, "weight", weight); LocalStore.putString(context, "height", height); LocalStore.putString(context, "goal", goal)
+                                bodyWeight = weight
+                                bodyHeight = height
+                                dailyGoal = goal
+                                LocalStore.putString(context, "weight", weight)
+                                LocalStore.putString(context, "height", height)
+                                LocalStore.putString(context, "goal", goal)
                             },
                             canScheduleAlarms = AlarmScheduler.canSchedule(context),
                             onAlarmPermission = { AlarmScheduler.requestPermission(context) },
@@ -414,7 +507,6 @@ private fun ChronosApp() {
                                 if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                         )
-                    }
                 }
                 if (!fullScreenClock) BottomNavigation(selectedTab, accent, isDark) { selectedTab = it }
             }
