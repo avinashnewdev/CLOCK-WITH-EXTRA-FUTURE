@@ -8,17 +8,17 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 | Alarm | Expanded native parity — device checks pending | Per-alarm sound/custom audio, volume/fade, vibration patterns, snooze/auto-stop, Smart Wake checks from recent step sensor activity, Math/Shake/20-step dismiss challenges and persistent history. Smart-wake usability, alarm accuracy, silent-mode/OEM tests remain |
 | Timer | Expanded native parity — device checks pending | 1-second to 24-hour custom timer; tune preview, volume, vibration, sound auto-stop; repeat and continuous repeat; editable presets; pause/resume/reset/+1 min; settings-inherited defaults; exact AlarmManager scheduling; 25/50-minute Pomodoro with background 5-minute breaks and persisted cycle count. Custom audio, complete foreground countdown controls, OEM/device testing and visual comparison remain |
 | Stopwatch | Expanded native parity — lifecycle checks pending | Persisted stopwatch history and draft, cumulative lap splits, Best/Worst/Average lap display, Stop & Save, share last result and clear history; emulator/device lifecycle and pixel checks remain |
-| World clock | Expanded native parity — device checks pending | HTML's eight featured cities plus searchable IANA time-zone database, saved add/remove list (up to 50 zones), live local times/dates, day/night label and offset from device local time; daylight-saving rules use Android ZoneId database. City-name disambiguation and visual/device checks remain |
+| World clock | IANA time-zone search implemented — device checks pending | Eight featured cities plus searchable non-system IANA time zones, saved add/remove list (up to 50 zones), live local times/dates, day/night label and offset from device local time; daylight-saving rules use Android ZoneId database. City-name disambiguation and visual/device checks remain |
 | Weather | Implemented foundation | Forecast detail, cache and failure-state polish |
 | Voice | Partial | Microphone permission UX and full command grammar |
-| Steps | Expanded native parity — device checks pending | Hardware daily step counter, archived daily totals with walking/running seconds, live cadence from real STEP_DETECTOR events, walking/running minutes, estimated pace/calories, 7/30-day reports, activity history and reset controls; GPS foreground walking sessions with pause/resume, distance/steps/time and saved summaries. Phones without a hardware step-detector show cadence unavailable; watch merge, route maps and OEM testing remain |
+| Steps | GPS route trace implemented — device checks pending | Hardware daily step counter, archived daily totals with walking/running seconds, live cadence from real STEP_DETECTOR events, walking/running minutes, estimated pace/calories, 7/30-day reports, activity history and reset controls; GPS foreground walking sessions with pause/resume, distance/steps/time and saved summaries. Accepted GPS points persist through pause/resume and into history; a native route polyline preview appears during and after a walk. Phones without a hardware step-detector show cadence unavailable; map tiles, watch merge and OEM testing remain |
 | Fitness | Expanded native parity — device checks pending | Age/weight/height profile, validated BMI category and step-length estimate, Start/Finish elapsed-time workout sessions, custom workout names, MET-based calorie estimates, persistent active session and workout history, rolling 7-day workout calories. Device UX and parity checks remain |
 | Breathing | Implemented foundation | Accessibility and animation polish |
 | Sleep | Expanded native parity — device checks pending | Persisted bedtime/wake and sleep-goal settings, daily bedtime reminders, wake alarm creation, White/Brown/Rain background noise service with timer, sleep log/history and night mode; device audio/battery behavior and full sleep analytics remain |
 | Reminders | Expanded native foundation — device checks pending | Daily time reminders and recurring 30/60/90-minute hydration notifications with boot restore; native edit/enable controls, notification permission and OEM delivery tests remain |
 | Calendar | Expanded native parity — device checks pending | Day/week/month views, search/upcoming, recurrence, all-day/time, reminder lead time, categories, important/description/color, local scheduled notifications and boot restore. Google Calendar provider sync and device delivery tests remain |
 | Habits | Expanded native parity — device checks pending | Habit editor with categories, priority, daily/weekly/monthly frequency, reminder time and color; active/archive and category filters; current/longest streak, 30-day completion, monthly completed/missed grid; native reminder scheduling and device parity remain |
-| Widgets | Expanded native designer + launcher configuration — device checks pending | 12 preview types, saved independent designs, add/select/duplicate/delete, size/design, colors/opacity, font/size/weight, shape, shadow, date/seconds/24h/weather/steps toggles, layout, refresh and tap actions; per-design PNG/JPEG/WebP background images up to 400 KB are persisted and rendered behind native RemoteViews content. Preview image parity, all RemoteViews styles and launcher/OEM tests remain |
+| Widgets | Custom background images implemented — device checks pending | 12 preview types, saved independent designs, add/select/duplicate/delete, size/design, colors/opacity, font/size/weight, shape, shadow, date/seconds/24h/weather/steps toggles, layout, refresh and tap actions; per-design PNG/JPEG/WebP background images up to 400 KB and 20 MP are persisted, shown in the designer preview and rendered behind native RemoteViews content. Complete RemoteViews style parity and launcher/OEM tests remain |
 | Settings | Expanded native parity — device checks pending | Language/theme/accent, clock font/size, 12/24-hour and seconds, timer defaults, weight/height/goal/emergency message, battery saver, separate Motion/GPS/Weather/Voice privacy gates, notification/exact-alarm access, versioned full-preferences JSON export and confirmed import/restore (v1 compatibility), clear-data. Full localization and device parity remain |
 | Watch / Health Connect | Not implemented | Requires compatible Wear OS/Health Connect source and explicit data-type permissions |
 
@@ -37,16 +37,16 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - **Alarm:** per-alarm tune/custom audio, volume/fade, vibration pattern, snooze, auto-stop, Smart Wake motion window, Math/Shake/20-step dismissal challenge and persistent alarm history.
 - **Reminders:** daily scheduled reminders and recurring hydration notifications, restored after reboot.
 - **Sleep:** bedtime/wake schedule, sleep goal, bedtime notification, daily wake-up alarm, white/brown/rain noise in a foreground service and night-mode control.
-- **Walking:** foreground GPS session, hardware step detector, pause/resume/finish, distance and time tracking, saved sessions and GPS outlier filtering.
-- **Step reports:** archived daily hardware counts, 7/30-day reports, average/total/goal days, activity history, today-only reset and history-only clear. Missing days remain zero; no synthetic step samples are added.
-- **Widgets:** per-instance saved designer configurations and launcher configuration selection; native provider renders supported clock/date/alarm/timer/stopwatch/steps/fitness/battery/world content and opens tap-selected app screens.
+- **Walking:** foreground GPS session, hardware step detector, pause/resume/finish, distance and time tracking, locally persisted/sampled route coordinates, saved session route traces and GPS outlier filtering.
+- **Step reports:** archived daily hardware counts, 7/30-day reports, average/total/goal days, activity history, today-only reset and history-only clear. Missing days remain zero; no synthetic step samples are added. Walking GPS routes are sampled locally and visualized as polylines; this is not turn-by-turn mapping.
+- **Widgets:** per-instance saved designer configurations and launcher configuration selection; native provider renders supported clock/date/alarm/timer/stopwatch/steps/fitness/battery/world content, supports per-design local background images, and opens tap-selected app screens.
 - **Fitness:** age/weight/height profile, BMI category and stride estimate; persisted Start/Finish workout sessions (Walking/Running/Cycling/Custom); MET-based calorie calculation, exact duration history and rolling 7-day workout summary.
 
 ### Important verification limits
 - CI compilation/unit tests do not replace emulator/physical-device tests.
 - GPS accuracy, step sensors, permissions, background service behavior, alarm delivery, notification restrictions and audio playback still need device/OEM verification.
 - Pixel-level comparison against the original HTML has not yet been completed.
-- Remaining major parity areas include Android AppWidget background-image rendering and complete style parity, step walk/run cadence and watch integration, GPS route map and detailed activity reports, richer Fitness metrics, world-clock city search, voice/weather behavior, remaining settings/localization, emulator/physical-device visual checks and release signing.
+- Remaining major parity areas include complete RemoteViews style parity, step watch integration, offline/online map tiles and richer route/activity reports, richer Fitness metrics, voice/weather behavior, full settings localization, emulator/physical-device visual checks and release signing.
 
 
 ## Backup restore progress — 30 December 2026
@@ -61,7 +61,7 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 
 - The designer accepts PNG, JPEG and WebP backgrounds up to 400 KB and 20 megapixels; selected document access is persisted.
 - Each widget design stores its own image URI. Native launcher AppWidget renders a sampled bitmap behind its content and applies the existing background opacity setting.
-- Unsupported/removed URIs fall back to the configured solid colour. Preview rendering and launcher/OEM verification remain pending.
+- Unsupported/removed URIs fall back to the configured solid colour. The Compose designer now previews the selected image, reads it off the main thread, and releases old persisted URI grants when the image is replaced or removed. Launcher/OEM verification remains pending.
 
 
 ## World Clock IANA search — 30 December 2026
@@ -79,3 +79,9 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - The native Steps UI draws a simple local route trace during an active walk and displays saved traces in history. This is a route polyline preview, not an online map or turn-by-turn navigation.
 - GPS permission and the existing privacy GPS toggle remain in control. Restore clears an unfinished live route; location data remains on-device.
 - Real-world route accuracy, battery use and OEM background behavior still require device testing.
+
+
+## GPS route reliability and unit coverage — 30 December 2026
+
+- A location jump greater than 80 metres is ignored without replacing the last trusted GPS baseline, preventing an outlier from drawing a misleading long segment on the route trace.
+- Added unit regression coverage for rejecting inaccurate fixes, rejecting teleport spikes and accepting normal walking-sized GPS segments.
