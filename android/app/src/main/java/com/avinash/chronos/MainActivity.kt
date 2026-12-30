@@ -4,10 +4,14 @@ import android.Manifest
 import android.app.Activity
 import android.app.TimePickerDialog
 import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
@@ -171,7 +175,16 @@ private fun ChronosApp() {
     var sleepHistory by remember { mutableStateOf(LocalStore.sleepHistory(context)) }
     var tracking by remember { mutableStateOf(LocalStore.getBoolean(context, "tracking", false)) }
     var stepCount by remember { mutableLongStateOf(LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)) }
+    var timerHours by remember { mutableStateOf("0") }
     var timerMinutes by remember { mutableStateOf("5") }
+    var timerSeconds by remember { mutableStateOf("0") }
+    var timerTone by remember { mutableStateOf(LocalStore.getString(context, "timerFormTone", "def")) }
+    var timerVibration by remember { mutableStateOf(LocalStore.getBoolean(context, "timerFormVibration", true)) }
+    var timerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormVolume", 50)) }
+    var timerSoundDuration by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormDuration", 30)) }
+    var timerRepeat by remember { mutableIntStateOf(0) }
+    var timerPresets by remember { mutableStateOf(LocalStore.timerPresets(context)) }
+    var customPresetMinutes by remember { mutableStateOf("") }
     var stopwatchRunning by remember { mutableStateOf(false) }
     var stopwatchBase by remember { mutableLongStateOf(0L) }
     var stopwatchAccumulated by remember { mutableLongStateOf(LocalStore.stopwatchDraftElapsed(context)) }
@@ -353,8 +366,28 @@ private fun ChronosApp() {
                             }, onSkipAlarm = { item ->
                                 updateAlarm(context, item.copy(skipNext = true), alarms) { alarms = it }
                             }, timers = timers,
-                            timerMinutes = timerMinutes, onTimerMinutes = { timerMinutes = it },
-                            onAddTimer = { mins -> addTimer(context, mins, timers) { timers = it } },
+                            timerHours = timerHours, onTimerHours = { timerHours = it.filter(Char::isDigit).take(2) },
+                            timerMinutes = timerMinutes, onTimerMinutes = { timerMinutes = it.filter(Char::isDigit).take(2) },
+                            timerSeconds = timerSeconds, onTimerSeconds = { timerSeconds = it.filter(Char::isDigit).take(2) },
+                            timerTone = timerTone, onTimerTone = { timerTone = it; LocalStore.putString(context, "timerFormTone", it) },
+                            timerVibration = timerVibration, onTimerVibration = { timerVibration = it; LocalStore.putBoolean(context, "timerFormVibration", it) },
+                            timerVolume = timerVolume, onTimerVolume = { timerVolume = it; LocalStore.putInt(context, "timerFormVolume", it) },
+                            timerSoundDuration = timerSoundDuration, onTimerSoundDuration = { timerSoundDuration = it; LocalStore.putInt(context, "timerFormDuration", it) },
+                            timerRepeat = timerRepeat, onTimerRepeat = { timerRepeat = it },
+                            timerPresets = timerPresets, customPresetMinutes = customPresetMinutes,
+                            onCustomPresetMinutes = { customPresetMinutes = it.filter(Char::isDigit).take(4) },
+                            onSavePreset = {
+                                val minutes = customPresetMinutes.toIntOrNull()
+                                if (minutes != null && minutes in 1..1440 && minutes !in timerPresets) {
+                                    timerPresets = (timerPresets + minutes).sorted()
+                                    LocalStore.saveTimerPresets(context, timerPresets)
+                                    customPresetMinutes = ""
+                                }
+                            },
+                            onAddTimer = { durationMs ->
+                                addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibration,
+                                    timerVolume, timerSoundDuration) { timers = it }
+                            },
                             onPauseTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
                                 val remaining = (item.endAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -364,10 +397,23 @@ private fun ChronosApp() {
                                 val updated = item.copy(running = true, endAtMs = System.currentTimeMillis() + item.remainingMs)
                                 timers = timers.map { if (it.id == item.id) updated else it }; LocalStore.saveTimers(context, timers)
                                 AlarmScheduler.scheduleAt(context, updated.id, updated.endAtMs, updated.label)
+                            }, onResetTimer = { item ->
+                                AlarmScheduler.cancel(context, item.id)
+                                val updated = item.copy(running = false, endAtMs = 0L, remainingMs = item.durationMs)
+                                timers = timers.map { if (it.id == item.id) updated else it }; LocalStore.saveTimers(context, timers)
+                            }, onExtendTimer = { item ->
+                                val updated = if (item.running) item.copy(endAtMs = item.endAtMs + 60_000L, remainingMs = item.remainingMs + 60_000L)
+                                    else item.copy(remainingMs = item.remainingMs + 60_000L)
+                                timers = timers.map { if (it.id == item.id) updated else it }; LocalStore.saveTimers(context, timers)
+                                if (updated.running) AlarmScheduler.scheduleAt(context, updated.id, updated.endAtMs, updated.label)
+                            }, onUpdateTimer = { updated ->
+                                timers = timers.map { if (it.id == updated.id) updated else it }
+                                LocalStore.saveTimers(context, timers)
                             }, onDeleteTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
                                 timers = timers.filterNot { it.id == item.id }; LocalStore.saveTimers(context, timers)
-                            }, stopwatchElapsed = stopwatchElapsed, stopwatchRunning = stopwatchRunning,
+                            }, onPreviewTimerTone = { tone, volume -> previewTimerTone(tone, volume) },
+                            stopwatchElapsed = stopwatchElapsed, stopwatchRunning = stopwatchRunning,
                             stopwatchLaps = laps, stopwatchSaved = stopwatchSaved,
                             onStopwatchStart = { stopwatchBase = SystemClock.elapsedRealtime(); stopwatchRunning = true },
                             onStopwatchPause = {
@@ -645,13 +691,46 @@ private fun updateAlarm(context: Context, alarm: AlarmItem, current: List<AlarmI
     update(next); LocalStore.saveAlarms(context, next)
     if (alarm.enabled) AlarmScheduler.schedule(context, alarm) else AlarmScheduler.cancel(context, alarm.id)
 }
-private fun addTimer(context: Context, minutes: Int, current: List<TimerItem>, update: (List<TimerItem>) -> Unit) {
-    val duration = minutes.coerceIn(1, 1440) * 60_000L
-    val item = TimerItem(label = "$minutes min timer", durationMs = duration,
-        endAtMs = System.currentTimeMillis() + duration, remainingMs = duration, running = true)
+private fun addTimer(
+    context: Context,
+    durationMs: Long,
+    current: List<TimerItem>,
+    repeatCount: Int,
+    tone: String,
+    vibration: Boolean,
+    volume: Int,
+    soundDurationSeconds: Int,
+    update: (List<TimerItem>) -> Unit
+) {
+    val duration = durationMs.coerceIn(1_000L, 86_400_000L)
+    val item = TimerItem(
+        label = formatCountdown(duration),
+        durationMs = duration,
+        endAtMs = System.currentTimeMillis() + duration,
+        remainingMs = duration,
+        running = true,
+        repeatRemaining = repeatCount,
+        tone = tone,
+        vibration = vibration,
+        volume = volume.coerceIn(10, 100),
+        soundDurationSeconds = soundDurationSeconds.coerceIn(0, 3600)
+    )
     val next = current + item
     update(next); LocalStore.saveTimers(context, next)
     AlarmScheduler.scheduleAt(context, item.id, item.endAtMs, item.label)
+}
+private fun previewTimerTone(tone: String, volume: Int) {
+    runCatching {
+        val generator = ToneGenerator(AudioManager.STREAM_ALARM, volume.coerceIn(10, 100))
+        val kind = when (tone) {
+            "beep" -> ToneGenerator.TONE_PROP_BEEP
+            "pulse" -> ToneGenerator.TONE_PROP_PROMPT
+            "rise" -> ToneGenerator.TONE_DTMF_5
+            else -> ToneGenerator.TONE_PROP_ACK
+        }
+        generator.startTone(kind, 1100)
+        Handler(Looper.getMainLooper()).postDelayed({ runCatching { generator.release() } }, 1200L)
+    }
 }
 private fun formatStopwatch(ms: Long): String {
     val minutes = ms / 60_000; val seconds = (ms / 1000) % 60; val centis = (ms / 10) % 100
