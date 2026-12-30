@@ -77,8 +77,10 @@ object ReminderScheduler {
         pending.cancel()
     }
 
-    private fun requestCode(id: Long, hydration: Boolean): Int =
-        (id xor (id ushr 32) xor if (hydration) 0x45A1L else 0x12B3L).toInt()
+    private fun requestCode(id: Long, hydration: Boolean): Int {
+        val marker = if (hydration) 0x45A1L else 0x12B3L
+        return (id xor (id ushr 32) xor marker).toInt()
+    }
 
     const val EXTRA_ID = "reminder_id"
     const val EXTRA_HYDRATION = "reminder_hydration"
