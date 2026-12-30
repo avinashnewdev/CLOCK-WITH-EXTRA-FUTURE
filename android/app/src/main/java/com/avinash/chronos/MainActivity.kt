@@ -420,7 +420,7 @@ private fun ChronosApp() {
                             }, onDeleteTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
                                 timers = timers.filterNot { it.id == item.id }; LocalStore.saveTimers(context, timers)
-                            }, onPreviewTimerTone = { tone, volume -> previewTimerTone(tone, volume) },
+                            }, onPreviewTimerTone = { tone, volume -> previewTimerTone(if (tone == "def") defaultTimerTone else tone, volume) },
                             stopwatchElapsed = stopwatchElapsed, stopwatchRunning = stopwatchRunning,
                             stopwatchLaps = laps, stopwatchSaved = stopwatchSaved,
                             onStopwatchStart = { stopwatchBase = SystemClock.elapsedRealtime(); stopwatchRunning = true },
@@ -1403,6 +1403,10 @@ private fun WidgetsTab(onAdd: () -> Unit) {
 
 @Composable
 private fun SettingsTab(
+    defaultTimerTone: String, onDefaultTimerTone: (String) -> Unit,
+    defaultTimerVibration: Boolean, onDefaultTimerVibration: (Boolean) -> Unit,
+    defaultTimerVolume: Int, onDefaultTimerVolume: (Int) -> Unit,
+    defaultTimerDuration: Int, onDefaultTimerDuration: (Int) -> Unit,
     language: String, onLanguage: (String) -> Unit, theme: String, onTheme: (String) -> Unit,
     accentHex: String, onAccent: (String) -> Unit, weight: String, height: String, goal: String,
     onProfile: (String, String, String) -> Unit, canScheduleAlarms: Boolean, onAlarmPermission: () -> Unit,
@@ -1425,6 +1429,28 @@ private fun SettingsTab(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("#F2601F", "#6F8F72", "#64748B", "#8B6DB0").forEach { hex ->
                 Box(Modifier.size(28.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(hex))).clickable { localAccent = hex; onAccent(hex) })
             } }
+        }
+        CardSurface {
+            Text("Timer defaults", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text("Used by timers that keep the Default option selected.", color = AppMuted, fontSize = 11.sp)
+            Text("Default tune", fontSize = 12.sp, color = AppMuted)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
+                    FilterChip(label, defaultTimerTone == key, accent) { onDefaultTimerTone(key) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Default vibration", fontSize = 13.sp)
+                Switch(checked = defaultTimerVibration, onCheckedChange = onDefaultTimerVibration)
+            }
+            Text("Default volume · $defaultTimerVolume%", fontSize = 12.sp, color = AppMuted)
+            Slider(value = defaultTimerVolume.toFloat(), onValueChange = { onDefaultTimerVolume(it.roundToInt()) }, valueRange = 10f..100f, steps = 17)
+            Text("Default sound duration", fontSize = 12.sp, color = AppMuted)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(10 to "10 sec", 30 to "30 sec", 60 to "1 min", 0 to "Until stop").forEach { (value, label) ->
+                    FilterChip(label, defaultTimerDuration == value, accent) { onDefaultTimerDuration(value) }
+                }
+            }
         }
         CardSurface {
             Text("Preferences", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
