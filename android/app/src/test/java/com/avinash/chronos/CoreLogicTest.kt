@@ -213,4 +213,26 @@ class CoreLogicTest {
         assertEquals("idle", CoreLogic.classifyStepCadence(5, 0))
     }
 
+
+    @Test fun gpsWalkDistanceRejectsInaccurateLocationFixes() {
+        val distance = CoreLogic.acceptedWalkDistanceDelta(
+            18.5204, 73.8567, 18.5205, 73.8568, 50f
+        )
+        assertEquals(0.0, distance, 0.0)
+    }
+
+    @Test fun gpsWalkDistanceRejectsTeleportSpikes() {
+        val distance = CoreLogic.acceptedWalkDistanceDelta(
+            18.5204, 73.8567, 18.5300, 73.8600, 5f
+        )
+        assertEquals(0.0, distance, 0.0)
+    }
+
+    @Test fun gpsWalkDistanceAcceptsNormalWalkingSegments() {
+        val distance = CoreLogic.acceptedWalkDistanceDelta(
+            18.5204, 73.8567, 18.5205, 73.8568, 5f
+        )
+        assertEquals(true, distance in 0.5..80.0)
+    }
+
 }
