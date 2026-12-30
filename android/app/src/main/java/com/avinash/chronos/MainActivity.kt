@@ -17,6 +17,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.VideoView
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.widget.Toast
@@ -119,6 +123,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
@@ -186,19 +191,20 @@ private fun worldCityName(zone: String): String =
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        renderForIntent(intent)
+        val widgetLaunch = intent?.hasExtra("widget_tab") == true || intent?.hasExtra("widget_page") == true
+        renderForIntent(intent, showStartupSplash = savedInstanceState == null && !widgetLaunch)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        renderForIntent(intent)
+        renderForIntent(intent, showStartupSplash = false)
     }
 
-    private fun renderForIntent(source: Intent?) {
+    private fun renderForIntent(source: Intent?, showStartupSplash: Boolean) {
         val tab = source?.getStringExtra("widget_tab") ?: "Clock"
         val page = source?.getStringExtra("widget_page") ?: "Clock"
-        setContent { ChronosApp(initialTab = tab, initialPage = page) }
+        setContent { ChronosApp(initialTab = tab, initialPage = page, showStartupSplash = showStartupSplash) }
     }
 
     override fun onResume() {
@@ -214,9 +220,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Clock") {
+private fun ChronosApp(
+    initialTab: String = "Clock",
+    initialPage: String = "Clock",
+    showStartupSplash: Boolean = false
+) {
     val context = LocalContext.current
     val activity = context as? Activity
+    var startupSplashVisible by remember { mutableStateOf(showStartupSplash) }
     var selectedTab by remember { mutableStateOf(initialTab) }
     var clockPage by remember { mutableStateOf(if (initialTab == "Clock") initialPage else "Clock") }
     var healthPage by remember { mutableStateOf(if (initialTab == "Health") initialPage else "Steps") }
@@ -411,6 +422,7 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
 
     MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
+            Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 if (!fullScreenClock) {
                     TopHeader(title = selectedTab, isDark = isDark, accent = accent,
@@ -944,7 +956,12 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
                 if (!fullScreenClock) BottomNavigation(selectedTab, accent, isDark) { selectedTab = it }
             }
         }
-    }
+    
+                if (startupSplashVisible) {
+                    StartupSplashScreen(onFinished = { startupSplashVisible = false })
+                }
+            }
+            }
     }
 
     if (showAlarmDialog) {
@@ -1038,6 +1055,68 @@ private fun ChronosApp(initialTab: String = "Clock", initialPage: String = "Cloc
                 Toast.makeText(context, "App data cleared", Toast.LENGTH_SHORT).show()
             }) { Text("Clear data", color = accent) } },
             dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") } })
+    }
+}
+
+
+@Composable
+private fun StartupSplashScreen(onFinished: () -> Unit) {
+    val backgroundArgb = android.graphics.Color.rgb(236, 235, 231)
+    Box(Modifier.fillMaxSize().background(Color(0xFFECEBE7))) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                FrameLayout(viewContext).apply {
+                    setBackgroundColor(backgroundArgb)
+                    val poster = ImageView(viewContext).apply {
+                        setImageResource(R.drawable.chronos_logo)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        val inset = (32 * resources.displayMetrics.density).roundToInt()
+                        setPadding(inset, inset, inset, inset)
+                    }
+                    addView(
+                        poster,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    val video = VideoView(viewContext).apply {
+                        visibility = View.INVISIBLE
+                        keepScreenOn = true
+                        setOnPreparedListener { player ->
+                            player.isLooping = false
+                            visibility = View.VISIBLE
+                            start()
+                        }
+                        setOnCompletionListener { onFinished() }
+                        setOnErrorListener { _, _, _ ->
+                            onFinished()
+                            true
+                        }
+                    }
+                    addView(
+                        video,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    video.setVideoURI(
+                        Uri.parse("android.resource://${viewContext.packageName}/${R.raw.chronos_splash}")
+                    )
+                }
+            }
+        )
+        Surface(
+            modifier = Modifier.align(Alignment.TopEnd).padding(18.dp),
+            color = Color.Black.copy(alpha = 0.45f),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            TextButton(onClick = onFinished) {
+                Text("Skip", color = Color.White, fontSize = 13.sp)
+            }
+        }
     }
 }
 
