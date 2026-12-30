@@ -713,7 +713,7 @@ private fun addTimer(
     current: List<TimerItem>,
     repeatCount: Int,
     tone: String,
-    vibration: Boolean,
+    vibrationMode: String,
     volume: Int,
     soundDurationSeconds: Int,
     update: (List<TimerItem>) -> Unit
@@ -727,9 +727,9 @@ private fun addTimer(
         running = true,
         repeatRemaining = repeatCount,
         tone = tone,
-        vibration = vibration,
+        vibrationMode = vibrationMode,
         volume = volume.coerceIn(10, 100),
-        soundDurationSeconds = soundDurationSeconds.coerceIn(0, 3600)
+        soundDurationSeconds = soundDurationSeconds.coerceIn(-1, 3600)
     )
     val next = current + item
     update(next); LocalStore.saveTimers(context, next)
@@ -806,7 +806,7 @@ private fun ClockTab(
     timerMinutes: String, onTimerMinutes: (String) -> Unit,
     timerSeconds: String, onTimerSeconds: (String) -> Unit,
     timerTone: String, onTimerTone: (String) -> Unit,
-    timerVibration: Boolean, onTimerVibration: (Boolean) -> Unit,
+    timerVibrationMode: String, onTimerVibrationMode: (String) -> Unit,
     timerVolume: Int, onTimerVolume: (Int) -> Unit,
     timerSoundDuration: Int, onTimerSoundDuration: (Int) -> Unit,
     timerRepeat: Int, onTimerRepeat: (Int) -> Unit,
@@ -918,17 +918,19 @@ private fun ClockTab(
                             FilterChip(label, timerTone == key, accent) { onTimerTone(key) }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         OutlinedButton(onClick = { onPreviewTimerTone(timerTone, timerVolume) }) { Text("Preview tune") }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Vibration", fontSize = 12.sp)
-                            Switch(checked = timerVibration, onCheckedChange = onTimerVibration)
+                        Text("Vibration", fontSize = 12.sp, color = AppMuted)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("def" to "Default", "on" to "On", "off" to "Off").forEach { (key, label) ->
+                            FilterChip(label, timerVibrationMode == key, accent) { onTimerVibrationMode(key) }
                         }
                     }
 
                     Text("Sound duration", fontSize = 12.sp, color = AppMuted)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(10 to "10 sec", 30 to "30 sec", 60 to "1 min", 0 to "Until stop").forEach { (value, label) ->
+                        listOf(-1 to "Default", 10 to "10 sec", 30 to "30 sec", 60 to "1 min", 0 to "Until stop").forEach { (value, label) ->
                             FilterChip(label, timerSoundDuration == value, accent) { onTimerSoundDuration(value) }
                         }
                     }
