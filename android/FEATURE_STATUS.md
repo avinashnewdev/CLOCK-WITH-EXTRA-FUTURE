@@ -18,7 +18,7 @@ Legend: `Implemented foundation` means a native code path exists but still needs
 | Reminders | Expanded native foundation — device checks pending | Daily time reminders and recurring 30/60/90-minute hydration notifications with boot restore; native edit/enable controls, notification permission and OEM delivery tests remain |
 | Calendar | Expanded native parity — device checks pending | Day/week/month views, search/upcoming, recurrence, all-day/time, reminder lead time, categories, important/description/color, local scheduled notifications and boot restore. Google Calendar provider sync and device delivery tests remain |
 | Habits | Expanded native parity — device checks pending | Habit editor with categories, priority, daily/weekly/monthly frequency, reminder time and color; active/archive and category filters; current/longest streak, 30-day completion, monthly completed/missed grid; native reminder scheduling and device parity remain |
-| Widgets | Custom background images implemented — device checks pending | 12 preview types, saved independent designs, add/select/duplicate/delete, size/design, colors/opacity, font/size/weight, shape, shadow, date/seconds/24h/weather/steps toggles, layout, refresh and tap actions; per-design PNG/JPEG/WebP background images up to 400 KB and 20 MP are persisted, shown in the designer preview and rendered behind native RemoteViews content. Complete RemoteViews style parity and launcher/OEM tests remain |
+| Widgets | Expanded RemoteViews styling — launcher checks pending | 12 preview types, saved independent designs, add/select/duplicate/delete, size, colors/opacity, rounded background, border, shadow, per-design PNG/JPEG/WebP image, date/seconds/12/24h, cached weather/steps labels, row/stack layout and tap actions. Dynamic font family/weight parity, refresh cadence within Android launcher limits and OEM visual tests remain |
 | Settings | Expanded native parity — device checks pending | Language/theme/accent, clock font/size, 12/24-hour and seconds, timer defaults, weight/height/goal/emergency message, battery saver, separate Motion/GPS/Weather/Voice privacy gates, notification/exact-alarm access, versioned full-preferences JSON export and confirmed import/restore (v1 compatibility), clear-data. Full localization and device parity remain |
 | Watch / Health Connect | Health Connect read-only Steps integration added; watch pairing pending | Health Connect requests only READ_STEPS and reads the deduplicated daily aggregate separately from phone sensor totals; Health Connect permission/provider/device checks and a Wear OS companion/Data Layer source remain |
 
@@ -110,3 +110,11 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - Three selectable analog dial styles reproduce the source prototype's three style variants using a native Compose Canvas; hour/minute/second hands use the device's local time.
 - Digital/analog selection and the chosen analog style persist locally. The existing date, 12/24-hour and seconds settings remain in use.
 - Pixel-level comparison of every dial state, font scale and device density remains a visual acceptance task.
+
+
+## Native launcher widget rendering — 30 December 2026
+
+- The RemoteViews renderer now produces a per-instance rounded background bitmap with configured color/opacity, optional background image, corner radius, border and shadow.
+- Digital clock widgets explicitly honor their saved 12/24-hour and seconds settings rather than inheriting the phone-wide format implicitly.
+- Clock/date widget types can show optional local step totals and cached weather without triggering network access from the widget provider; the privacy weather toggle is respected.
+- Horizontal and vertical layouts use content-sized time/date fields. Text family/weight options that cannot be reliably set through this RemoteViews implementation and launcher/OEM sizing remain parity checks.
