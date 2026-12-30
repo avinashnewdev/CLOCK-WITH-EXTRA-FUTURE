@@ -112,7 +112,8 @@ data class WorkoutItem(
     val calories: Int,
     val date: String = LocalDate.now().toString(),
     val label: String = type,
-    val startedAtMs: Long = 0L
+    val startedAtMs: Long = 0L,
+    val durationMs: Long = durationMinutes * 60_000L
 )
 
 data class WorkoutSession(
@@ -363,7 +364,8 @@ object LocalStore {
             calories = a.optInt("calories"),
             date = a.optString("date"),
             label = a.optString("label", a.optString("type")),
-            startedAtMs = a.optLong("startedAtMs")
+            startedAtMs = a.optLong("startedAtMs"),
+            durationMs = a.optLong("durationMs", a.optLong("durationMinutes") * 60_000L)
         )
     }
     fun saveWorkouts(context: Context, list: List<WorkoutItem>) = encode(context, "workouts", list.map { w ->
