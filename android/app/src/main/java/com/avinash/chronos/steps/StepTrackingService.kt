@@ -53,6 +53,7 @@ class StepTrackingService : Service(), SensorEventListener {
         if (event.sensor.type != Sensor.TYPE_STEP_COUNTER || event.values.isEmpty()) return
         val raw = event.values[0].toLong().coerceAtLeast(0L)
         val today = LocalDate.now().toString()
+        LocalStore.archiveStepDayIfNeeded(this, today)
         val storedDate = LocalStore.getString(this, KEY_DATE)
         val previousRaw = LocalStore.getLong(this, KEY_RAW, -1L)
         var daily = LocalStore.getLong(this, KEY_DAILY, 0L)
