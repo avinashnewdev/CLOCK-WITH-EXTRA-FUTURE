@@ -45,7 +45,14 @@ data class CalendarEventItem(
     val title: String,
     val date: String = LocalDate.now().toString(),
     val category: String = "Personal",
-    val description: String = ""
+    val description: String = "",
+    val startTime: String = "09:00",
+    val endTime: String = "10:00",
+    val repeat: String = "none",
+    val reminderMinutes: Int = 15,
+    val allDay: Boolean = false,
+    val important: Boolean = false,
+    val color: String = "#F2601F"
 )
 
 data class TimerItem(
@@ -200,12 +207,27 @@ object LocalStore {
     })
 
     fun events(context: Context): List<CalendarEventItem> = decode(context, "events") { a ->
-        CalendarEventItem(a.optLong("id"), a.optString("title"), a.optString("date"),
-            a.optString("category", "Personal"), a.optString("description"))
+        CalendarEventItem(
+            id = a.optLong("id"),
+            title = a.optString("title"),
+            date = a.optString("date"),
+            category = a.optString("category", "Personal"),
+            description = a.optString("description"),
+            startTime = a.optString("startTime", "09:00"),
+            endTime = a.optString("endTime", "10:00"),
+            repeat = a.optString("repeat", "none"),
+            reminderMinutes = a.optInt("reminderMinutes", 15),
+            allDay = a.optBoolean("allDay", false),
+            important = a.optBoolean("important", false),
+            color = a.optString("color", "#F2601F")
+        )
     }
     fun saveEvents(context: Context, list: List<CalendarEventItem>) = encode(context, "events", list.map { e ->
         JSONObject().put("id", e.id).put("title", e.title).put("date", e.date)
             .put("category", e.category).put("description", e.description)
+            .put("startTime", e.startTime).put("endTime", e.endTime)
+            .put("repeat", e.repeat).put("reminderMinutes", e.reminderMinutes)
+            .put("allDay", e.allDay).put("important", e.important).put("color", e.color)
     })
 
     fun workouts(context: Context): List<WorkoutItem> = decode(context, "workouts") { a ->
