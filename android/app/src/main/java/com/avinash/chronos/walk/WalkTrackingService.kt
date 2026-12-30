@@ -25,6 +25,7 @@ import com.avinash.chronos.MainActivity
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.WalkHistoryItem
+import com.avinash.chronos.data.WalkRoutePoint
 import com.avinash.chronos.data.WalkSessionSnapshot
 
 class WalkTrackingService : Service(), LocationListener, SensorEventListener {
@@ -36,6 +37,8 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     private var segmentStartElapsed = 0L
     private var accumulatedElapsed = 0L
     private var startedAtMs = 0L
+    private val routePoints = mutableListOf<WalkRoutePoint>()
+    private var lastRoutePointElapsedMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -72,6 +75,9 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
         currentDistance = 0.0
         currentSteps = 0L
         previousLocation = null
+        routePoints.clear()
+        lastRoutePointElapsedMs = 0L
+        LocalStore.saveWalkRoute(this, emptyList())
         LocalStore.saveWalkSnapshot(
             this,
             WalkSessionSnapshot(true, false, startedAtMs, 0L, 0.0, 0L),
@@ -110,6 +116,9 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
         accumulatedElapsed = snapshot.elapsedMs
         currentDistance = snapshot.distanceMeters
         currentSteps = snapshot.steps
+        routePoints.clear()
+        routePoints.addAll(snapshot.routePoints)
+        lastRoutePointElapsedMs = android.os.SystemClock.elapsedRealtime()
         segmentStartElapsed = android.os.SystemClock.elapsedRealtime()
         LocalStore.saveWalkSnapshot(this, snapshot.copy(paused = false), segmentStartElapsed)
         startSensors()
@@ -154,19 +163,44 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     override fun onLocationChanged(location: Location) {
         if (location.accuracy <= 35f) {
             val previous = previousLocation
-            if (previous != null) {
-                currentDistance += CoreLogic.acceptedWalkDistanceDelta(
+            if (previous == null) {
+                appendRoutePoint(location)
+            } else {
+                val acceptedDelta = CoreLogic.acceptedWalkDistanceDelta(
                     previous.latitude, previous.longitude,
                     location.latitude, location.longitude,
                     location.accuracy
                 )
+                if (acceptedDelta > 0.0) {
+                    currentDistance += acceptedDelta
+                    val elapsed = android.os.SystemClock.elapsedRealtime()
+                    if (acceptedDelta >= 2.5 || elapsed - lastRoutePointElapsedMs >= ROUTE_SAMPLE_INTERVAL_MS) {
+                        appendRoutePoint(location)
+                    }
+                }
             }
             previousLocation = location
         }
         persistSnapshot()
         updateNotification(
-            "${"%.2f".format(currentDistance / 1000.0)} km · $currentSteps steps"
+            "${"%.2f".format(currentDistance / 1000.0)} km · $currentSteps steps · ${routePoints.size} route points"
         )
+    }
+
+    private fun appendRoutePoint(location: Location) {
+        if (routePoints.size >= MAX_ROUTE_POINTS) {
+            val compacted = routePoints.filterIndexed { index, _ -> index == 0 || index % 2 == 0 || index == routePoints.lastIndex }
+            routePoints.clear()
+            routePoints.addAll(compacted)
+        }
+        routePoints.add(
+            WalkRoutePoint(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                recordedAtMs = if (location.time > 0L) location.time else System.currentTimeMillis()
+            )
+        )
+        lastRoutePointElapsedMs = android.os.SystemClock.elapsedRealtime()
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -190,7 +224,7 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
         } else accumulatedElapsed
         LocalStore.saveWalkSnapshot(
             this,
-            WalkSessionSnapshot(true, false, startedAtMs, elapsed, currentDistance, currentSteps),
+            WalkSessionSnapshot(true, false, startedAtMs, elapsed, currentDistance, currentSteps, routePoints.toList()),
             segmentStartElapsed
         )
     }
@@ -205,7 +239,8 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
                 elapsedMs = snapshot.elapsedMs,
                 distanceMeters = snapshot.distanceMeters,
                 steps = snapshot.steps,
-                calories = snapshot.steps * 0.04
+                calories = snapshot.steps * 0.04,
+                routePoints = snapshot.routePoints
             )
             LocalStore.saveWalkHistory(this, listOf(item) + LocalStore.walkHistory(this))
         }
@@ -265,5 +300,7 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
         const val ACTION_FINISH = "com.avinash.chronos.walk.FINISH"
         const val CHANNEL_ID = "fitclock_walk"
         const val NOTIFICATION_ID = 7400
+        private const val MAX_ROUTE_POINTS = 500
+        private const val ROUTE_SAMPLE_INTERVAL_MS = 8_000L
     }
 }

@@ -166,13 +166,20 @@ data class StepDayRecord(
     val runningSeconds: Long = 0L
 )
 
+data class WalkRoutePoint(
+    val latitude: Double,
+    val longitude: Double,
+    val recordedAtMs: Long = System.currentTimeMillis()
+)
+
 data class WalkSessionSnapshot(
     val active: Boolean = false,
     val paused: Boolean = false,
     val startedAtMs: Long = 0L,
     val elapsedMs: Long = 0L,
     val distanceMeters: Double = 0.0,
-    val steps: Long = 0L
+    val steps: Long = 0L,
+    val routePoints: List<WalkRoutePoint> = emptyList()
 )
 
 data class WalkHistoryItem(
@@ -182,7 +189,8 @@ data class WalkHistoryItem(
     val elapsedMs: Long,
     val distanceMeters: Double,
     val steps: Long,
-    val calories: Double
+    val calories: Double,
+    val routePoints: List<WalkRoutePoint> = emptyList()
 )
 
 data class SleepScheduleSettings(
@@ -201,6 +209,7 @@ data class SleepItem(
 
 object LocalStore {
     private const val PREFS = "chronos_native_v1"
+    private const val MAX_WALK_ROUTE_POINTS = 500
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun getString(context: Context, key: String, default: String = "") = prefs(context).getString(key, default) ?: default
@@ -554,6 +563,36 @@ object LocalStore {
         saveStepHistory(context, emptyList())
     }
 
+    private fun decodeWalkRoute(array: JSONArray?): List<WalkRoutePoint> {
+        if (array == null) return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val latitude = item.optDouble("lat", Double.NaN)
+            val longitude = item.optDouble("lon", Double.NaN)
+            if (!latitude.isFinite() || latitude !in -90.0..90.0 ||
+                !longitude.isFinite() || longitude !in -180.0..180.0
+            ) return@mapNotNull null
+            WalkRoutePoint(latitude, longitude, item.optLong("at", 0L))
+        }.take(MAX_WALK_ROUTE_POINTS)
+    }
+
+    private fun encodeWalkRoute(points: List<WalkRoutePoint>): JSONArray = JSONArray().apply {
+        points.take(MAX_WALK_ROUTE_POINTS).forEach { point ->
+            if (point.latitude.isFinite() && point.latitude in -90.0..90.0 &&
+                point.longitude.isFinite() && point.longitude in -180.0..180.0
+            ) {
+                put(JSONObject().put("lat", point.latitude).put("lon", point.longitude).put("at", point.recordedAtMs))
+            }
+        }
+    }
+
+    fun walkRoute(context: Context): List<WalkRoutePoint> =
+        runCatching { decodeWalkRoute(JSONArray(getString(context, "walkRoute", "[]"))) }.getOrDefault(emptyList())
+
+    fun saveWalkRoute(context: Context, points: List<WalkRoutePoint>) {
+        putString(context, "walkRoute", encodeWalkRoute(points).toString())
+    }
+
     fun walkSnapshot(context: Context) = WalkSessionSnapshot(
         active = getBoolean(context, "walkActive", false),
         paused = getBoolean(context, "walkPaused", false),
@@ -563,7 +602,8 @@ object LocalStore {
                 (android.os.SystemClock.elapsedRealtime() - getLong(context, "walkSegmentStartElapsed", 0L)).coerceAtLeast(0L)
             } else 0L,
         distanceMeters = getLong(context, "walkDistanceCm", 0L) / 100.0,
-        steps = getLong(context, "walkSteps", 0L)
+        steps = getLong(context, "walkSteps", 0L),
+        routePoints = walkRoute(context)
     )
     fun saveWalkSnapshot(context: Context, value: WalkSessionSnapshot, segmentStartElapsed: Long = 0L) {
         putBoolean(context, "walkActive", value.active)
@@ -573,6 +613,7 @@ object LocalStore {
         putLong(context, "walkSegmentStartElapsed", segmentStartElapsed)
         putLong(context, "walkDistanceCm", (value.distanceMeters * 100.0).toLong())
         putLong(context, "walkSteps", value.steps)
+        saveWalkRoute(context, value.routePoints)
     }
     fun walkHistory(context: Context): List<WalkHistoryItem> = decode(context, "walkHistory") { a ->
         WalkHistoryItem(
@@ -582,14 +623,15 @@ object LocalStore {
             elapsedMs = a.optLong("elapsedMs"),
             distanceMeters = a.optDouble("distanceMeters"),
             steps = a.optLong("steps"),
-            calories = a.optDouble("calories")
+            calories = a.optDouble("calories"),
+            routePoints = decodeWalkRoute(a.optJSONArray("routePoints"))
         )
     }
-    fun saveWalkHistory(context: Context, history: List<WalkHistoryItem>) = encode(context, "walkHistory", history.take(100).map { item ->
+    fun saveWalkHistory(context: Context, history: List<WalkHistoryItem>) = encode(context, "walkHistory", history.take(30).map { item ->
         JSONObject().put("id", item.id).put("startedAtMs", item.startedAtMs)
             .put("finishedAtMs", item.finishedAtMs).put("elapsedMs", item.elapsedMs)
             .put("distanceMeters", item.distanceMeters).put("steps", item.steps)
-            .put("calories", item.calories)
+            .put("calories", item.calories).put("routePoints", encodeWalkRoute(item.routePoints))
     })
 
     fun sleepSchedule(context: Context) = SleepScheduleSettings(
@@ -732,6 +774,7 @@ object LocalStore {
             restored["walkSegmentStartElapsed"] = 0L
             restored["walkDistanceCm"] = 0L
             restored["walkSteps"] = 0L
+            restored["walkRoute"] = "[]"
 
             val editor = prefs(context).edit().clear()
             restored.forEach { (key, value) ->

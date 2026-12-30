@@ -115,6 +115,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -152,6 +153,7 @@ import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
 import com.avinash.chronos.data.WorkoutSession
 import com.avinash.chronos.data.WidgetDesignItem
+import com.avinash.chronos.data.WalkRoutePoint
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.weather.WeatherRepository
 import kotlinx.coroutines.Dispatchers
@@ -1735,6 +1737,42 @@ private fun ClockTab(
 }
 
 @Composable
+private fun WalkRoutePreview(
+    points: List<WalkRoutePoint>,
+    accent: Color,
+    height: androidx.compose.ui.unit.Dp = 132.dp
+) {
+    if (points.isEmpty()) return
+    val minLatitude = points.minOf { it.latitude }
+    val maxLatitude = points.maxOf { it.latitude }
+    val minLongitude = points.minOf { it.longitude }
+    val maxLongitude = points.maxOf { it.longitude }
+    val latitudeSpan = (maxLatitude - minLatitude).coerceAtLeast(0.00001)
+    val longitudeSpan = (maxLongitude - minLongitude).coerceAtLeast(0.00001)
+
+    Canvas(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.035f))) {
+        val inset = 16.dp.toPx()
+        val usableWidth = (size.width - inset * 2).coerceAtLeast(1f)
+        val usableHeight = (size.height - inset * 2).coerceAtLeast(1f)
+        val path = Path()
+        points.forEachIndexed { index, point ->
+            val x = inset + ((point.longitude - minLongitude) / longitudeSpan).toFloat() * usableWidth
+            val y = inset + (1f - ((point.latitude - minLatitude) / latitudeSpan).toFloat()) * usableHeight
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, accent, style = Stroke(width = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        val first = points.first()
+        val last = points.last()
+        val startX = inset + ((first.longitude - minLongitude) / longitudeSpan).toFloat() * usableWidth
+        val startY = inset + (1f - ((first.latitude - minLatitude) / latitudeSpan).toFloat()) * usableHeight
+        val endX = inset + ((last.longitude - minLongitude) / longitudeSpan).toFloat() * usableWidth
+        val endY = inset + (1f - ((last.latitude - minLatitude) / latitudeSpan).toFloat()) * usableHeight
+        drawCircle(Color(0xFF2E9D65), radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(startX, startY))
+        drawCircle(Color(0xFFE05B4D), radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(endX, endY))
+    }
+}
+
+@Composable
 private fun HealthTab(
     page: String, onPage: (String) -> Unit, stepCount: Long, goal: Int,
     stepHistory: List<StepDayRecord>,
@@ -1803,6 +1841,10 @@ private fun HealthTab(
                         else "GPS session active · keep FITCLOCK running in the notification area",
                         fontSize = 12.sp, color = AppMuted
                     )
+                    if (walkSnapshot.routePoints.isNotEmpty()) {
+                        Text("GPS route trace · ${walkSnapshot.routePoints.size} points", color = AppMuted, fontSize = 10.sp)
+                        WalkRoutePreview(walkSnapshot.routePoints, accent)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text("DISTANCE", color = AppMuted, fontSize = 10.sp)
@@ -1864,6 +1906,10 @@ private fun HealthTab(
                                         session.distanceMeters / 1000.0, session.steps, session.calories, formatStopwatch(session.elapsedMs)),
                                     color = AppMuted, fontSize = 11.sp
                                 )
+                                if (session.routePoints.size >= 2) {
+                                    WalkRoutePreview(session.routePoints, accent, height = 104.dp)
+                                    Text("Saved GPS route · ${session.routePoints.size} points", color = AppMuted, fontSize = 10.sp)
+                                }
                             }
                             Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
                         }

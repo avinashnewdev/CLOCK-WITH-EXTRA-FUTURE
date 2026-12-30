@@ -70,3 +70,12 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - Search matches both the friendly final city label and the full IANA zone ID; the result list is capped to keep the Compose screen responsive.
 - Saved city limit raised from 8 to 50; the native clock widget now uses the user's saved city list.
 - DST continues to use Android's current zone rules. Device visual checks remain pending.
+
+
+## Walking GPS route trace — 30 December 2026
+
+- Walking sessions now retain accepted GPS coordinates locally, sampling valid location fixes and compacting older points to a 500-point session cap.
+- Route points persist across pause/resume, are saved with finished session history and are included in the full preferences JSON backup.
+- The native Steps UI draws a simple local route trace during an active walk and displays saved traces in history. This is a route polyline preview, not an online map or turn-by-turn navigation.
+- GPS permission and the existing privacy GPS toggle remain in control. Restore clears an unfinished live route; location data remains on-device.
+- Real-world route accuracy, battery use and OEM background behavior still require device testing.
