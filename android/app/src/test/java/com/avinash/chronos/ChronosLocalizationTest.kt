@@ -59,7 +59,7 @@ class ChronosLocalizationTest {
     fun alarmChallengeLabelsAndProgressUseHinglish() {
         assertEquals("Solve karein: 4 + 3 = ?", localizeChronosText("Solve: 4 + 3 = ?", "hi"))
         assertEquals("2 / 4 baar hilaayein", localizeChronosText("2 / 4 shakes", "hi"))
-        assertEquals("3 / 20 steps", localizeChronosText("3 / 20 steps", "hi"))
+        assertEquals("3 / 20 steps chalein", localizeChronosText("3 / 20 steps", "hi"))
         assertEquals("Alarm band karein", localizeChronosText("Stop alarm", "hi"))
     }
 }
