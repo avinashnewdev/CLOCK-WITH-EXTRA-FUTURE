@@ -275,8 +275,8 @@ class AlarmRingService : Service() {
             .setAutoCancel(false)
             .setFullScreenIntent(screen, true)
             .apply {
-                if (allowSnooze) addAction(android.R.drawable.ic_media_pause, "Snooze", snoozeIntent)
-                if (challenge == "none") addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop)
+                if (allowSnooze) addAction(android.R.drawable.ic_media_pause, localizeChronosText(this@AlarmRingService, "Snooze"), snoozeIntent)
+                if (challenge == "none") addAction(android.R.drawable.ic_menu_close_clear_cancel, localizeChronosText(this@AlarmRingService, "Stop"), stop)
             }
             .build()
     }
