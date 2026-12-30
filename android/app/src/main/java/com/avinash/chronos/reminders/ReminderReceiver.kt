@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.avinash.chronos.data.HydrationSettings
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.localization.localizeChronosText
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -22,8 +23,8 @@ class ReminderReceiver : BroadcastReceiver() {
         if (hydration) {
             val settings = LocalStore.hydrationSettings(context)
             if (!settings.enabled) return
-            title = "FITCLOCK · Hydration"
-            message = "Time to drink some water."
+            title = localizeChronosText(context, "FITCLOCK · Hydration")
+            message = localizeChronosText(context, "Time to drink some water.")
             val next = settings.copy(
                 nextAtMs = System.currentTimeMillis() + settings.intervalMinutes.coerceIn(30, 90) * 60_000L
             )
@@ -31,7 +32,7 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.scheduleHydration(context, next)
         } else {
             val reminder = LocalStore.reminders(context).firstOrNull { it.id == id && it.enabled } ?: return
-            title = "FITCLOCK reminder"
+            title = localizeChronosText(context, "FITCLOCK reminder")
             message = reminder.text
             ReminderScheduler.scheduleDaily(context, reminder)
         }
@@ -53,8 +54,8 @@ class ReminderReceiver : BroadcastReceiver() {
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "FITCLOCK personal and hydration reminders"
+                NotificationChannel(CHANNEL_ID, localizeChronosText(context, "Reminders"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = localizeChronosText(context, "FITCLOCK personal and hydration reminders")
                 }
             )
         }
