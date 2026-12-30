@@ -1306,7 +1306,14 @@ private fun HealthTab(
     weight: String, height: String, onProfile: (String, String) -> Unit, workouts: List<WorkoutItem>,
     onAddWorkout: (String, Long, Int) -> Unit, breathMinutes: Int, onBreathMinutes: (Int) -> Unit,
     breathRunning: Boolean, breathSeconds: Long, onBreathToggle: () -> Unit,
-    sleepStart: Long, sleepHistory: List<SleepItem>, onSleepStart: () -> Unit, onSleepFinish: () -> Unit,
+    sleepStart: Long, sleepHistory: List<SleepItem>,
+    sleepSettings: SleepScheduleSettings,
+    nightMode: Boolean, onNightMode: (Boolean) -> Unit,
+    onSaveSleepSettings: (SleepScheduleSettings) -> Unit,
+    onCreateWakeAlarm: (String) -> Unit,
+    sleepSoundPlaying: Boolean,
+    onSleepSoundStart: (String, Int) -> Unit, onSleepSoundStop: () -> Unit,
+    onSleepStart: () -> Unit, onSleepFinish: () -> Unit,
     reminders: List<ReminderItem>, hydrationSettings: HydrationSettings,
     onAddReminder: (ReminderItem) -> Unit, onDeleteReminder: (ReminderItem) -> Unit,
     onHydrationSettings: (Boolean, Int) -> Unit
@@ -1405,12 +1412,106 @@ private fun HealthTab(
                 }
             }
             "Sleep" -> {
+                var bedtime by remember(sleepSettings.bedtime) { mutableStateOf(sleepSettings.bedtime) }
+                var wakeTime by remember(sleepSettings.wakeTime) { mutableStateOf(sleepSettings.wakeTime) }
+                var reminderLead by remember(sleepSettings.reminderLeadMinutes) { mutableIntStateOf(sleepSettings.reminderLeadMinutes) }
+                var sleepGoal by remember(sleepSettings.sleepGoalHours) { mutableIntStateOf(sleepSettings.sleepGoalHours) }
+                var soundKind by remember { mutableStateOf("white") }
+                var soundTimer by remember { mutableIntStateOf(0) }
+
                 CardSurface {
-                    Text("Sleep log", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Bedtime & sleep schedule", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Target bedtime and wake-up time", fontSize = 12.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Bedtime", fontSize = 11.sp, color = AppMuted)
+                            OutlinedButton(onClick = {
+                                val t = runCatching { java.time.LocalTime.parse(bedtime) }.getOrDefault(java.time.LocalTime.of(23, 0))
+                                TimePickerDialog(context, { _, h, min -> bedtime = "%02d:%02d".format(h, min) }, t.hour, t.minute, true).show()
+                            }, modifier = Modifier.fillMaxWidth()) { Text(bedtime) }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Wake-up", fontSize = 11.sp, color = AppMuted)
+                            OutlinedButton(onClick = {
+                                val t = runCatching { java.time.LocalTime.parse(wakeTime) }.getOrDefault(java.time.LocalTime.of(6, 30))
+                                TimePickerDialog(context, { _, h, min -> wakeTime = "%02d:%02d".format(h, min) }, t.hour, t.minute, true).show()
+                            }, modifier = Modifier.fillMaxWidth()) { Text(wakeTime) }
+                        }
+                    }
+                    Text("Sleep goal", fontSize = 12.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(6, 7, 8, 9, 10).forEach { hours ->
+                            FilterChip("$hours hours", sleepGoal == hours, accent) { sleepGoal = hours }
+                        }
+                    }
+                    Text("Bedtime reminder", fontSize = 12.sp, color = AppMuted)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (value, label) ->
+                            FilterChip(label, reminderLead == value, accent) { reminderLead = value }
+                        }
+                    }
+                    PrimaryButton("Save sleep schedule", accent, onClick = {
+                        onSaveSleepSettings(SleepScheduleSettings(
+                            bedtime = bedtime, wakeTime = wakeTime,
+                            reminderLeadMinutes = reminderLead, sleepGoalHours = sleepGoal
+                        ))
+                    })
+                    OutlinedButton(onClick = { onCreateWakeAlarm(wakeTime) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Rounded.Alarm, null, tint = accent)
+                        Text("Create daily wake-up alarm")
+                    }
+                    Text("A daily wake alarm is created with a 20-minute Smart Wake window when motion tracking is available.",
+                        fontSize = 11.sp, color = AppMuted)
+                }
+
+                CardSurface {
+                    Text("Sleep log", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(if (sleepStart > 0L) "Sleep session started ${java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date(sleepStart))}" else "Record when you go to sleep and wake up.", fontSize = 13.sp, color = AppMuted)
                     PrimaryButton(if (sleepStart > 0L) "Wake up and save" else "Went to sleep", accent, onClick = { if (sleepStart > 0L) onSleepFinish() else onSleepStart() })
+                    Text("Target: $sleepGoal hours", color = AppMuted, fontSize = 11.sp)
                 }
-                sleepHistory.take(14).forEach { CardSurface { Text("${it.durationMinutes / 60}h ${it.durationMinutes % 60}m", fontSize = 22.sp); Text(java.text.SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(java.util.Date(it.endAtMs)), color = AppMuted, fontSize = 11.sp) } }
+
+                CardSurface {
+                    Text("Sleep sounds", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("white" to "White noise", "brown" to "Brown noise", "rain" to "Rain").forEach { (key, label) ->
+                            FilterChip(label, soundKind == key, accent) { soundKind = key }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0 to "No timer", 15 to "15 min", 30 to "30 min", 60 to "60 min").forEach { (value, label) ->
+                            FilterChip(label, soundTimer == value, accent) { soundTimer = value }
+                        }
+                    }
+                    PrimaryButton(
+                        if (sleepSoundPlaying) "Stop sleep sound" else "Play sleep sound",
+                        accent,
+                        onClick = {
+                            if (sleepSoundPlaying) onSleepSoundStop()
+                            else onSleepSoundStart(soundKind, soundTimer)
+                        }
+                    )
+                    Text("Sound continues in the background and stops automatically when its timer ends.",
+                        fontSize = 11.sp, color = AppMuted)
+                }
+
+                CardSurface {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Night mode (screen dim)", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                        Switch(checked = nightMode, onCheckedChange = onNightMode)
+                    }
+                }
+
+                Text("Sleep history", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                if (sleepHistory.isEmpty()) EmptyHint("No sleep sessions recorded yet.")
+                sleepHistory.take(30).forEach { item ->
+                    CardSurface {
+                        Text("${item.durationMinutes / 60}h ${item.durationMinutes % 60}m", fontSize = 22.sp)
+                        Text(java.text.SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(java.util.Date(item.endAtMs)), color = AppMuted, fontSize = 11.sp)
+                        Text("Goal ${sleepGoal}h · ${if (item.durationMinutes >= sleepGoal * 60) "Goal reached" else "Below goal"}",
+                            color = AppMuted, fontSize = 11.sp)
+                    }
+                }
             }
             "Reminders" -> {
                 CardSurface {
