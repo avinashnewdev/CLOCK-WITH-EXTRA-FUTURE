@@ -512,6 +512,7 @@ private fun ChronosApp() {
             }
         }
     }
+    }
 
     if (showAlarmDialog) {
         AlarmEditorDialog(onDismiss = { showAlarmDialog = false }, onSave = { item ->
@@ -553,9 +554,32 @@ private fun ChronosApp() {
             title = { Text("Clear all app data?") },
             text = { Text("This removes alarms, timers, steps, habits, events, workouts and sleep history from this device.") },
             confirmButton = { TextButton(onClick = {
+                alarms.forEach { AlarmScheduler.cancel(context, it.id) }
+                timers.forEach { AlarmScheduler.cancel(context, it.id) }
+                AlarmRingService.stop(context)
+                context.getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
                 LocalStore.reset(context)
-                alarms = emptyList(); timers = emptyList(); habits = emptyList(); events = emptyList(); workouts = emptyList(); sleepHistory = emptyList()
-                tracking = false; context.stopService(Intent(context, StepTrackingService::class.java))
+                alarms = emptyList()
+                timers = emptyList()
+                habits = emptyList()
+                events = emptyList()
+                workouts = emptyList()
+                sleepHistory = emptyList()
+                tracking = false
+                context.stopService(Intent(context, StepTrackingService::class.java))
+                stopwatchRunning = false
+                stopwatchBase = 0L
+                stopwatchAccumulated = 0L
+                stopwatchElapsed = 0L
+                laps = emptyList()
+                sleepStart = 0L
+                language = "hi"
+                theme = "light"
+                accentHex = "#F2601F"
+                bodyWeight = "65"
+                bodyHeight = "170"
+                dailyGoal = "8000"
+                LocalStore.putBoolean(context, "step_needs_baseline", true)
                 showClearConfirm = false
                 Toast.makeText(context, "App data cleared", Toast.LENGTH_SHORT).show()
             }) { Text("Clear data", color = accent) } },

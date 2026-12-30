@@ -17,7 +17,7 @@ class AlarmReceiver : BroadcastReceiver() {
         if (alarm == null) {
             val service = Intent(context, AlarmRingService::class.java).apply {
                 putExtra(AlarmScheduler.EXTRA_ID, id)
-                putExtra(AlarmScheduler.EXTRA_LABEL, intent.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Chronos timer")
+                putExtra(AlarmScheduler.EXTRA_LABEL, intent?.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Chronos timer")
                 putExtra("snooze", 5)
             }
             try { ContextCompat.startForegroundService(context, service) } catch (_: Exception) { }
