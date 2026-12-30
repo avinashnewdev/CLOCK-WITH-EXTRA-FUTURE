@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.avinash.chronos.data.LocalStore
 
 class RingingActivity : ComponentActivity(), SensorEventListener {
     private var snoozeMinutes: Int = 5
