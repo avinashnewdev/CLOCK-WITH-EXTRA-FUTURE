@@ -68,6 +68,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
         if (alarm.skipNext) {
             val updated = alarm.copy(skipNext = false)
+            LocalStore.recordAlarmHistory(context, alarm, "Skipped")
             if (alarm.repeat == "once" || alarm.repeat == "date") {
                 LocalStore.saveAlarm(context, alarm.copy(enabled = false, skipNext = false))
             } else {
