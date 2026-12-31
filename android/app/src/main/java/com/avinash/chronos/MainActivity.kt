@@ -690,7 +690,7 @@ private fun ChronosApp(
                                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (language == "en") "en-IN" else "hi-IN")
-                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Try: timer five minutes, paanch minute ka timer, alarm 7 am, subah 7 baje alarm, stopwatch start")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, localizeChronosText("Try: timer five minutes, timer one hour thirty minutes, alarm at seven thirty pm, stopwatch start", language))
                                     }
                                     runCatching { voiceLauncher.launch(intent) }.onFailure {
                                         showLocalizedToast(context, "Speech recognition is not available", Toast.LENGTH_LONG)
