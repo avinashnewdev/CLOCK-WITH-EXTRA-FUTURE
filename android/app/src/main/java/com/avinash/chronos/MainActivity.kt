@@ -2915,6 +2915,21 @@ private fun HealthTab(
                     runCatching { LocalDate.parse(item.date) }.getOrNull()?.let { !it.isBefore(weekStart) } == true
                 }
                 val weeklyWorkoutCalories = weeklyWorkouts.sumOf { it.calories }
+                val today = LocalDate.now()
+                val weeklyStepHistory = stepHistory.filter { record ->
+                    runCatching { LocalDate.parse(record.date) }.getOrNull()?.let {
+                        !it.isBefore(weekStart) && it.isBefore(today)
+                    } == true
+                }
+                val safeWeightKg = parsedWeight ?: Double.NaN
+                val weeklyStepCalories = CoreLogic.estimateStepCalories(
+                    safeWeightKg, walkingSeconds, runningSeconds
+                ) + weeklyStepHistory.sumOf { record ->
+                    CoreLogic.estimateStepCalories(
+                        safeWeightKg, record.walkingSeconds, record.runningSeconds
+                    )
+                }
+                val weeklyTotalCalories = weeklyWorkoutCalories + weeklyStepCalories
                 CardSurface {
                     Text("Workout", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     if (activeWorkout == null) {
@@ -2960,8 +2975,12 @@ private fun HealthTab(
 
                 CardSurface {
                     Text("Weekly calories · last 7 days", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text("$weeklyWorkoutCalories kcal", fontSize = 28.sp, fontWeight = FontWeight.Light, color = accent)
+                    Text("Workout · $weeklyWorkoutCalories kcal", fontSize = 15.sp)
+                    Text("Steps se · $weeklyStepCalories kcal", fontSize = 15.sp)
+                    Text("Total · $weeklyTotalCalories kcal", fontSize = 28.sp, fontWeight = FontWeight.Light, color = accent)
                     Text("${weeklyWorkouts.size} workouts recorded", color = AppMuted, fontSize = 11.sp)
+                    Text("Step calories are estimates based on walking/running activity time and body weight.",
+                        color = AppMuted, fontSize = 10.sp)
                 }
 
                 CardSurface {

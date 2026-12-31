@@ -152,6 +152,18 @@ object CoreLogic {
         return kotlin.math.round(safeMet * safeWeight * safeMinutes / 60.0).toInt().coerceAtLeast(0)
     }
 
+    /**
+     * Matches the HTML step-calorie estimate: 3.5 MET walking and 9.8 MET running.
+     * Invalid weights contribute zero; duration values are bounded to one day each.
+     */
+    fun estimateStepCalories(weightKg: Double, walkingSeconds: Long, runningSeconds: Long): Int {
+        val weight = weightKg.takeIf { it.isFinite() && it in 20.0..350.0 } ?: return 0
+        val walk = walkingSeconds.coerceIn(0L, 86_400L)
+        val run = runningSeconds.coerceIn(0L, 86_400L)
+        val calories = (3.5 * weight * walk + 9.8 * weight * run) / 3_600.0
+        return kotlin.math.round(calories).toInt().coerceAtLeast(0)
+    }
+
     fun bmiValue(weightKg: Double, heightCm: Double): Double? {
         if (!weightKg.isFinite() || !heightCm.isFinite() ||
             weightKg !in 20.0..350.0 || heightCm !in 80.0..250.0

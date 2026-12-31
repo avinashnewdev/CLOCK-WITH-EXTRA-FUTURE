@@ -406,6 +406,22 @@ class CoreLogicTest {
         assertEquals(0, CoreLogic.estimateWorkoutCalories(65.0, 30.0, 0.0))
     }
 
+    @Test fun stepCaloriesMatchHtmlWalkingAndRunningMetEstimates() {
+        assertEquals(210, CoreLogic.estimateStepCalories(60.0, 3_600L, 0L))
+        assertEquals(588, CoreLogic.estimateStepCalories(60.0, 0L, 3_600L))
+        assertEquals(798, CoreLogic.estimateStepCalories(60.0, 3_600L, 3_600L))
+    }
+
+    @Test fun stepCaloriesRejectInvalidWeightAndClampInvalidDurations() {
+        assertEquals(0, CoreLogic.estimateStepCalories(Double.NaN, 3_600L, 3_600L))
+        assertEquals(0, CoreLogic.estimateStepCalories(0.0, 3_600L, 3_600L))
+        assertEquals(0, CoreLogic.estimateStepCalories(60.0, -10L, -1L))
+        assertEquals(
+            CoreLogic.estimateStepCalories(60.0, 86_400L, 86_400L),
+            CoreLogic.estimateStepCalories(60.0, Long.MAX_VALUE, Long.MAX_VALUE)
+        )
+    }
+
     @Test fun bmiAndHeightBasedStepLengthUseValidProfile() {
         val bmi = CoreLogic.bmiValue(65.0, 170.0)
         assertEquals(22.49, bmi!!, 0.02)
