@@ -1018,6 +1018,18 @@ private fun ChronosApp(
                                 reminders = reminders.filterNot { it.id == item.id }
                                 LocalStore.saveReminders(context, reminders)
                             },
+                            onUpdateReminder = { item ->
+                                reminders = reminders.map { if (it.id == item.id) item else it }
+                                LocalStore.saveReminders(context, reminders)
+                                if (item.enabled) {
+                                    ReminderScheduler.scheduleDaily(context, item)
+                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                    ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    ReminderScheduler.cancelDaily(context, item.id)
+                                }
+                            },
                             onHydrationSettings = { enabled, interval ->
                                 hydrationSettings = if (enabled) HydrationSettings(
                                     enabled = true,
@@ -2067,6 +2079,7 @@ private fun HealthTab(
     onSleepStart: () -> Unit, onSleepFinish: () -> Unit,
     reminders: List<ReminderItem>, hydrationSettings: HydrationSettings,
     onAddReminder: (ReminderItem) -> Unit, onDeleteReminder: (ReminderItem) -> Unit,
+    onUpdateReminder: (ReminderItem) -> Unit,
     onHydrationSettings: (Boolean, Int) -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -2101,6 +2114,9 @@ private fun HealthTab(
     var workoutCustomName by remember { mutableStateOf("") }
     var reminderText by remember { mutableStateOf("") }
     var reminderTime by remember { mutableStateOf("13:00") }
+    var editingReminder by remember { mutableStateOf<ReminderItem?>(null) }
+    var editReminderText by remember { mutableStateOf("") }
+    var editReminderTime by remember { mutableStateOf("13:00") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         SegmentedTabs(pages, page, accent, onPage)
         when (page) {
@@ -2676,11 +2692,55 @@ private fun HealthTab(
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(item.text, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                                Text("Every day · ${item.time}", color = AppMuted, fontSize = 11.sp)
+                                Text(if (item.enabled) "Every day · ${item.time}" else "Paused · ${item.time}", color = AppMuted, fontSize = 11.sp)
                             }
+                            Switch(checked = item.enabled, onCheckedChange = { enabled ->
+                                onUpdateReminder(item.copy(enabled = enabled))
+                            })
+                            TextButton(onClick = {
+                                editingReminder = item
+                                editReminderText = item.text
+                                editReminderTime = item.time
+                            }) { Text("Edit", color = accent) }
                             TextButton(onClick = { onDeleteReminder(item) }) { Text("Delete", color = accent) }
                         }
                         Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                    }
+                    editingReminder?.let { item ->
+                        AlertDialog(
+                            onDismissRequest = { editingReminder = null },
+                            title = { Text("Edit reminder") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = editReminderText,
+                                        onValueChange = { editReminderText = it.take(120) },
+                                        label = { Text("Reminder text") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedButton(onClick = {
+                                        val parsed = runCatching { java.time.LocalTime.parse(editReminderTime) }
+                                            .getOrDefault(java.time.LocalTime.of(13, 0))
+                                        TimePickerDialog(context, { _, hour, minute ->
+                                            editReminderTime = "%02d:%02d".format(hour, minute)
+                                        }, parsed.hour, parsed.minute, true).show()
+                                    }) { Text(editReminderTime) }
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    val validTime = runCatching { java.time.LocalTime.parse(editReminderTime) }.getOrNull()
+                                    if (validTime != null && editReminderText.isNotBlank()) {
+                                        onUpdateReminder(item.copy(text = editReminderText.trim(), time = editReminderTime))
+                                        editingReminder = null
+                                    }
+                                }) { Text("Save") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { editingReminder = null }) { Text("Cancel") }
+                            }
+                        )
                     }
                 }
                 CardSurface {
