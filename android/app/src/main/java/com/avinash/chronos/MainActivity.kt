@@ -72,6 +72,10 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
@@ -660,8 +664,17 @@ private fun ChronosApp(
             Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 if (!fullScreenClock) {
-                    TopHeader(title = selectedTab, isDark = isDark, accent = accent,
-                        onSettings = { selectedTab = "Settings" })
+                    TopHeader(
+                        title = selectedTab,
+                        isDark = isDark,
+                        accent = accent,
+                        fullScreen = fullScreenClock,
+                        onFullScreen = { fullScreenClock = !fullScreenClock },
+                        onThemeToggle = {
+                            theme = if (isDark) "light" else "dark"
+                            LocalStore.putString(context, "theme", theme)
+                        }
+                    )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (selectedTab) {
@@ -740,7 +753,7 @@ private fun ChronosApp(
                                 alarms = updated; LocalStore.saveAlarms(context, updated)
                             }, onSkipAlarm = { item ->
                                 updateAlarm(context, item.copy(skipNext = !item.skipNext), alarms) { alarms = it }
-                            }, timers = timers,
+                            }, habits = habits, timers = timers,
                             timerHours = timerHours, onTimerHours = { timerHours = it.filter(Char::isDigit).take(2) },
                             timerMinutes = timerMinutes, onTimerMinutes = { timerMinutes = it.filter(Char::isDigit).take(2) },
                             timerSeconds = timerSeconds, onTimerSeconds = { timerSeconds = it.filter(Char::isDigit).take(2) },
@@ -1624,12 +1637,133 @@ private fun formatStopwatch(ms: Long): String {
 }
 
 @Composable
-private fun TopHeader(title: String, isDark: Boolean, accent: Color, onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 18.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+private fun TopHeader(
+    title: String,
+    isDark: Boolean,
+    accent: Color,
+    fullScreen: Boolean,
+    onFullScreen: () -> Unit,
+    onThemeToggle: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 22.dp, end = 18.dp, top = 18.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
         Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
-        IconButton(onClick = onSettings, modifier = Modifier.size(42.dp).background(MaterialTheme.colorScheme.surface, CircleShape)) {
-            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconButton(
+                onClick = onFullScreen,
+                modifier = Modifier.size(42.dp).background(MaterialTheme.colorScheme.surface, CircleShape)
+            ) {
+                Icon(
+                    if (fullScreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                    contentDescription = if (fullScreen) "Exit full screen clock" else "Full screen clock",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(
+                onClick = onThemeToggle,
+                modifier = Modifier.size(42.dp).background(MaterialTheme.colorScheme.surface, CircleShape)
+            ) {
+                Icon(
+                    if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = if (isDark) "Switch to light theme" else "Switch to dark theme",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteShortcut(
+    title: String,
+    detail: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(11.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(32.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) { icon() }
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(detail, fontSize = 10.sp, color = AppMuted, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimerDialPreview(totalSeconds: Long, accent: Color) {
+    val seconds = totalSeconds.coerceAtLeast(0L)
+    val hours = seconds / 3600L
+    val minutes = (seconds / 60L) % 60L
+    val remainingSeconds = seconds % 60L
+    val label = if (hours > 0L) {
+        "%d:%02d:%02d".format(hours, minutes, remainingSeconds)
+    } else {
+        "%02d:%02d".format(minutes, remainingSeconds)
+    }
+    val progress = (seconds.toFloat() / 3600f).coerceIn(0f, 1f)
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val tick = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.34f)
+
+    Box(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.size(188.dp)) {
+            val ringWidth = 10.dp.toPx()
+            val radius = size.minDimension / 2f - ringWidth / 2f
+            val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+            drawCircle(
+                color = track,
+                radius = radius,
+                center = center,
+                style = Stroke(width = ringWidth)
+            )
+            for (index in 0 until 60) {
+                val major = index % 5 == 0
+                val angle = Math.toRadians(index * 6.0 - 90.0)
+                val outer = radius - 1.dp.toPx()
+                val inner = outer - if (major) 9.dp.toPx() else 4.dp.toPx()
+                val start = androidx.compose.ui.geometry.Offset(
+                    center.x + kotlin.math.cos(angle).toFloat() * inner,
+                    center.y + kotlin.math.sin(angle).toFloat() * inner
+                )
+                val end = androidx.compose.ui.geometry.Offset(
+                    center.x + kotlin.math.cos(angle).toFloat() * outer,
+                    center.y + kotlin.math.sin(angle).toFloat() * outer
+                )
+                drawLine(color = tick, start = start, end = end, strokeWidth = if (major) 2.dp.toPx() else 1.dp.toPx())
+            }
+            if (progress > 0f) {
+                drawArc(
+                    color = accent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = ringWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, fontSize = 24.sp, fontWeight = FontWeight.Light, letterSpacing = (-0.7).sp)
+            Text("min : sec", fontSize = 11.sp, color = AppMuted)
         }
     }
 }
@@ -1734,6 +1868,7 @@ private fun ClockTab(
     onWeather: () -> Unit, onVoice: () -> Unit,
     alarms: List<AlarmItem>, alarmHistory: List<AlarmHistoryItem>, onAddAlarm: () -> Unit, onEditAlarm: (AlarmItem) -> Unit, onToggleAlarm: (AlarmItem) -> Unit,
     onDeleteAlarm: (AlarmItem) -> Unit, onSkipAlarm: (AlarmItem) -> Unit,
+    habits: List<HabitItem>,
     timers: List<TimerItem>,
     timerHours: String, onTimerHours: (String) -> Unit,
     timerMinutes: String, onTimerMinutes: (String) -> Unit,
@@ -1829,6 +1964,50 @@ private fun ClockTab(
                         Switch(checked = nightMode, onCheckedChange = { onNightMode() })
                     }
                 }
+                val activeHabits = habits.filterNot { it.archived }
+                CardSurface {
+                    Text("Favorites", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FavoriteShortcut(
+                            title = "Alarm",
+                            detail = "${alarms.count { it.enabled }} on",
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            icon = { Icon(Icons.Rounded.Alarm, contentDescription = null, tint = accent) },
+                            onClick = { onPage("Alarm") }
+                        )
+                        FavoriteShortcut(
+                            title = "Timer",
+                            detail = "${timers.count { it.running }} running",
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            icon = { Icon(Icons.Rounded.Timer, contentDescription = null, tint = accent) },
+                            onClick = { onPage("Timer") }
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FavoriteShortcut(
+                            title = "Stopwatch",
+                            detail = when {
+                                stopwatchRunning -> "Running"
+                                stopwatchElapsed > 0L -> "Paused"
+                                else -> "Ready"
+                            },
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            icon = { Icon(Icons.Rounded.AccessTime, contentDescription = null, tint = accent) },
+                            onClick = { onPage("Stopwatch") }
+                        )
+                        FavoriteShortcut(
+                            title = "Habits",
+                            detail = "${activeHabits.count { it.doneToday }}/${activeHabits.size} done today",
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            icon = { Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = accent) },
+                            onClick = { onPage("Habits") }
+                        )
+                    }
+                }
                 CardSurface {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Cloud, contentDescription = null, tint = accent)
@@ -1913,6 +2092,7 @@ private fun ClockTab(
                     totalSeconds in 1L..86_400L && (h < 24 || (minute == 0 && second == 0))
                 CardSurface {
                     Text("Custom timer (1 second to 24 hours)", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    TimerDialPreview(totalSeconds = totalSeconds, accent = accent)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(timerHours, onTimerHours, label = { Text("Hours") }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
