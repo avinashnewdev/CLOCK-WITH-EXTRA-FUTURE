@@ -113,4 +113,13 @@ class ChronosLocalizationTest {
         assertEquals("Galat jawab. Naya sawal try karein.", localizeChronosText("Incorrect answer. Try the new question.", "hi"))
         assertEquals("Alarm band karein", localizeChronosText("Stop alarm", "hi"))
     }
+
+    @Test
+    fun dynamicWidgetWeatherAndActivityLabelsUseHinglish() {
+        assertEquals("Privacy settings mein weather band hai", localizeChronosText("Weather off in Privacy", "hi"))
+        assertEquals("Weather abhi load nahi hua", localizeChronosText("Weather not loaded", "hi"))
+        assertEquals("Kadam · 1234", localizeChronosText("Steps · 1234", "hi"))
+        assertEquals("12°C · Clear sky · cache se", localizeChronosText("12°C · Clear sky · cached", "hi"))
+        assertEquals("25.00 km · andazatan", localizeChronosText("25.00 km · estimated", "hi"))
+    }
 }
