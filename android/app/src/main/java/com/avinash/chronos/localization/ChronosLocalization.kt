@@ -8,12 +8,28 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import com.avinash.chronos.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 
 private val LocalChronosLanguage = compositionLocalOf { "hi" }
+
+/** Bundled Manrope variable font keeps the prototype's typography available offline. */
+@OptIn(ExperimentalTextApi::class)
+val ChronosManropeFontFamily = FontFamily(
+    Font(R.font.manrope_variable, FontWeight.ExtraLight, variationSettings = FontVariation.Settings(FontVariation.weight(200f))),
+    Font(R.font.manrope_variable, FontWeight.Light, variationSettings = FontVariation.Settings(FontVariation.weight(300f))),
+    Font(R.font.manrope_variable, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400f))),
+    Font(R.font.manrope_variable, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500f))),
+    Font(R.font.manrope_variable, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600f))),
+    Font(R.font.manrope_variable, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700f))),
+    Font(R.font.manrope_variable, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800f)))
+)
 
 /** Provides the selected language to native screens and dialogs. */
 @Composable
@@ -753,7 +769,7 @@ fun ChronosText(
         fontSize = fontSize,
         fontWeight = fontWeight,
         letterSpacing = letterSpacing,
-        fontFamily = fontFamily,
+        fontFamily = fontFamily ?: ChronosManropeFontFamily,
         textAlign = textAlign,
         maxLines = maxLines
     )

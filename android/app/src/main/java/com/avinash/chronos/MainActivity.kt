@@ -98,6 +98,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import com.avinash.chronos.localization.ChronosLanguageProvider
+import com.avinash.chronos.localization.ChronosManropeFontFamily
 import com.avinash.chronos.localization.ChronosText as Text
 import com.avinash.chronos.localization.localizeChronosText
 import androidx.compose.material3.TextButton
@@ -1787,7 +1788,7 @@ private fun ClockTab(
                     "Georgia" -> FontFamily.Serif
                     "monospace" -> FontFamily.Monospace
                     "system-ui" -> FontFamily.Default
-                    else -> FontFamily.SansSerif
+                    else -> ChronosManropeFontFamily
                 }
                 CardSurface {
                     Text(date, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), fontSize = 13.sp)
