@@ -122,4 +122,18 @@ class ChronosLocalizationTest {
         assertEquals("12°C · Clear sky · cache se", localizeChronosText("12°C · Clear sky · cached", "hi"))
         assertEquals("25.00 km · andazatan", localizeChronosText("25.00 km · estimated", "hi"))
     }
+
+    @Test
+    fun remainingScreenAndWidgetLabelsUseHinglish() {
+        assertEquals("Saans ka nirdeshit abhyas", localizeChronosText("Guided breathing", "hi"))
+        assertEquals("Saans ka abhyas shuru", localizeChronosText("Start breathing", "hi"))
+        assertEquals("Neend se jagane ka alarm", localizeChronosText("Sleep wake-up", "hi"))
+        assertEquals("Voice se set alarm", localizeChronosText("Voice alarm", "hi"))
+        assertEquals("Wear OS watch", localizeChronosText("Wear OS watch", "hi"))
+        assertEquals("Lakshya 8000", localizeChronosText("Goal 8000", "hi"))
+        assertEquals("Lakshya: 8 ghante", localizeChronosText("Target: 8 hours", "hi"))
+        assertEquals("Samay · 07:30", localizeChronosText("Time · 07:30", "hi"))
+        assertEquals("1250 kadam", localizeChronosText("1250 steps", "hi"))
+        assertEquals("Volume · 75%", localizeChronosText("Volume · 75%", "hi"))
+    }
 }
