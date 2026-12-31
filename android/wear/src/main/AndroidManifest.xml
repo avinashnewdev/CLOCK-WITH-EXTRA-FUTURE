@@ -13,6 +13,9 @@
         android:label="FITCLOCK Watch"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="true" />
         <activity
             android:name=".WearMainActivity"
             android:exported="true"
