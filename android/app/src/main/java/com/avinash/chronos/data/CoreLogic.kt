@@ -167,6 +167,10 @@ object CoreLogic {
     fun shouldNotifyStepGoal(todaySteps: Long, goal: Long, alreadyNotifiedToday: Boolean): Boolean =
         goal > 0L && todaySteps >= goal && !alreadyNotifiedToday
 
+    /** Restore sensor tracking only when the saved toggle, privacy gate and runtime permission allow it. */
+    fun shouldRestoreStepTracking(trackingEnabled: Boolean, motionPrivacyEnabled: Boolean, activityRecognitionGranted: Boolean): Boolean =
+        trackingEnabled && motionPrivacyEnabled && activityRecognitionGranted
+
     /** A reminder must not infer inactivity from a stale service left behind by reboot or process death. */
     fun isRecentServiceHeartbeat(nowMs: Long, lastHeartbeatMs: Long, maxAgeMs: Long = 180_000L): Boolean =
         maxAgeMs > 0L && lastHeartbeatMs > 0L && nowMs >= lastHeartbeatMs &&

@@ -172,6 +172,13 @@ class CoreLogicTest {
         assertEquals(false, CoreLogic.shouldNotifyStepGoal(9_500L, 0L, false))
     }
 
+    @Test fun stepTrackingRestoreRequiresAllUserAndPermissionGates() {
+        assertEquals(true, CoreLogic.shouldRestoreStepTracking(true, true, true))
+        assertEquals(false, CoreLogic.shouldRestoreStepTracking(false, true, true))
+        assertEquals(false, CoreLogic.shouldRestoreStepTracking(true, false, true))
+        assertEquals(false, CoreLogic.shouldRestoreStepTracking(true, true, false))
+    }
+
     @Test fun inactivityReminderRequiresFreshSensorServiceHeartbeat() {
         assertEquals(true, CoreLogic.isRecentServiceHeartbeat(1_000_000L, 850_000L))
         assertEquals(false, CoreLogic.isRecentServiceHeartbeat(1_000_000L, 800_000L))

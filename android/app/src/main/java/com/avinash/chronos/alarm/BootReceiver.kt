@@ -2,9 +2,15 @@ package com.avinash.chronos.alarm
 
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.avinash.chronos.calendar.EventScheduler
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.data.CoreLogic
+import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.reminders.ReminderScheduler
 import com.avinash.chronos.sleep.SleepScheduleScheduler
 
@@ -26,5 +32,17 @@ class BootReceiver : BroadcastReceiver() {
         val hydration = LocalStore.hydrationSettings(context)
         if (hydration.enabled) ReminderScheduler.scheduleHydration(context, hydration)
         SleepScheduleScheduler.rescheduleNextDay(context)
+
+        val trackingEnabled = LocalStore.getBoolean(context, "tracking", false)
+        val motionPrivacyEnabled = LocalStore.getBoolean(context, "privacyMotion", true)
+        val recognitionGranted = Build.VERSION.SDK_INT < 29 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        if (CoreLogic.shouldRestoreStepTracking(trackingEnabled, motionPrivacyEnabled, recognitionGranted)) {
+            runCatching {
+                ContextCompat.startForegroundService(context, Intent(context, StepTrackingService::class.java))
+            }.onFailure {
+                LocalStore.putLong(context, StepTrackingService.KEY_SERVICE_HEARTBEAT, 0L)
+            }
+        }
     }
 }

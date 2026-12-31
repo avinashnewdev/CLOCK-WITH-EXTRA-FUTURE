@@ -250,6 +250,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        val trackingEnabled = LocalStore.getBoolean(this, "tracking", false)
+        val motionPrivacyEnabled = LocalStore.getBoolean(this, "privacyMotion", true)
+        val recognitionGranted = Build.VERSION.SDK_INT < 29 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        if (CoreLogic.shouldRestoreStepTracking(trackingEnabled, motionPrivacyEnabled, recognitionGranted)) {
+            runCatching {
+                ContextCompat.startForegroundService(this, Intent(this, StepTrackingService::class.java))
+            }
+        }
         LocalStore.archiveStepDayIfNeeded(this)
         LocalStore.events(this).forEach { EventScheduler.schedule(this, it) }
         LocalStore.reminders(this).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(this, it) }
