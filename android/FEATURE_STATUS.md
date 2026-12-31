@@ -66,7 +66,7 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - CI compilation/unit tests do not replace emulator/physical-device tests.
 - GPS accuracy, step sensors, permissions, background service behavior, alarm delivery, notification restrictions and audio playback still need device/OEM verification.
 - Pixel-level comparison against the original HTML has not yet been completed.
-- Remaining major parity areas are exact HTML-to-native pixel comparison, launcher/OEM-specific RemoteViews rendering and fine-grained font-weight matching, breathing accessibility/animation polish, and real microphone/weather/network behavior checks. Wear OS step sync and Health Connect read-only Steps/Heart Rate/SpO₂ code paths are implemented; actual watch pairing, sensor availability, provider permissions and sync still require a physical device. App Store/release signing still requires the owner's private keystore.
+- Remaining acceptance areas are exact HTML-to-native pixel comparison, launcher/OEM-specific RemoteViews rendering and fine-grained font-weight matching, screen-reader acceptance for breathing, and real microphone/weather/network behavior checks. Wear OS step sync and Health Connect read-only Steps/Heart Rate/SpO₂ code paths are implemented; actual watch pairing, sensor availability, provider permissions and sync still require a physical device. Release signing still requires the owner's private keystore.
 
 
 ## Backup restore progress — 30 December 2026
