@@ -2307,9 +2307,13 @@ private fun HealthTab(
                             Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
                                 Text(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(java.util.Date(session.startedAtMs)),
                                     fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                                val walkSummary = String.format(
+                                    Locale.getDefault(), "%.2f km · %d steps · %.0f kcal · %s",
+                                    session.distanceMeters / 1000.0, session.steps, session.calories, formatStopwatch(session.elapsedMs)
+                                )
+                                val averageSpeed = CoreLogic.averageWalkSpeedKmh(session.distanceMeters, session.elapsedMs)
                                 Text(
-                                    String.format(Locale.getDefault(), "%.2f km · %d steps · %.0f kcal · %s",
-                                        session.distanceMeters / 1000.0, session.steps, session.calories, formatStopwatch(session.elapsedMs)),
+                                    averageSpeed?.let { "$walkSummary · avg %.1f km/h".format(Locale.getDefault(), it) } ?: walkSummary,
                                     color = AppMuted, fontSize = 11.sp
                                 )
                                 if (session.routePoints.size >= 2) {
