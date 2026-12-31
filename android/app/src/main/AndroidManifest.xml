@@ -85,6 +85,16 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <service
+            android:name=".steps.WearStepDataListenerService"
+            android:exported="true"
+            android:permission="com.google.android.gms.permission.BIND_LISTENER">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/fitclock/steps" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".ui.ChronosClockWidgetProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/chronos_clock_widget_info" />
