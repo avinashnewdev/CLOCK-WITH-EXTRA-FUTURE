@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -129,6 +130,19 @@ private fun WidgetConfigScreen(
                 val isSelected = design.id == selectedId
                 val bg = runCatching { Color(android.graphics.Color.parseColor(design.background)) }.getOrDefault(Color.White)
                 val fg = runCatching { Color(android.graphics.Color.parseColor(design.textColor)) }.getOrDefault(Color.DarkGray)
+                val fontFamily = when (design.font) {
+                    "Georgia" -> FontFamily.Serif
+                    "monospace" -> FontFamily.Monospace
+                    "system-ui" -> FontFamily.Default
+                    else -> FontFamily.SansSerif
+                }
+                val fontWeight = when (design.fontWeight) {
+                    200 -> FontWeight.ExtraLight
+                    300 -> FontWeight.Light
+                    500 -> FontWeight.Medium
+                    700 -> FontWeight.Bold
+                    else -> FontWeight.Normal
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { selectedId = design.id },
                     shape = RoundedCornerShape(18.dp),
@@ -171,7 +185,8 @@ private fun WidgetConfigScreen(
                                         },
                                         color = fg,
                                         fontSize = design.fontSize.coerceIn(16, 48).sp,
-                                        fontWeight = if (design.fontWeight >= 600) FontWeight.Bold else FontWeight.Light,
+                                        fontWeight = fontWeight,
+                                        fontFamily = fontFamily,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
@@ -184,6 +199,8 @@ private fun WidgetConfigScreen(
                                         },
                                         color = fg.copy(alpha = .75f),
                                         fontSize = 10.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        fontFamily = fontFamily,
                                         textAlign = TextAlign.Center
                                     )
                                 }
