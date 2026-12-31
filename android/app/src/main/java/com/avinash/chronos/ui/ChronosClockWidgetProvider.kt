@@ -178,7 +178,11 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             }
 
             if (design.showSteps && design.type in listOf("digital", "analog", "date", "clockdate", "clockwx")) {
-                val steps = LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L).coerceAtLeast(0L)
+                val steps = LocalStore.mergedStepTotalForDate(
+                    context,
+                    java.time.LocalDate.now(),
+                    LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)
+                )
                 val stepLine = "Steps · ${steps.toString()}"
                 secondary = listOf(secondary, stepLine).filter(String::isNotBlank).joinToString(" · ")
             }
