@@ -746,6 +746,9 @@ private fun ChronosApp(
                                 addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
                                     timerVolume, timerSoundDuration, timerCustomAudioUri) { timers = it }
                                 TimerCountdownNotifications.sync(context, LocalStore.timers(context))
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             },
                             focusWorkMinutes = focusWorkMinutes,
                             onFocusWorkMinutes = { selected ->
