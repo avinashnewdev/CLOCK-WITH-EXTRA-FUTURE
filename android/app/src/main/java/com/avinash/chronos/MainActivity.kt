@@ -531,7 +531,9 @@ private fun ChronosApp(
         }
     }
 
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) TimerCountdownNotifications.sync(context, LocalStore.timers(context))
+    }
     val stepPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             LocalStore.putBoolean(context, "tracking", true)
@@ -760,6 +762,9 @@ private fun ChronosApp(
                             onStartFocus = {
                                 addFocusTimer(context, focusWorkMinutes, timers) { timers = it }
                                 TimerCountdownNotifications.sync(context, LocalStore.timers(context))
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             },
                             onStopFocus = {
                                 timers.filter { it.focusMode }.forEach {
@@ -1361,7 +1366,10 @@ private fun ChronosApp(
                         context.stopService(Intent(context, WalkTrackingService::class.java))
 
                         oldAlarms.forEach { AlarmScheduler.cancel(context, it.id) }
-                        oldTimers.forEach { AlarmScheduler.cancel(context, it.id) }
+                        oldTimers.forEach {
+                            AlarmScheduler.cancel(context, it.id)
+                            TimerCountdownNotifications.cancel(context, it.id)
+                        }
                         oldEvents.forEach { EventScheduler.cancel(context, it.id) }
                         oldReminders.forEach { ReminderScheduler.cancelDaily(context, it.id) }
                         ReminderScheduler.cancelHydration(context)
@@ -1376,6 +1384,7 @@ private fun ChronosApp(
                                 timer.label
                             )
                         }
+                        TimerCountdownNotifications.sync(context, LocalStore.timers(context))
                         LocalStore.events(context).forEach { EventScheduler.schedule(context, it) }
                         LocalStore.reminders(context).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(context, it) }
                         val restoredHydration = LocalStore.hydrationSettings(context)
