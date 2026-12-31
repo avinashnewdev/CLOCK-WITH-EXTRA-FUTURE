@@ -97,6 +97,8 @@ jobs:
           retention-days: 14
       - name: Run native navigation smoke test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 36
           target: google_apis
