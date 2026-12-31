@@ -516,7 +516,7 @@ private val chronosHinglish = mapOf(
     "Could not open the phone dialer." to "Phone dialer nahi khul saka.",
     "No alarms yet. Add your first alarm." to "Abhi koi alarm nahi hai. Pehla alarm add karein.",
     "No alarm history yet." to "Abhi alarm history nahi hai.",
-    "No active timers." to "Koi timer active nahi hai.",
+    "No active timers." to "Abhi koi timer active nahi hai.",
     "Lap times will appear here." to "Lap times yahan dikhengi.",
     "No saved stopwatch results yet." to "Abhi stopwatch ka koi result save nahi hai.",
     "Add a city to start your world clock." to "World clock shuru karne ke liye ek city add karein.",
