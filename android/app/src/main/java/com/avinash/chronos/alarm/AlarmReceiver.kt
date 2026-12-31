@@ -36,6 +36,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 putExtra("snooze", 5)
                 if (timer != null) {
                     putExtra("timer_tone", timer.tone)
+                    putExtra("timer_custom_audio", timer.customAudioUri)
                     putExtra("timer_vibration", when (timer.vibrationMode) {
                         "on" -> true
                         "off" -> false
