@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import com.avinash.chronos.R
 import androidx.compose.ui.text.font.FontWeight
@@ -22,13 +23,13 @@ private val LocalChronosLanguage = compositionLocalOf { "hi" }
 /** Bundled Manrope variable font keeps the prototype's typography available offline. */
 @OptIn(ExperimentalTextApi::class)
 val ChronosManropeFontFamily = FontFamily(
-    Font(R.font.manrope_variable, FontWeight.ExtraLight, variationSettings = FontVariation.Settings(FontVariation.weight(200f))),
-    Font(R.font.manrope_variable, FontWeight.Light, variationSettings = FontVariation.Settings(FontVariation.weight(300f))),
-    Font(R.font.manrope_variable, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400f))),
-    Font(R.font.manrope_variable, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500f))),
-    Font(R.font.manrope_variable, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600f))),
-    Font(R.font.manrope_variable, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700f))),
-    Font(R.font.manrope_variable, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontVariation.weight(800f)))
+    Font(R.font.manrope_variable, FontWeight.ExtraLight, variationSettings = FontVariation.Settings(FontWeight.ExtraLight, FontStyle.Normal)),
+    Font(R.font.manrope_variable, FontWeight.Light, variationSettings = FontVariation.Settings(FontWeight.Light, FontStyle.Normal)),
+    Font(R.font.manrope_variable, FontWeight.Normal, variationSettings = FontVariation.Settings(FontWeight.Normal, FontStyle.Normal)),
+    Font(R.font.manrope_variable, FontWeight.Medium, variationSettings = FontVariation.Settings(FontWeight.Medium, FontStyle.Normal)),
+    Font(R.font.manrope_variable, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontWeight.SemiBold, FontStyle.Normal)),
+    Font(R.font.manrope_variable, FontWeight.Bold, variationSettings = FontVariation.Settings(FontWeight.Bold, FontStyle.Normal)),
+    Font(R.font.manrope_variable, FontWeight.ExtraBold, variationSettings = FontVariation.Settings(FontWeight.ExtraBold, FontStyle.Normal))
 )
 
 /** Provides the selected language to native screens and dialogs. */
