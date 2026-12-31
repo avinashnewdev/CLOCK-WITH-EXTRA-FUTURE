@@ -3,10 +3,12 @@ package com.avinash.chronos
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -45,11 +47,12 @@ class ChronosNavigationSmokeTest {
 
     private fun clickSegment(label: String) {
         checkpoint("Opening nested destination: $label")
-        val nodes = composeRule.onAllNodesWithText(label, substring = false)
-        composeRule.waitUntil(timeoutMillis = 8_000L) {
-            nodes.fetchSemanticsNodes().isNotEmpty()
-        }
-        nodes.onFirst().performScrollTo().performClick()
+        // The prototype-compatible segmented row is horizontally scrollable; scroll its
+        // container to the tagged destination before querying/clicking the off-screen tab.
+        composeRule.onNodeWithTag("chronos-segmented-tabs")
+            .performScrollToNode(hasTestTag("chronos-segment-$label"))
+        checkpoint("Nested destination is visible: $label")
+        composeRule.onNodeWithTag("chronos-segment-$label").performClick()
         advanceUiFrame()
     }
 
