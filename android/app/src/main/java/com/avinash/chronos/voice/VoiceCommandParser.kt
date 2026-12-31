@@ -174,7 +174,11 @@ object VoiceCommandParser {
         val meridiemNormalized = digits.replace(Regex("""\b([ap])\s*\.?\s*m\.?\b""")) {
             "${it.groupValues[1]}m"
         }
-        return meridiemNormalized
+        val separatedNumberUnits = meridiemNormalized.replace(
+            Regex("""(?<=\p{N})(?=\p{L})|(?<=\p{L})(?=\p{N})"""),
+            " "
+        )
+        return separatedNumberUnits
             .replace(Regex("[^\\p{L}\\p{M}\\p{N}:]+"), " ")
             .trim()
             .split(Regex("\\s+"))
