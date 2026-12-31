@@ -497,11 +497,14 @@ private val chronosHinglish = mapOf(
     "Dismiss timer" to "Timer band karein",
     "Challenge completed" to "Challenge poora hua",
     "Complete the challenge to dismiss" to "Band karne ke liye challenge poora karein",
-    "Shake your phone 4 times" to "Phone ko 4 baar hilaayein",
+    "Shake your phone 15 times" to "Phone ko 15 baar hilaayein",
     "Walk 20 steps" to "20 steps chalein",
     "Activity recognition permission is required for the 20-step challenge." to "20-step challenge ke liye Activity recognition permission chahiye.",
     "Accelerometer sensor is not available on this device." to "Is device mein accelerometer sensor available nahi hai.",
     "Step detector sensor is not available on this device." to "Is device mein step detector sensor available nahi hai.",
+    "Neither step detector nor accelerometer is available on this device." to "Is device mein step detector aur accelerometer dono available nahi hain.",
+    "Step detector unavailable. Accelerometer fallback is active; step count may vary." to "Step detector nahi hai. Accelerometer fallback active hai; step count alag ho sakta hai.",
+    "Incorrect answer. Try the new question." to "Galat jawab. Naya sawal try karein.",
     "FITCLOCK bedtime and sleep schedule reminders" to "FITCLOCK ke bedtime aur sleep schedule reminders",
     "Emergency contact (phone number)" to "Emergency contact (phone number)",
     "Save emergency contact" to "Emergency contact save karein",
@@ -579,8 +582,8 @@ fun localizeChronosText(text: String, language: String): String {
 
     if (text.endsWith("% complete")) return "${text.removeSuffix(" complete")} poora"
 
-    Regex("""(\d+) / 4 shakes""").matchEntire(text)?.let {
-        return "${it.groupValues[1]} / 4 baar hilaayein"
+    Regex("""(\d+) / 15 shakes""").matchEntire(text)?.let {
+        return "${it.groupValues[1]} / 15 baar hilaayein"
     }
     Regex("""(\d+) / 20 steps""").matchEntire(text)?.let {
         return "${it.groupValues[1]} / 20 steps chalein"

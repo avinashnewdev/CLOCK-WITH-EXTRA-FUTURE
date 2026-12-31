@@ -48,17 +48,23 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.CoreLogic
+import com.avinash.chronos.data.AccelerometerStepDetector
+import kotlin.random.Random
 
 class RingingActivity : ComponentActivity(), SensorEventListener {
     private var snoozeMinutes: Int = 5
     private var alarmId: Long = 0L
     private var challenge: String = "none"
     private var mathAnswer: Int = 0
+    private var mathQuestion by mutableStateOf("")
+    private var mathError by mutableStateOf("")
     private var shakeCount by mutableIntStateOf(0)
     private var walkSteps by mutableIntStateOf(0)
     private var challengeDone by mutableStateOf(true)
     private var sensorMessage by mutableStateOf("")
     private var lastShakeAt = 0L
+    private var walkAccelerometerFallbackActive = false
+    private val walkFallbackDetector = AccelerometerStepDetector()
     private lateinit var sensorManager: SensorManager
 
     private val activityPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -76,9 +82,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         val isTimer = intent.getBooleanExtra("timer", false)
         val audibilityWarning = if (isTimer) "" else currentAlarmAudibilityWarning()
         challenge = if (isTimer) "none" else intent.getStringExtra("challenge") ?: "none"
-        val a = (alarmId % 9L).toInt() + 2
-        val b = ((alarmId / 9L) % 8L).toInt() + 1
-        mathAnswer = a + b
+        if (challenge == "math") createMathQuestion()
         challengeDone = challenge == "none"
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
@@ -107,11 +111,12 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
                 challenge = challenge,
                 challengeDone = challengeDone,
                 challengePrompt = when (challenge) {
-                    "math" -> "Solve: $a + $b = ?"
-                    "shake" -> "Shake your phone 4 times"
+                    "math" -> "Solve: $mathQuestion"
+                    "shake" -> "Shake your phone 15 times"
                     "walk" -> "Walk 20 steps"
                     else -> ""
                 },
+                mathError = mathError,
                 challengeProgress = when (challenge) {
                     "shake" -> shakeCount
                     "walk" -> walkSteps
@@ -119,7 +124,13 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
                 },
                 sensorMessage = sensorMessage,
                 onAnswer = { answer ->
-                    if (answer.trim().toIntOrNull() == mathAnswer) challengeDone = true
+                    if (CoreLogic.isAlarmMathAnswerCorrect(answer, mathAnswer)) {
+                        mathError = ""
+                        challengeDone = true
+                    } else {
+                        createMathQuestion()
+                        mathError = "Incorrect answer. Try the new question."
+                    }
                 },
                 onDismiss = ::dismiss,
                 onSnooze = ::snooze
@@ -135,7 +146,16 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
 
     override fun onPause() {
         if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
+        walkAccelerometerFallbackActive = false
+        walkFallbackDetector.reset()
         super.onPause()
+    }
+
+    private fun createMathQuestion() {
+        val first = Random.nextInt(10, 50)
+        val second = Random.nextInt(2, 10)
+        mathAnswer = first * second
+        mathQuestion = "$first × $second = ?"
     }
 
     private fun currentAlarmAudibilityWarning(): String {
@@ -157,6 +177,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         sensorManager.unregisterListener(this)
         when (challenge) {
             "shake" -> {
+                walkAccelerometerFallbackActive = false
                 val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
                 if (sensor == null) sensorMessage = "Accelerometer sensor is not available on this device."
                 else sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
@@ -166,8 +187,22 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
                     ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
                 ) return
                 val sensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
-                if (sensor == null) sensorMessage = "Step detector sensor is not available on this device."
-                else sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+                if (sensor != null) {
+                    walkAccelerometerFallbackActive = false
+                    walkFallbackDetector.reset()
+                    sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+                } else {
+                    val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                    if (accelerometer == null) {
+                        walkAccelerometerFallbackActive = false
+                        sensorMessage = "Neither step detector nor accelerometer is available on this device."
+                    } else {
+                        walkFallbackDetector.reset()
+                        walkAccelerometerFallbackActive = true
+                        sensorMessage = "Step detector unavailable. Accelerometer fallback is active; step count may vary."
+                        sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+                    }
+                }
             }
         }
     }
@@ -177,19 +212,27 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         when (event.sensor.type) {
             Sensor.TYPE_STEP_DETECTOR -> {
                 walkSteps = (walkSteps + 1).coerceAtMost(20)
-                if (walkSteps >= 20) challengeDone = true
+                if (CoreLogic.isAlarmChallengeComplete("walk", walkSteps)) challengeDone = true
             }
             Sensor.TYPE_ACCELEROMETER -> {
-                val magnitude = kotlin.math.sqrt(
-                    event.values[0] * event.values[0] +
-                        event.values[1] * event.values[1] +
-                        event.values[2] * event.values[2]
-                )
-                val now = event.timestamp
-                if (magnitude > 19.5f && now - lastShakeAt > 450_000_000L) {
-                    lastShakeAt = now
-                    shakeCount = (shakeCount + 1).coerceAtMost(4)
-                    if (shakeCount >= 4) challengeDone = true
+                if (challenge == "walk" && walkAccelerometerFallbackActive && event.values.size >= 3) {
+                    if (walkFallbackDetector.onSample(event.values[0], event.values[1], event.values[2], event.timestamp)) {
+                        walkSteps = (walkSteps + 1).coerceAtMost(20)
+                        if (CoreLogic.isAlarmChallengeComplete("walk", walkSteps)) challengeDone = true
+                    }
+                } else if (challenge == "shake" && event.values.size >= 3) {
+                    val magnitude = kotlin.math.sqrt(
+                        event.values[0] * event.values[0] +
+                            event.values[1] * event.values[1] +
+                            event.values[2] * event.values[2]
+                    )
+                    val deviation = kotlin.math.abs(magnitude - SensorManager.GRAVITY_EARTH)
+                    val now = event.timestamp
+                    if (deviation > 16f && now - lastShakeAt > 400_000_000L) {
+                        lastShakeAt = now
+                        shakeCount = (shakeCount + 1).coerceAtMost(15)
+                        if (CoreLogic.isAlarmChallengeComplete("shake", shakeCount)) challengeDone = true
+                    }
                 }
             }
         }
@@ -224,6 +267,7 @@ private fun RingingScreen(
     challenge: String,
     challengeDone: Boolean,
     challengePrompt: String,
+    mathError: String,
     challengeProgress: Int,
     sensorMessage: String,
     onAnswer: (String) -> Unit,
@@ -269,9 +313,10 @@ private fun RingingScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Button(onClick = { onAnswer(answer) }, modifier = Modifier.fillMaxWidth()) { Text("Check answer") }
+                if (mathError.isNotBlank()) Text(mathError, color = Color(0xFFFFB38A), fontSize = 12.sp)
+                Button(onClick = { onAnswer(answer); answer = "" }, modifier = Modifier.fillMaxWidth()) { Text("Check answer") }
             } else if (challenge == "shake") {
-                Text("$challengeProgress / 4 shakes", color = Color(0xFFF2601F), fontSize = 15.sp)
+                Text("$challengeProgress / 15 shakes", color = Color(0xFFF2601F), fontSize = 15.sp)
             } else if (challenge == "walk") {
                 Text("$challengeProgress / 20 steps", color = Color(0xFFF2601F), fontSize = 15.sp)
             }

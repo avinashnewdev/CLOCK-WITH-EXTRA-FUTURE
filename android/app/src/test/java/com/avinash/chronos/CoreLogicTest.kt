@@ -172,6 +172,21 @@ class CoreLogicTest {
         assertEquals(false, CoreLogic.shouldNotifyStepGoal(9_500L, 0L, false))
     }
 
+    @Test fun alarmChallengeThresholdsMatchHtmlPrototype() {
+        assertEquals(false, CoreLogic.isAlarmChallengeComplete("shake", 14))
+        assertEquals(true, CoreLogic.isAlarmChallengeComplete("shake", 15))
+        assertEquals(false, CoreLogic.isAlarmChallengeComplete("walk", 19))
+        assertEquals(true, CoreLogic.isAlarmChallengeComplete("walk", 20))
+        assertEquals(false, CoreLogic.isAlarmChallengeComplete("math", 20))
+    }
+
+    @Test fun alarmMathAnswerUsesMultiplicationResultAndRejectsWrongInput() {
+        assertEquals(true, CoreLogic.isAlarmMathAnswerCorrect(" 170 ", 170))
+        assertEquals(false, CoreLogic.isAlarmMathAnswerCorrect("19", 170))
+        assertEquals(false, CoreLogic.isAlarmMathAnswerCorrect("", 170))
+        assertEquals(false, CoreLogic.isAlarmMathAnswerCorrect("170", 0))
+    }
+
     @Test fun stepTrackingRestoreRequiresAllUserAndPermissionGates() {
         assertEquals(true, CoreLogic.shouldRestoreStepTracking(true, true, true))
         assertEquals(false, CoreLogic.shouldRestoreStepTracking(false, true, true))

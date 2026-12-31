@@ -147,6 +147,16 @@ object CoreLogic {
         return if (distance in 0.5..80.0) distance else 0.0
     }
 
+    /** HTML prototype challenge thresholds: 15 shakes and 20 walking steps. */
+    fun isAlarmChallengeComplete(challenge: String, completedCount: Int): Boolean = when (challenge) {
+        "shake" -> completedCount >= 15
+        "walk" -> completedCount >= 20
+        else -> false
+    }
+
+    fun isAlarmMathAnswerCorrect(entered: String, expectedAnswer: Int): Boolean =
+        expectedAnswer > 0 && entered.trim().toIntOrNull() == expectedAnswer
+
     /** Normalize manually entered emergency numbers without changing the country-code prefix. */
     fun normalizeDialNumber(raw: String): String {
         val trimmed = raw.trim()
