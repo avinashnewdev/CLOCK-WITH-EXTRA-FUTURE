@@ -306,6 +306,7 @@ private fun ChronosApp(
     var runningSeconds by remember { mutableLongStateOf(LocalStore.getLong(context, "step_run_seconds", 0L)) }
     var stepActivityState by remember { mutableStateOf(LocalStore.getString(context, "step_activity_state", "idle")) }
     var stepDetectorAvailable by remember { mutableStateOf(LocalStore.getBoolean(context, "step_detector_available", false)) }
+    var stepFallbackActive by remember { mutableStateOf(LocalStore.getBoolean(context, "step_fallback_active", false)) }
     var healthConnectSteps by remember { mutableStateOf<Long?>(null) }
     var healthConnectStatus by remember { mutableStateOf("Not connected") }
     var healthConnectBusy by remember { mutableStateOf(false) }
@@ -446,6 +447,7 @@ private fun ChronosApp(
             runningSeconds = LocalStore.getLong(context, "step_run_seconds", 0L)
             stepActivityState = LocalStore.getString(context, "step_activity_state", "idle")
             stepDetectorAvailable = LocalStore.getBoolean(context, "step_detector_available", false)
+            stepFallbackActive = LocalStore.getBoolean(context, "step_fallback_active", false)
             val refreshed = LocalStore.timers(context).map { timer ->
                 if (timer.running) {
                     val left = (timer.endAtMs - now).coerceAtLeast(0L)
@@ -828,6 +830,7 @@ private fun ChronosApp(
                             runningSeconds = runningSeconds,
                             currentStepActivity = stepActivityState,
                             stepDetectorAvailable = stepDetectorAvailable,
+                            stepFallbackActive = stepFallbackActive,
                             onResetTodaySteps = {
                                 LocalStore.resetTodaySteps(context)
                                 stepCount = 0L
@@ -2026,7 +2029,7 @@ private fun HealthTab(
     onConnectHealthConnect: () -> Unit, goal: Int,
     stepHistory: List<StepDayRecord>,
     walkingSeconds: Long, runningSeconds: Long,
-    currentStepActivity: String, stepDetectorAvailable: Boolean,
+    currentStepActivity: String, stepDetectorAvailable: Boolean, stepFallbackActive: Boolean,
     onResetTodaySteps: () -> Unit, onClearStepHistory: () -> Unit,
     tracking: Boolean, onTracking: (Boolean) -> Unit,
     age: String, weight: String, height: String, onProfile: (String, String, String) -> Unit,
@@ -2258,7 +2261,9 @@ private fun HealthTab(
                             color = AppMuted, fontSize = 10.sp)
                         !stepDetectorAvailable -> Text("Walking/running cadence unavailable: this phone does not expose a hardware step-detector sensor, or Motion permission is off.",
                             color = AppMuted, fontSize = 10.sp)
-                        else -> Text("Cadence uses real step-detector events. Distance and calories are estimates, not medical measurements.",
+                        stepFallbackActive -> Text("Accelerometer fallback is active. Step totals and cadence may vary with phone placement and movement.",
+                            color = AppMuted, fontSize = 10.sp)
+                        else -> Text("Cadence uses real hardware step-detector events. Distance and calories are estimates, not medical measurements.",
                             color = AppMuted, fontSize = 10.sp)
                     }
                 }
