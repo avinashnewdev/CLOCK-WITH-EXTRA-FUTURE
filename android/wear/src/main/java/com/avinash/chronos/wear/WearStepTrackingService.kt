@@ -73,13 +73,13 @@ class WearStepTrackingService : Service(), SensorEventListener {
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "FITCLOCK Watch tracking", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, WearStrings.localize(this, "FITCLOCK Watch tracking"), NotificationManager.IMPORTANCE_LOW)
             )
         }
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("FITCLOCK Watch")
-            .setContentText("Counting steps and syncing minute totals to your phone.")
+            .setContentTitle(WearStrings.localize(this, "FITCLOCK Watch"))
+            .setContentText(WearStrings.localize(this, "Counting steps and syncing minute totals to your phone."))
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
