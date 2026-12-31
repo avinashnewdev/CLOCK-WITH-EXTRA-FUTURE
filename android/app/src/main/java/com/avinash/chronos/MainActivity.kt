@@ -1686,6 +1686,21 @@ private fun ClockTab(
     worldInput: String, onWorldInput: (String) -> Unit, worldCities: List<String>,
     onAddWorld: (String) -> Unit, onRemoveWorld: (String) -> Unit
 ) {
+    val context = LocalContext.current
+    val timerAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            val permission = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            if (permission.isSuccess) {
+                TimerAudioPreviewer.stop()
+                onTimerCustomAudioUri(uri.toString())
+                onTimerTone("custom")
+            } else {
+                showLocalizedToast(context, "Could not keep access to this audio file", Toast.LENGTH_LONG)
+            }
+        }
+    }
     val pages = listOf("Clock", "Alarm", "Timer", "Stopwatch", "World")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         SegmentedTabs(pages, page, accent, onPage)
@@ -1838,9 +1853,31 @@ private fun ClockTab(
                         listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
                             FilterChip(label, timerTone == key, accent) { onTimerTone(key) }
                         }
+                        FilterChip("My audio file", timerTone == "custom", accent) {
+                            if (timerCustomAudioUri.isNotBlank()) onTimerTone("custom")
+                            else timerAudioPicker.launch(arrayOf("audio/*"))
+                        }
+                    }
+                    if (timerTone == "custom") {
+                        OutlinedButton(
+                            onClick = { timerAudioPicker.launch(arrayOf("audio/*")) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (timerCustomAudioUri.isBlank()) "Choose audio file" else "Change audio file") }
+                        if (timerCustomAudioUri.isNotBlank()) {
+                            Text("Custom audio selected", color = AppMuted, fontSize = 11.sp)
+                        }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        OutlinedButton(onClick = { onPreviewTimerTone(timerTone, timerVolume) }) { Text("Preview tune") }
+                        OutlinedButton(
+                            onClick = {
+                                if (timerTone == "custom") {
+                                    TimerAudioPreviewer.play(context, timerCustomAudioUri, timerVolume) {
+                                        showLocalizedToast(context, "Could not play this audio file", Toast.LENGTH_LONG)
+                                    }
+                                } else onPreviewTimerTone(timerTone, timerVolume)
+                            },
+                            enabled = timerTone != "custom" || timerCustomAudioUri.isNotBlank()
+                        ) { Text("Preview tune") }
                         Text("Vibration", fontSize = 12.sp, color = AppMuted)
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1919,9 +1956,20 @@ private fun ClockTab(
                             listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
                                 FilterChip(label, timer.tone == key, accent) { onUpdateTimer(timer.copy(tone = key)) }
                             }
+                            if (timer.customAudioUri.isNotBlank()) {
+                                FilterChip("My audio file", timer.tone == "custom", accent) {
+                                    onUpdateTimer(timer.copy(tone = "custom"))
+                                }
+                            }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onPreviewTimerTone(timer.tone, timer.volume) }) { Text("Preview") }
+                            OutlinedButton(onClick = {
+                                if (timer.tone == "custom") {
+                                    TimerAudioPreviewer.play(context, timer.customAudioUri, timer.volume) {
+                                        showLocalizedToast(context, "Could not play this audio file", Toast.LENGTH_LONG)
+                                    }
+                                } else onPreviewTimerTone(timer.tone, timer.volume)
+                            }) { Text("Preview") }
                             OutlinedButton(onClick = { onExtendTimer(timer) }) { Text("+1 min") }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
