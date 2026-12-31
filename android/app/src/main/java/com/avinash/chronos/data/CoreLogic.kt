@@ -82,6 +82,10 @@ object CoreLogic {
         steps.coerceAtLeast(0) * heightCm.coerceIn(80.0, 250.0) * 0.415 / 100.0
     
     /** Average walking-session speed in km/h; invalid or unfinished sessions have no speed. */
+    /** 12-second breathing cycle: 4 seconds inhale, 4 hold, 4 exhale. */
+    fun breathingPhaseIndex(elapsedSeconds: Long): Int =
+        ((elapsedSeconds.coerceAtLeast(0L) % 12L) / 4L).toInt()
+
     data class SleepSummary(
         val nightsRecorded: Int,
         val averageMinutesPerNight: Long?,

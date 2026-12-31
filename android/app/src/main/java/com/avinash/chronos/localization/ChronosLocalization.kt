@@ -614,6 +614,12 @@ private val chronosHinglish = mapOf(
     "Voice alarm" to "Voice se set alarm",
     "Wear OS watch" to "Wear OS watch",
     "Guided breathing" to "Saans ka nirdeshit abhyas",
+    "Guided breathing circle" to "Saans ke abhyas ka circle",
+    "Ready" to "Taiyaar",
+    "Breathe" to "Saans lein",
+    "Inhale" to "Saans lein",
+    "Hold" to "Rokein",
+    "Exhale" to "Saans chhodein",
     "Start breathing" to "Saans ka abhyas shuru",
     "Watch and phone steps are merged per minute using the higher source count, never added together." to "Watch aur phone ke steps har minute dono mein se zyada count ke hisaab se milaye jaate hain, jode nahi jaate."
 )

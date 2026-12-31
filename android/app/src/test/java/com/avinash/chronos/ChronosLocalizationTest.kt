@@ -185,6 +185,15 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun breathingAccessibilityPhasesUseHinglish() {
+        assertEquals("Taiyaar", localizeChronosText("Ready", "hi"))
+        assertEquals("Saans lein", localizeChronosText("Inhale", "hi"))
+        assertEquals("Rokein", localizeChronosText("Hold", "hi"))
+        assertEquals("Saans chhodein", localizeChronosText("Exhale", "hi"))
+        assertEquals("Saans ke abhyas ka circle", localizeChronosText("Guided breathing circle", "hi"))
+    }
+
+    @Test
     fun sleepSummaryLabelsUseHinglish() {
         assertEquals("7 din ki sleep report", localizeChronosText("7-day sleep summary", "hi"))
         assertEquals("Recorded night ka average", localizeChronosText("Average per recorded night", "hi"))

@@ -33,10 +33,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -126,6 +123,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -2760,14 +2760,32 @@ private fun HealthTab(
                 }
             }
             "Breathing" -> {
-                val phase = ((breathSeconds % 12L) / 4L).toInt()
-                val transition = rememberInfiniteTransition(label = "breathing")
-                val scale by transition.animateFloat(0.8f, 1.08f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "scale")
+                val phase = CoreLogic.breathingPhaseIndex(breathSeconds)
+                val phaseLabel = if (!breathRunning) "Ready" else listOf("Inhale", "Hold", "Exhale")[phase]
+                val scaleTarget = when {
+                    !breathRunning -> 1f
+                    phase == 2 -> 0.8f
+                    else -> 1.08f
+                }
+                val scale by animateFloatAsState(
+                    targetValue = scaleTarget,
+                    animationSpec = tween(durationMillis = 4000, easing = FastOutSlowInEasing),
+                    label = "breathingScale"
+                )
                 CardSurface {
                     Text("Guided breathing", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size((150 * if (breathRunning) scale else 1f).dp).background(accent.copy(alpha = .16f), CircleShape).border(2.dp, accent, CircleShape), contentAlignment = Alignment.Center) {
-                            Text(if (!breathRunning) "Breathe" else listOf("Inhale", "Hold", "Exhale")[phase], fontSize = 19.sp, color = accent, fontWeight = FontWeight.SemiBold)
+                        Box(
+                            Modifier.size((150 * scale).dp)
+                                .background(accent.copy(alpha = .16f), CircleShape)
+                                .border(2.dp, accent, CircleShape)
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = localizeChronosText(context, "Guided breathing circle")
+                                    stateDescription = localizeChronosText(context, phaseLabel)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(if (!breathRunning) "Breathe" else phaseLabel, fontSize = 19.sp, color = accent, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(1, 3, 5).forEach { FilterChip("$it min", breathMinutes == it, accent) { onBreathMinutes(it) } } }

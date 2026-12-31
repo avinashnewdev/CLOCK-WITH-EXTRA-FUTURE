@@ -42,6 +42,17 @@ class CoreLogicTest {
         assertEquals(705.5, CoreLogic.estimatedDistanceMeters(1000, 170.0), 0.001)
     }
     
+    @Test fun breathingPhaseFollowsFourFourFourCycleAndClampsNegativeTime() {
+        assertEquals(0, CoreLogic.breathingPhaseIndex(0L))
+        assertEquals(0, CoreLogic.breathingPhaseIndex(3L))
+        assertEquals(1, CoreLogic.breathingPhaseIndex(4L))
+        assertEquals(1, CoreLogic.breathingPhaseIndex(7L))
+        assertEquals(2, CoreLogic.breathingPhaseIndex(8L))
+        assertEquals(2, CoreLogic.breathingPhaseIndex(11L))
+        assertEquals(0, CoreLogic.breathingPhaseIndex(12L))
+        assertEquals(0, CoreLogic.breathingPhaseIndex(-1L))
+    }
+
     @Test fun sleepSummaryUsesOnlyValidCompletedNightsInLastSevenDays() {
         val now = java.time.Instant.parse("2026-12-31T12:00:00Z")
         fun session(start: String, end: String) = SleepItem(
