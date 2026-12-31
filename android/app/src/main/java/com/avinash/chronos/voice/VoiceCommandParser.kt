@@ -43,7 +43,7 @@ object VoiceCommandParser {
         "eighty" to 80, "assi" to 80, "अस्सी" to 80,
         "ninety" to 90, "nabbe" to 90, "नब्बे" to 90,
         "pachis" to 25, "pachchees" to 25, "पच्चीस" to 25, "paintis" to 35, "पैंतीस" to 35,
-        "paitalis" to 45, "पैंतालीस" to 45, "pachpan" to 55, "पचपन" to 55, "सत्तर" to 70,
+        "paitalis" to 45, "पैंतालीस" to 45, "pachpan" to 55, "पचपन" to 55,
         "बीस" to 20
     )
 
