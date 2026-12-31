@@ -25,6 +25,9 @@ class StepTrackingService : Service(), SensorEventListener {
     private lateinit var sensorManager: SensorManager
     private var counter: Sensor? = null
     private var stepDetector: Sensor? = null
+    private var accelerometer: Sensor? = null
+    private var accelerometerRegistered = false
+    private val fallbackStepDetector = com.avinash.chronos.data.AccelerometerStepDetector()
     private val recentStepEvents = ArrayDeque<Long>()
     private val cadenceHandler = Handler(Looper.getMainLooper())
     private var cadenceTicker: Runnable? = null
@@ -53,7 +56,15 @@ class StepTrackingService : Service(), SensorEventListener {
         val detectorRegistered = motionAllowed && stepDetector?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         } == true
-        LocalStore.putBoolean(this, "step_detector_available", detectorRegistered)
+        if (motionAllowed && !detectorRegistered) {
+            accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            accelerometerRegistered = accelerometer?.let {
+                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            } == true
+        }
+        LocalStore.putBoolean(this, "step_detector_available", detectorRegistered || accelerometerRegistered)
+        LocalStore.putBoolean(this, "step_fallback_active", !detectorRegistered && accelerometerRegistered)
+        LocalStore.putBoolean(this, "step_counter_available", counter != null)
 
         val ticker = object : Runnable {
             override fun run() {
@@ -90,15 +101,24 @@ class StepTrackingService : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (event.values.isEmpty()) return
-        if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR) {
-            if (!LocalStore.getBoolean(this, "tracking", false) ||
-                !LocalStore.getBoolean(this, "privacyMotion", true)
-            ) return
-            recentStepEvents.addLast(SystemClock.elapsedRealtime())
-            return
+        if (!LocalStore.getBoolean(this, "tracking", false) ||
+            !LocalStore.getBoolean(this, "privacyMotion", true)
+        ) return
+        when (event.sensor.type) {
+            Sensor.TYPE_STEP_DETECTOR -> {
+                if (event.values.isNotEmpty() && event.values[0] > 0f) recordStepEvent(countDailyWhenNoCounter = counter == null)
+                return
+            }
+            Sensor.TYPE_ACCELEROMETER -> {
+                if (event.values.size >= 3 && fallbackStepDetector.onSample(
+                    event.values[0], event.values[1], event.values[2], event.timestamp
+                )) recordStepEvent(countDailyWhenNoCounter = counter == null)
+                return
+            }
+            Sensor.TYPE_STEP_COUNTER -> Unit
+            else -> return
         }
-        if (event.sensor.type != Sensor.TYPE_STEP_COUNTER) return
+        if (event.values.isEmpty()) return
 
         val raw = event.values[0].toLong().coerceAtLeast(0L)
         val today = LocalDate.now().toString()
@@ -118,11 +138,21 @@ class StepTrackingService : Service(), SensorEventListener {
             // Keep today's accumulated count and establish a fresh sensor baseline.
         }
         if (needsBaseline) LocalStore.putBoolean(this, "step_needs_baseline", false)
-        if (previousRaw < 0L || raw > previousRaw) {
+        if (previousRaw >= 0L && raw > previousRaw) {
             LocalStore.putLong(this, "lastStepAtMs", System.currentTimeMillis())
         }
         LocalStore.putLong(this, KEY_DAILY, daily)
         LocalStore.putLong(this, KEY_RAW, raw)
+    }
+
+    private fun recordStepEvent(countDailyWhenNoCounter: Boolean) {
+        recentStepEvents.addLast(SystemClock.elapsedRealtime())
+        LocalStore.putLong(this, "lastStepAtMs", System.currentTimeMillis())
+        if (countDailyWhenNoCounter) {
+            LocalStore.archiveStepDayIfNeeded(this, LocalDate.now().toString())
+            LocalStore.putLong(this, KEY_DAILY, LocalStore.getLong(this, KEY_DAILY, 0L) + 1L)
+            LocalStore.putBoolean(this, "step_needs_baseline", false)
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -135,6 +165,8 @@ class StepTrackingService : Service(), SensorEventListener {
         if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
         LocalStore.putString(this, "step_activity_state", "idle")
         LocalStore.putBoolean(this, "step_detector_available", false)
+        LocalStore.putBoolean(this, "step_fallback_active", false)
+        LocalStore.putBoolean(this, "step_counter_available", false)
         super.onDestroy()
     }
 
