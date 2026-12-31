@@ -23,31 +23,29 @@ class ChronosNavigationSmokeTest {
     fun allSixPrimaryDestinationsRemainReachable() {
         // The startup video may complete before this test is scheduled; accept either state.
         composeRule.waitUntil(timeoutMillis = 15_000L) {
-            composeRule.onAllNodesWithContentDescription("Calendar", useUnmergedTree = true)
+            composeRule.onAllNodesWithContentDescription("Calendar")
                 .fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Skip", substring = true, useUnmergedTree = true)
+                composeRule.onAllNodesWithText("Skip", substring = true)
                     .fetchSemanticsNodes().isNotEmpty()
         }
 
         val skip = composeRule.onAllNodesWithText(
             "Skip",
             substring = true,
-            useUnmergedTree = true
         )
         if (skip.fetchSemanticsNodes().isNotEmpty()) {
             skip.onFirst().performClick()
         }
 
         composeRule.waitUntil(timeoutMillis = 10_000L) {
-            composeRule.onAllNodesWithContentDescription("Calendar", useUnmergedTree = true)
+            composeRule.onAllNodesWithContentDescription("Calendar")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
         listOf("Clock", "Calendar", "Health", "Habits", "Widgets", "Settings").forEach { destination ->
             val nodes = composeRule.onAllNodesWithContentDescription(
                 destination,
-                useUnmergedTree = true
-            )
+                )
             composeRule.waitUntil(timeoutMillis = 5_000L) {
                 nodes.fetchSemanticsNodes().isNotEmpty()
             }
