@@ -528,7 +528,12 @@ private fun ChronosApp(
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) {
-            runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(LocalStore.exportJson(context).toByteArray()) } }
+            runCatching {
+                val output = requireNotNull(context.contentResolver.openOutputStream(uri)) {
+                    "Could not open the selected backup destination."
+                }
+                output.use { it.write(LocalStore.exportJson(context).toByteArray(Charsets.UTF_8)) }
+            }
                 .onSuccess { showLocalizedToast(context, "Chronos backup exported", Toast.LENGTH_SHORT) }
                 .onFailure { showLocalizedToast(context, "Backup could not be written", Toast.LENGTH_LONG) }
         }
@@ -1299,26 +1304,42 @@ private fun ChronosApp(
                         } ?: error("Could not read the selected backup file.")
 
                         val oldAlarms = LocalStore.alarms(context)
+                        val oldTimers = LocalStore.timers(context)
                         val oldEvents = LocalStore.events(context)
                         val oldReminders = LocalStore.reminders(context)
 
                         // Import validates the entire file before replacing local preferences.
                         LocalStore.importJson(context, backupText)
 
+                        // Stop live sessions immediately so old sensors cannot write into restored data.
+                        AlarmRingService.stop(context)
+                        context.getSystemService(android.app.NotificationManager::class.java)
+                            ?.cancel(AlarmRingService.NOTIFICATION_ID)
+                        context.stopService(Intent(context, StepTrackingService::class.java))
+                        context.stopService(Intent(context, WalkTrackingService::class.java))
+
                         oldAlarms.forEach { AlarmScheduler.cancel(context, it.id) }
+                        oldTimers.forEach { AlarmScheduler.cancel(context, it.id) }
                         oldEvents.forEach { EventScheduler.cancel(context, it.id) }
                         oldReminders.forEach { ReminderScheduler.cancelDaily(context, it.id) }
                         ReminderScheduler.cancelHydration(context)
 
                         LocalStore.alarms(context).filter { it.enabled }.forEach { AlarmScheduler.schedule(context, it) }
+                        val restoreNow = System.currentTimeMillis()
+                        LocalStore.timers(context).filter { it.running && it.endAtMs > 0L }.forEach { timer ->
+                            AlarmScheduler.scheduleAt(
+                                context,
+                                timer.id,
+                                maxOf(timer.endAtMs, restoreNow + 1_000L),
+                                timer.label
+                            )
+                        }
                         LocalStore.events(context).forEach { EventScheduler.schedule(context, it) }
                         LocalStore.reminders(context).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(context, it) }
                         val restoredHydration = LocalStore.hydrationSettings(context)
                         if (restoredHydration.enabled) ReminderScheduler.scheduleHydration(context, restoredHydration)
                         SleepScheduleScheduler.rescheduleNextDay(context)
 
-                        context.stopService(Intent(context, StepTrackingService::class.java))
-                        context.stopService(Intent(context, WalkTrackingService::class.java))
                         ChronosClockWidgetProvider.refreshAll(context)
                     }
                     result.onSuccess {
