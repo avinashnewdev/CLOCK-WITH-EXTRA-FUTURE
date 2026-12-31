@@ -127,6 +127,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -1760,6 +1761,7 @@ private fun ClockTab(
     onAddWorld: (String) -> Unit, onRemoveWorld: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val timerAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             val permission = runCatching {
@@ -1779,7 +1781,7 @@ private fun ClockTab(
         SegmentedTabs(pages, page, accent, onPage)
         when (page) {
             "Clock" -> {
-                val date = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(java.util.Date(now))
+                val date = java.text.SimpleDateFormat("EEEE, d MMMM yyyy", locale).format(java.util.Date(now))
                 val timePattern = when (timeFormat) {
                     "24" -> if (showSeconds) "HH:mm:ss" else "HH:mm"
                     else -> if (showSeconds) "hh:mm:ss a" else "hh:mm a"
@@ -1809,7 +1811,7 @@ private fun ClockTab(
                             }
                         }
                     } else {
-                        Text(java.text.SimpleDateFormat(timePattern, Locale.getDefault()).format(java.util.Date(now)),
+                        Text(java.text.SimpleDateFormat(timePattern, locale).format(java.util.Date(now)),
                             fontSize = clockSize.coerceIn(40, 96).sp, fontWeight = FontWeight.Light,
                             fontFamily = clockFamily, letterSpacing = (-2).sp, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth())
@@ -2108,7 +2110,7 @@ private fun ClockTab(
                             Text(formatStopwatch(result.elapsedMs), fontSize = 22.sp, fontWeight = FontWeight.Medium)
                             Text("${result.lapSplitsMs.size} laps · Best ${result.bestLapMs?.let(::formatStopwatch) ?: "-"} · Worst ${result.worstLapMs?.let(::formatStopwatch) ?: "-"}",
                                 color = AppMuted, fontSize = 11.sp)
-                            Text(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(java.util.Date(result.savedAtMs)),
+                            Text(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", locale).format(java.util.Date(result.savedAtMs)),
                                 color = AppMuted, fontSize = 10.sp)
                         }
                         Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
@@ -2165,9 +2167,9 @@ private fun ClockTab(
                         (it.offset.totalSeconds - localTime.offset.totalSeconds) / 3600.0
                     } ?: 0.0
                     val offsetLabel = if (offsetHours % 1.0 == 0.0) {
-                        String.format(Locale.getDefault(), "%+.0f h", offsetHours)
+                        String.format(locale, "%+.0f h", offsetHours)
                     } else {
-                        String.format(Locale.getDefault(), "%+.1f h", offsetHours)
+                        String.format(locale, "%+.1f h", offsetHours)
                     }
                     val isDay = cityTime?.hour?.let { it in 6..17 } ?: false
                     CardSurface {
@@ -2302,8 +2304,10 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allo
         String.format(Locale.US, "FITCHRONOS WALK %.5f,%.5f", centerLatitude, centerLongitude)
     }
     val packs = (offlineState as? OfflineStorageState.Ready)?.packs.orEmpty()
-    val matchingPack = packs.firstOrNull { pack ->
-        pack.metadata.value?.decodeToString() == packName
+    var hasMatchingPack = false
+    packs.forEach { pack ->
+        val metadata by pack.metadata.collectAsState()
+        if (metadata?.decodeToString() == packName) hasMatchingPack = true
     }
 
     CardSurface {
@@ -2329,7 +2333,7 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allo
                         "This route covers a large area. Record a shorter route to download it as one offline map.",
                         color = MaterialTheme.colorScheme.error, fontSize = 11.sp
                     )
-                } else if (matchingPack == null) {
+                } else if (!hasMatchingPack) {
                     PrimaryButton(
                         if (creating) "Preparing offline map…" else "Download route map",
                         accent,
@@ -2491,6 +2495,7 @@ private fun HealthTab(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     var stepReportDays by remember { mutableIntStateOf(7) }
     var showClearStepHistory by remember { mutableStateOf(false) }
     var walkSnapshot by remember { mutableStateOf(LocalStore.walkSnapshot(context)) }
@@ -2549,7 +2554,7 @@ private fun HealthTab(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text("DISTANCE", color = AppMuted, fontSize = 10.sp)
-                            Text(String.format(Locale.getDefault(), "%.2f km", walkSnapshot.distanceMeters / 1000.0), fontSize = 22.sp)
+                            Text(String.format(locale, "%.2f km", walkSnapshot.distanceMeters / 1000.0), fontSize = 22.sp)
                         }
                         Column {
                             Text("STEPS", color = AppMuted, fontSize = 10.sp)
@@ -2600,15 +2605,15 @@ private fun HealthTab(
                         Text("Walking history", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         walkHistory.take(10).forEach { session ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-                                Text(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(java.util.Date(session.startedAtMs)),
+                                Text(java.text.SimpleDateFormat("d MMM yyyy, HH:mm", locale).format(java.util.Date(session.startedAtMs)),
                                     fontWeight = FontWeight.Medium, fontSize = 12.sp)
                                 val walkSummary = String.format(
-                                    Locale.getDefault(), "%.2f km · %d steps · %.0f kcal · %s",
+                                    locale, "%.2f km · %d steps · %.0f kcal · %s",
                                     session.distanceMeters / 1000.0, session.steps, session.calories, formatStopwatch(session.elapsedMs)
                                 )
                                 val averageSpeed = CoreLogic.averageWalkSpeedKmh(session.distanceMeters, session.elapsedMs)
                                 Text(
-                                    averageSpeed?.let { "$walkSummary · avg %.1f km/h".format(Locale.getDefault(), it) } ?: walkSummary,
+                                    averageSpeed?.let { "$walkSummary · avg %.1f km/h".format(locale, it) } ?: walkSummary,
                                     color = AppMuted, fontSize = 11.sp
                                 )
                                 if (session.routePoints.size >= 2) {
@@ -2664,7 +2669,7 @@ private fun HealthTab(
                     Text("Wear OS watch", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
-                            wearLastSync > 0L -> "Watch data received · ${SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(wearLastSync))}"
+                            wearLastSync > 0L -> "Watch data received · ${SimpleDateFormat("MMM d, h:mm a", locale).format(Date(wearLastSync))}"
                             LocalStore.getBoolean(context, "wear_peer_connected", false) -> "${wearPeerName.ifBlank { "Watch" }} connected · waiting for step data"
                             else -> "No watch step data synced yet."
                         },
@@ -2698,7 +2703,7 @@ private fun HealthTab(
                         Column(Modifier.weight(1f)) {
                             Text("Latest oxygen saturation", color = AppMuted, fontSize = 11.sp)
                             Text(healthConnectOxygenSaturation?.let {
-                                String.format(Locale.getDefault(), "%.1f%%", it)
+                                String.format(locale, "%.1f%%", it)
                             } ?: "No SpO₂ record today", fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         }
                     }
@@ -3103,7 +3108,7 @@ private fun HealthTab(
 
                 CardSurface {
                     Text("Sleep log", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (sleepStart > 0L) "Sleep session started ${java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date(sleepStart))}" else "Record when you go to sleep and wake up.", fontSize = 13.sp, color = AppMuted)
+                    Text(if (sleepStart > 0L) "Sleep session started ${java.text.SimpleDateFormat("hh:mm a", locale).format(java.util.Date(sleepStart))}" else "Record when you go to sleep and wake up.", fontSize = 13.sp, color = AppMuted)
                     PrimaryButton(if (sleepStart > 0L) "Wake up and save" else "Went to sleep", accent, onClick = { if (sleepStart > 0L) onSleepFinish() else onSleepStart() })
                     Text("Target: $sleepGoal hours", color = AppMuted, fontSize = 11.sp)
                 }
@@ -3180,7 +3185,7 @@ private fun HealthTab(
                 sleepHistory.take(30).forEach { item ->
                     CardSurface {
                         Text("${item.durationMinutes / 60}h ${item.durationMinutes % 60}m", fontSize = 22.sp)
-                        Text(java.text.SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(java.util.Date(item.endAtMs)), color = AppMuted, fontSize = 11.sp)
+                        Text(java.text.SimpleDateFormat("d MMM yyyy", locale).format(java.util.Date(item.endAtMs)), color = AppMuted, fontSize = 11.sp)
                         Text("Goal ${sleepGoal}h · ${if (item.durationMinutes >= sleepGoal * 60) "Goal reached" else "Below goal"}",
                             color = AppMuted, fontSize = 11.sp)
                     }
@@ -3296,6 +3301,7 @@ private fun CalendarTab(
     onEdit: (CalendarEventItem) -> Unit,
     onDelete: (CalendarEventItem) -> Unit
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var view by remember { mutableStateOf("day") }
@@ -3352,14 +3358,14 @@ private fun CalendarTab(
     fun eventsOn(date: LocalDate): List<CalendarEventItem> =
         displayedEvents.filter { CoreLogic.eventOccursOn(it, date) }
             .sortedWith(compareByDescending<CalendarEventItem> { it.allDay }.thenBy { it.startTime })
-    val query = search.trim().lowercase(Locale.getDefault())
-    val rangeEvents = visibleDates.flatMap { date -> eventsOn(date).filter { query.isBlank() || it.title.lowercase(Locale.getDefault()).contains(query) }.map { date to it } }
+    val query = search.trim().lowercase(locale)
+    val rangeEvents = visibleDates.flatMap { date -> eventsOn(date).filter { query.isBlank() || it.title.lowercase(locale).contains(query) }.map { date to it } }
     val upcoming = (0..29).asSequence()
         .flatMap { offset ->
             val date = LocalDate.now().plusDays(offset.toLong())
             eventsOn(date).asSequence().map { date to it }
         }
-        .filter { query.isBlank() || it.second.title.lowercase(Locale.getDefault()).contains(query) }
+        .filter { query.isBlank() || it.second.title.lowercase(locale).contains(query) }
         .take(6).toList()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
@@ -3760,6 +3766,7 @@ private fun WidgetsTab(
     onAddNative: () -> Unit
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val locale = LocalConfiguration.current.locales[0]
     val types = listOf(
         "digital" to "Digital clock", "analog" to "Analog clock", "date" to "Date",
         "clockdate" to "Clock + Date", "clockwx" to "Clock + Weather", "alarm" to "Next alarm",
@@ -3838,8 +3845,8 @@ private fun WidgetsTab(
     } else {
         if (selected?.showSeconds == true) "hh:mm:ss a" else "hh:mm a"
     }
-    val timeText = java.text.SimpleDateFormat(timePattern, Locale.getDefault()).format(java.util.Date(nowMs))
-    val dateText = java.text.SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(java.util.Date(nowMs))
+    val timeText = java.text.SimpleDateFormat(timePattern, locale).format(java.util.Date(nowMs))
+    val dateText = java.text.SimpleDateFormat("EEE, d MMM", locale).format(java.util.Date(nowMs))
     val background = selected?.let {
         runCatching { Color(android.graphics.Color.parseColor(it.background)) }.getOrDefault(Color.White)
     } ?: Color.White
@@ -3935,7 +3942,7 @@ private fun WidgetsTab(
                     secondaryText = if (item.showDate) dateText else ""
                 }
                 "date" -> {
-                    primaryText = java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date(nowMs))
+                    primaryText = java.text.SimpleDateFormat("EEEE, d MMMM", locale).format(java.util.Date(nowMs))
                     secondaryText = ""
                 }
                 "clockdate" -> {
