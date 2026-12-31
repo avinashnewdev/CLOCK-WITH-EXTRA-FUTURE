@@ -103,7 +103,7 @@ object CoreLogic {
         zoneId: ZoneId = ZoneId.systemDefault(),
         goalHours: Int
     ): SleepSummary {
-        val today = LocalDate.ofInstant(now, zoneId)
+        val today = now.atZone(zoneId).toLocalDate()
         val firstDate = today.minusDays(6)
         val nowMs = now.toEpochMilli()
         val minutesByWakeDate = history.mapNotNull { item ->
