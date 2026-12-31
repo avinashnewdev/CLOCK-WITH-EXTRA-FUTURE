@@ -1,16 +1,28 @@
 # Android CI toolchain
 
-The native Android build uses the stable AndroidX Compose BOM 2026.12.00. Its current Compose UI and Material 3 artifacts declare a minimum compile SDK of Android 17 QPR1/QPR2.
+The versions below are taken from the current Gradle project files and `.github/workflows/android.yml`.
 
-- Android Gradle Plugin: 9.5.0
-- Gradle: 9.6.0
-- JDK: 17
-- Compile SDK: Android 17 QPR2 (API 37.2)
-- Target SDK: 36 (runtime behavior changes are intentionally deferred)
-- Minimum SDK: 26
+- Android Gradle Plugin: **9.5.0** (`android/build.gradle.kts`)
+- Gradle: **9.6.0** (GitHub Actions setup step)
+- Kotlin Compose compiler plugin: **2.5.0** (`android/build.gradle.kts`)
+- JDK: **17** (GitHub Actions setup step)
+- Compile SDK: **Android 37 QPR2 / API 37.2**
+- Target SDK: **36**
+- Phone minimum SDK: **26**
+- Wear OS minimum SDK: **30**
 
-The CI workflow installs platform 37.2 and build-tools 36.0.0 before running unit tests and assembling the debug APK. A successful CI build is not a substitute for physical-device acceptance tests (alarms through reboot/Doze, permissions, sensor availability, notifications, and launcher widget behavior).
+The workflow installs platform `android-37.2` and build-tools `36.0.0`.
 
-## Current compile fixes
+## CI gates
 
-The native source now closes the Compose theme scope correctly, handles nullable alarm receiver intents, references the launcher widget description via a string resource, cancels scheduled alarm/timer requests during Clear App Data, and disables Android cloud/device-transfer backup. GPS and microphone permissions are omitted until those native features are implemented.
+The workflow runs:
+
+- Phone app unit tests: `:app:testDebugUnitTest`
+- Phone Android Lint: `:app:lintRelease`
+- Phone debug APK, release APK and release AAB assembly.
+- Wear OS unit tests: `:wear:testDebugUnitTest`
+- Wear OS Android Lint: `:wear:lintRelease`
+- Wear OS debug and release APK assembly.
+- Artifact upload for debug APKs and unsigned release APK/AAB outputs.
+
+A successful CI run only verifies those automated checks. It does not replace physical-device acceptance for alarm scheduling, notification permission, Doze/reboot behavior, audio, sensor availability, GPS, offline map rendering, widget launcher/OEM behavior, Wear OS pairing, Health Connect permissions or pixel-level UI parity.
