@@ -46,9 +46,10 @@ class AlarmRingService : Service() {
         val isAlarm = intent?.hasExtra("alarm_tone") == true
         val challenge = if (isAlarm) intent?.getStringExtra("alarm_challenge") ?: "none" else "none"
         val emergencyMessage = if (isAlarm) intent?.getStringExtra("emergency_message").orEmpty() else ""
+        val emergencyContact = if (isAlarm) intent?.getStringExtra("emergency_contact").orEmpty() else ""
         val notification = buildNotification(
             id, label, snooze, allowSnooze = !isTimer,
-            challenge = challenge, emergencyMessage = emergencyMessage
+            challenge = challenge, emergencyMessage = emergencyMessage, emergencyContact = emergencyContact
         )
         if (Build.VERSION.SDK_INT >= 29) startForeground(
             NOTIFICATION_ID, notification,
@@ -241,7 +242,8 @@ class AlarmRingService : Service() {
         snooze: Int,
         allowSnooze: Boolean,
         challenge: String,
-        emergencyMessage: String
+        emergencyMessage: String,
+        emergencyContact: String
     ): Notification {
         val screen = PendingIntent.getActivity(
             this, 11,
@@ -251,7 +253,8 @@ class AlarmRingService : Service() {
                 .putExtra("snooze", snooze)
                 .putExtra("timer", !allowSnooze)
                 .putExtra("challenge", challenge)
-                .putExtra("emergency_message", emergencyMessage),
+                .putExtra("emergency_message", emergencyMessage)
+                .putExtra("emergency_contact", emergencyContact),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val stop = PendingIntent.getBroadcast(

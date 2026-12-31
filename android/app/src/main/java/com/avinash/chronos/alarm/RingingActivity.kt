@@ -2,6 +2,9 @@ package com.avinash.chronos.alarm
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -24,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import com.avinash.chronos.localization.ChronosLanguageProvider
 import com.avinash.chronos.localization.ChronosText as Text
@@ -40,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.data.CoreLogic
 
 class RingingActivity : ComponentActivity(), SensorEventListener {
     private var snoozeMinutes: Int = 5
@@ -64,6 +70,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         snoozeMinutes = intent.getIntExtra("snooze", 5)
         val label = intent.getStringExtra(AlarmScheduler.EXTRA_LABEL) ?: "Alarm"
         val emergencyMessage = intent.getStringExtra("emergency_message").orEmpty()
+        val emergencyContact = intent.getStringExtra("emergency_contact").orEmpty()
         val isTimer = intent.getBooleanExtra("timer", false)
         challenge = if (isTimer) "none" else intent.getStringExtra("challenge") ?: "none"
         val a = (alarmId % 9L).toInt() + 2
@@ -82,6 +89,16 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
                 RingingScreen(
                 label = label,
                 emergencyMessage = emergencyMessage,
+                emergencyContact = emergencyContact,
+                onCallEmergency = { number ->
+                    runCatching {
+                        this@RingingActivity.startActivity(
+                            Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
+                        )
+                    }.onFailure {
+                        Toast.makeText(this@RingingActivity, "Could not open the phone dialer.", Toast.LENGTH_LONG).show()
+                    }
+                },
                 showSnooze = !isTimer,
                 challenge = challenge,
                 challengeDone = challengeDone,
@@ -182,6 +199,8 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
 private fun RingingScreen(
     label: String,
     emergencyMessage: String,
+    emergencyContact: String,
+    onCallEmergency: (String) -> Unit,
     showSnooze: Boolean,
     challenge: String,
     challengeDone: Boolean,
@@ -193,6 +212,8 @@ private fun RingingScreen(
     onSnooze: () -> Unit
 ) {
     var answer by androidx.compose.runtime.remember { mutableStateOf("") }
+    var showEmergencyCallConfirm by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val canCallEmergency = CoreLogic.isValidDialNumber(emergencyContact)
     Column(
         Modifier.fillMaxSize().background(Color(0xFF151515)).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -204,6 +225,14 @@ private fun RingingScreen(
         if (emergencyMessage.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(emergencyMessage, color = Color(0xFFFFB38A), fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        if (canCallEmergency) {
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = { showEmergencyCallConfirm = true },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8F3434))
+            ) { Text("Call emergency contact", color = Color.White) }
         }
         if (challenge != "none") {
             Spacer(Modifier.height(28.dp))
@@ -245,6 +274,22 @@ private fun RingingScreen(
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF2601F))
         ) {
             Text(if (showSnooze) "Stop alarm" else "Dismiss timer", color = Color.White)
+        }
+        if (showEmergencyCallConfirm) {
+            AlertDialog(
+                onDismissRequest = { showEmergencyCallConfirm = false },
+                title = { Text("Call emergency contact?") },
+                text = { Text("This opens the dialer. The call will not start until you press Call.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showEmergencyCallConfirm = false
+                        onCallEmergency(CoreLogic.normalizeDialNumber(emergencyContact))
+                    }) { Text("Open dialer") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEmergencyCallConfirm = false }) { Text("Cancel") }
+                }
+            )
         }
     }
 }

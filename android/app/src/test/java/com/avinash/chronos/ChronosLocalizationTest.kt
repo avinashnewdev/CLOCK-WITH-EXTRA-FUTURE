@@ -72,6 +72,13 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun emergencyCallConfirmationLabelsUseHinglish() {
+        assertEquals("Emergency contact save karein", localizeChronosText("Save emergency contact", "hi"))
+        assertEquals("Emergency contact ko call karein?", localizeChronosText("Call emergency contact?", "hi"))
+        assertEquals("Dialer kholein", localizeChronosText("Open dialer", "hi"))
+    }
+
+    @Test
     fun alarmChallengeLabelsAndProgressUseHinglish() {
         assertEquals("Solve karein: 4 + 3 = ?", localizeChronosText("Solve: 4 + 3 = ?", "hi"))
         assertEquals("2 / 4 baar hilaayein", localizeChronosText("2 / 4 shakes", "hi"))
