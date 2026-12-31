@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +22,17 @@ class ChronosNavigationSmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Before
+    fun disableAutomaticComposeClockAdvancement() {
+        // Chronos intentionally runs a perpetual one-second state refresh. Keep the test clock deterministic.
+        composeRule.mainClock.autoAdvance = false
+        checkpoint("Automatic Compose clock advancement disabled")
+    }
+
+    private fun advanceUiFrame() {
+        composeRule.mainClock.advanceTimeByFrame()
+    }
+
     private fun checkpoint(message: String) {
         android.util.Log.i("ChronosNavigationSmoke", message)
     }
@@ -33,7 +45,7 @@ class ChronosNavigationSmokeTest {
         }
         if (description == "Settings") nodes.onLast().performClick()
         else nodes.onFirst().performClick()
-        composeRule.waitForIdle()
+        advanceUiFrame()
     }
 
     private fun clickSegment(label: String) {
@@ -43,7 +55,7 @@ class ChronosNavigationSmokeTest {
             nodes.fetchSemanticsNodes().isNotEmpty()
         }
         nodes.onFirst().performScrollTo().performClick()
-        composeRule.waitForIdle()
+        advanceUiFrame()
     }
 
     @Test
@@ -58,7 +70,7 @@ class ChronosNavigationSmokeTest {
         if (skip.fetchSemanticsNodes().isNotEmpty()) {
             checkpoint("Skipping startup splash")
             skip.onFirst().performClick()
-            composeRule.waitForIdle()
+        advanceUiFrame()
         }
         checkpoint("Startup splash cleared")
 
