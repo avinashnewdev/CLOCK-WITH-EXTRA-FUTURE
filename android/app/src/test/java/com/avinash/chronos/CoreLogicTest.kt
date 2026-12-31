@@ -29,6 +29,23 @@ class CoreLogicTest {
         assertEquals(68.25, CoreLogic.estimatedCalories(3.5, 65.0, 18.0), 0.001)
     }
     
+    @Test fun realCadenceOverridesConflictingActivityRecognition() {
+        assertEquals("walk", CoreLogic.resolveStepActivity("walk", "run", 100_000L, 110_000L))
+        assertEquals("run", CoreLogic.resolveStepActivity("run", "walk", 100_000L, 110_000L))
+    }
+
+    @Test fun freshActivityRecognitionIsUsedWhenCadenceIsIdle() {
+        assertEquals("walk", CoreLogic.resolveStepActivity("idle", "walk", 100_000L, 150_000L))
+        assertEquals("run", CoreLogic.resolveStepActivity("idle", "run", 100_000L, 150_000L))
+    }
+
+    @Test fun staleOrInvalidActivityRecognitionFallsBackToIdle() {
+        assertEquals("idle", CoreLogic.resolveStepActivity("idle", "walk", 1L, 200_000L))
+        assertEquals("idle", CoreLogic.resolveStepActivity("idle", "run", 200_000L, 100_000L))
+        assertEquals("idle", CoreLogic.resolveStepActivity("idle", "unknown", 100_000L, 110_000L))
+        assertEquals("idle", CoreLogic.resolveStepActivity("idle", "run", 100_000L, 110_000L, 0L))
+    }
+
     @Test fun stopwatchLapTotalsBecomeSplitDurations() {
         assertEquals(listOf(1200L, 950L, 1300L), CoreLogic.stopwatchLapSplits(listOf(1200L, 2150L, 3450L)))
     }

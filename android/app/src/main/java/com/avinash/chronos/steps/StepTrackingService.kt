@@ -3,6 +3,7 @@ package com.avinash.chronos.steps
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,6 +18,12 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.location.ActivityRecognition
+import com.google.android.gms.location.ActivityTransition
+import com.google.android.gms.location.ActivityTransitionRequest
+import com.google.android.gms.location.DetectedActivity
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.localization.localizeChronosText
@@ -31,6 +38,7 @@ class StepTrackingService : Service(), SensorEventListener {
     private var accelerometer: Sensor? = null
     private var accelerometerRegistered = false
     private var lastServiceHeartbeatAtMs = 0L
+    private var activityRecognitionPendingIntent: PendingIntent? = null
     private val fallbackStepDetector = com.avinash.chronos.data.AccelerometerStepDetector()
     private val recentStepEvents = ArrayDeque<Long>()
     private val cadenceHandler = Handler(Looper.getMainLooper())
@@ -71,6 +79,11 @@ class StepTrackingService : Service(), SensorEventListener {
         LocalStore.putBoolean(this, "step_detector_available", detectorRegistered || accelerometerRegistered)
         LocalStore.putBoolean(this, "step_fallback_active", !detectorRegistered && accelerometerRegistered)
         LocalStore.putBoolean(this, "step_counter_available", counter != null)
+        LocalStore.putBoolean(this, "activity_recognition_available", false)
+        LocalStore.putString(this, "activity_recognition_state", "idle")
+        LocalStore.putBoolean(this, "activity_recognition_walk_active", false)
+        LocalStore.putBoolean(this, "activity_recognition_run_active", false)
+        if (motionAllowed) registerActivityRecognition()
 
         val ticker = object : Runnable {
             override fun run() {
@@ -86,7 +99,14 @@ class StepTrackingService : Service(), SensorEventListener {
                 val recentCount = recentStepEvents.count { now - it <= 5_000L }
                 val tracking = LocalStore.getBoolean(this@StepTrackingService, "tracking", false)
                 val privacyOn = LocalStore.getBoolean(this@StepTrackingService, "privacyMotion", true)
-                val activity = if (tracking && privacyOn) CoreLogic.classifyStepCadence(recentCount) else "idle"
+                val cadenceActivity = CoreLogic.classifyStepCadence(recentCount)
+                val recognizedActivity = LocalStore.getString(this@StepTrackingService, "activity_recognition_state", "idle")
+                var recognizedAt = LocalStore.getLong(this@StepTrackingService, "activity_recognition_at_ms", 0L)
+                if (recognizedActivity in setOf("walk", "run") && LocalStore.getBoolean(this@StepTrackingService, "activity_recognition_available", false) && wallNow - recognizedAt >= ACTIVITY_STATE_REFRESH_MS) {
+                    recognizedAt = wallNow
+                    LocalStore.putLong(this@StepTrackingService, "activity_recognition_at_ms", recognizedAt)
+                }
+                val activity = if (tracking && privacyOn) CoreLogic.resolveStepActivity(cadenceActivity, recognizedActivity, recognizedAt, wallNow) else "idle"
                 LocalStore.putString(this@StepTrackingService, "step_activity_state", activity)
                 if (activity == "walk" || activity == "run") {
                     LocalStore.recordStepActivitySecond(this@StepTrackingService, activity)
@@ -206,6 +226,7 @@ class StepTrackingService : Service(), SensorEventListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        unregisterActivityRecognition()
         cadenceTicker?.let(cadenceHandler::removeCallbacks)
         cadenceTicker = null
         recentStepEvents.clear()
@@ -215,7 +236,46 @@ class StepTrackingService : Service(), SensorEventListener {
         LocalStore.putBoolean(this, "step_fallback_active", false)
         LocalStore.putBoolean(this, "step_counter_available", false)
         LocalStore.putLong(this, KEY_SERVICE_HEARTBEAT, 0L)
+        LocalStore.putString(this, "activity_recognition_state", "idle")
+        LocalStore.putLong(this, "activity_recognition_at_ms", 0L)
+        LocalStore.putBoolean(this, "activity_recognition_walk_active", false)
+        LocalStore.putBoolean(this, "activity_recognition_run_active", false)
         super.onDestroy()
+    }
+
+    private fun registerActivityRecognition() {
+        LocalStore.putBoolean(this, "activity_recognition_available", false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED) return
+        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this) != ConnectionResult.SUCCESS) return
+        val transitions = listOf(
+            ActivityTransition.Builder().setActivityType(DetectedActivity.WALKING).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build(),
+            ActivityTransition.Builder().setActivityType(DetectedActivity.WALKING).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build(),
+            ActivityTransition.Builder().setActivityType(DetectedActivity.RUNNING).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build(),
+            ActivityTransition.Builder().setActivityType(DetectedActivity.RUNNING).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build()
+        )
+        val callback = activityRecognitionPendingIntent()
+        runCatching {
+            ActivityRecognition.getClient(this).requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), callback)
+                .addOnSuccessListener { LocalStore.putBoolean(this, "activity_recognition_available", true) }
+                .addOnFailureListener { LocalStore.putBoolean(this, "activity_recognition_available", false) }
+        }.onFailure { LocalStore.putBoolean(this, "activity_recognition_available", false) }
+    }
+
+    private fun unregisterActivityRecognition() {
+        val callback = activityRecognitionPendingIntent ?: return
+        runCatching {
+            ActivityRecognition.getClient(this).removeActivityTransitionUpdates(callback)
+                .addOnCompleteListener { LocalStore.putBoolean(this, "activity_recognition_available", false) }
+        }.onFailure { LocalStore.putBoolean(this, "activity_recognition_available", false) }
+        activityRecognitionPendingIntent = null
+    }
+
+    private fun activityRecognitionPendingIntent(): PendingIntent {
+        activityRecognitionPendingIntent?.let { return it }
+        val intent = Intent(this, ActivityRecognitionReceiver::class.java).apply { action = ACTION_ACTIVITY_RECOGNITION }
+        val mutableFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        return PendingIntent.getBroadcast(this, ACTIVITY_RECOGNITION_REQUEST_CODE, intent, PendingIntent.FLAG_UPDATE_CURRENT or mutableFlag)
+            .also { activityRecognitionPendingIntent = it }
     }
 
     private fun createChannel() {
@@ -231,6 +291,9 @@ class StepTrackingService : Service(), SensorEventListener {
         const val CHANNEL = "chronos_steps"
         const val NOTIFICATION_ID = 7201
         const val KEY_SERVICE_HEARTBEAT = "step_service_heartbeat_at_ms"
+        const val ACTION_ACTIVITY_RECOGNITION = "com.avinash.chronos.ACTIVITY_RECOGNITION_UPDATE"
+        private const val ACTIVITY_RECOGNITION_REQUEST_CODE = 7303
+        private const val ACTIVITY_STATE_REFRESH_MS = 60_000L
         private const val SERVICE_HEARTBEAT_INTERVAL_MS = 60_000L
         private const val GOAL_CHANNEL = "chronos_step_goal"
         private const val GOAL_NOTIFICATION_ID = 7202

@@ -113,6 +113,13 @@ object CoreLogic {
     fun estimatedStepLengthCm(heightCm: Double): Double? =
         if (heightCm.isFinite() && heightCm in 80.0..250.0) heightCm * 0.415 else null
 
+    /** Real step cadence wins; a recent Activity Recognition transition is only a fallback. */
+    fun resolveStepActivity(cadenceActivity: String, recognizedActivity: String, recognizedAtMs: Long, nowMs: Long, maxAgeMs: Long = 180_000L): String {
+        if (cadenceActivity == "walk" || cadenceActivity == "run") return cadenceActivity
+        if (recognizedAtMs <= 0L || maxAgeMs <= 0L || nowMs < recognizedAtMs || nowMs - recognizedAtMs > maxAgeMs) return "idle"
+        return recognizedActivity.takeIf { it == "walk" || it == "run" } ?: "idle"
+    }
+
     /** Mirrors the HTML cadence rule using real step timestamps from the hardware detector. */
     fun classifyStepCadence(recentSteps: Int, windowSeconds: Int = 5): String {
         if (recentSteps <= 0 || windowSeconds <= 0) return "idle"
