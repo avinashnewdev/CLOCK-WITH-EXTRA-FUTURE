@@ -643,6 +643,8 @@ fun localizeChronosText(text: String, language: String): String {
             "Device events sirf dekhne ke liye · ${text.substringAfter("Read-only device events · ")}"
         text.startsWith("Time · ") ->
             "Samay · ${text.substringAfter("Time · ")}"
+        text.contains(" · avg ") ->
+            text.replace(" · avg ", " · ausat ")
         text.startsWith("Goal ") ->
             "Lakshya ${text.substringAfter("Goal ")}"
         text.startsWith("Target: ") ->
