@@ -94,7 +94,7 @@ object VoiceCommandParser {
         }
 
         if (words.any(alarmWords::contains)) {
-            val colonTime = Regex("""(?<!\\d)(\\d{1,2}):([0-5]\\d)(?:\\s*(am|pm))?(?!\\d)""")
+            val colonTime = Regex("""(?<!\d)(\d{1,2}):([0-5]\d)(?:\s*(am|pm))?(?!\d)""")
                 .find(normalized)
             var hour: Int
             var minute: Int
@@ -166,7 +166,7 @@ object VoiceCommandParser {
                 append(if (ch in '०'..'९') ('0'.code + (ch.code - '०'.code)).toChar() else ch)
             }
         }.lowercase()
-        val meridiemNormalized = digits.replace(Regex("""\\b([ap])\\s*\\.?\\s*m\\.?\\b""")) {
+        val meridiemNormalized = digits.replace(Regex("""\b([ap])\s*\.?\s*m\.?\b""")) {
             "${it.groupValues[1]}m"
         }
         return meridiemNormalized
