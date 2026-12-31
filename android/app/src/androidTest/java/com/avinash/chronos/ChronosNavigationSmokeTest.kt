@@ -50,8 +50,8 @@ class ChronosNavigationSmokeTest {
         checkpoint("Opening nested destination: $label")
         // Use real horizontal swipe input so the test follows the same path as a user
         // and does not depend on off-screen semantics nodes being materialized.
-        val container = composeRule.onNodeWithTag("chronos-segmented-tabs")
-        val target = composeRule.onNodeWithTag("chronos-segment-$label")
+        val container = composeRule.onNodeWithTag("chronos-segmented-tabs", useUnmergedTree = true)
+        val target = composeRule.onNodeWithTag("chronos-segment-$label", useUnmergedTree = true)
         var visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
         for (attempt in 0 until 5) {
             if (visible) break
