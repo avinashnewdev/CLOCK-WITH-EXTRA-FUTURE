@@ -34,7 +34,12 @@ object VoiceCommandParser {
         "seventeen" to 17, "satrah" to 17, "सत्रह" to 17,
         "eighteen" to 18, "atharah" to 18, "अठारह" to 18,
         "nineteen" to 19, "unnis" to 19, "उन्नीस" to 19,
-        "twenty" to 20, "bees" to 20, "बीस" to 20
+        "twenty" to 20, "bees" to 20,
+        "thirty" to 30, "tees" to 30, "तीस" to 30,
+        "forty" to 40, "chaalis" to 40, "चालीस" to 40,
+        "fifty" to 50, "pachaas" to 50, "पचास" to 50,
+        "pachis" to 25, "पच्चीस" to 25, "paintis" to 35, "पैंतीस" to 35,
+        "paitalis" to 45, "पैंतालीस" to 45, "pachpan" to 55, "पचपन" to 55, "बीस" to 20
     )
 
     private val timerWords = setOf("timer", "टाइमर")
@@ -52,27 +57,70 @@ object VoiceCommandParser {
         val words = normalized.split(Regex("\\s+")).filter(String::isNotBlank)
 
         if (words.any(timerWords::contains)) {
-            val quantity = words.firstNotNullOfOrNull { token ->
-                token.toIntOrNull() ?: numberWords[token]
-            } ?: return null
-            val multiplier = when {
-                words.any(hourWords::contains) -> 3_600_000L
-                words.any(secondWords::contains) -> 1_000L
-                else -> 60_000L
+            var firstQuantity: Int? = null
+            var explicitDurationMs = 0L
+            var hasExplicitUnit = false
+            var index = 0
+            while (index < words.size) {
+                val number = parseNumberAt(words, index)
+                if (number == null) {
+                    index++
+                    continue
+                }
+                if (firstQuantity == null) firstQuantity = number.value
+
+                var unitIndex = index + number.consumed
+                while (words.getOrNull(unitIndex) in setOf("and", "ka", "ke", "ki", "for", "of")) {
+                    unitIndex++
+                }
+                val multiplier = when (words.getOrNull(unitIndex)) {
+                    in hourWords -> 3_600_000L
+                    in minuteWords -> 60_000L
+                    in secondWords -> 1_000L
+                    else -> null
+                }
+                if (multiplier != null) {
+                    explicitDurationMs += number.value.toLong() * multiplier
+                    hasExplicitUnit = true
+                    index = unitIndex + 1
+                } else {
+                    index += number.consumed
+                }
             }
-            val duration = quantity.toLong() * multiplier
+            val duration = if (hasExplicitUnit) explicitDurationMs
+                else firstQuantity?.toLong()?.times(60_000L) ?: return null
             return duration.takeIf { it in 1_000L..86_400_000L }?.let { VoiceCommand.StartTimer(it) }
         }
 
         if (words.any(alarmWords::contains)) {
-            val match = Regex("""(?:^|\s)(\d{1,2})(?::([0-5]\d))?(?:\s*(am|pm))?(?:$|\s)""")
-                .find(normalized) ?: return null
-            var hour = match.groupValues[1].toIntOrNull() ?: return null
-            val minute = match.groupValues[2].takeIf(String::isNotBlank)?.toIntOrNull() ?: 0
-            val meridiem = match.groupValues[3].ifBlank {
+            val colonTime = Regex("""(?<!\\d)(\\d{1,2}):([0-5]\\d)(?:\\s*(am|pm))?(?!\\d)""")
+                .find(normalized)
+            var hour: Int
+            var minute: Int
+            if (colonTime != null) {
+                hour = colonTime.groupValues[1].toIntOrNull() ?: return null
+                minute = colonTime.groupValues[2].toIntOrNull() ?: return null
+            } else {
+                val hourMatch = words.indices.firstNotNullOfOrNull { wordIndex ->
+                    parseNumberAt(words, wordIndex)
+                        ?.takeIf { it.value in 0..23 }
+                        ?.let { wordIndex to it }
+                } ?: return null
+                hour = hourMatch.second.value
+                var minuteIndex = hourMatch.first + hourMatch.second.consumed
+                while (words.getOrNull(minuteIndex) in setOf("baje", "bajey", "o'clock", "oclock", "at", "and")) {
+                    minuteIndex++
+                }
+                minute = parseNumberAt(words, minuteIndex)
+                    ?.value
+                    ?.takeIf { it in 0..59 }
+                    ?: 0
+            }
+
+            val meridiem = colonTime?.groupValues?.getOrNull(3).orEmpty().ifBlank {
                 when {
-                    words.any(amWords::contains) -> "am"
-                    words.any(pmWords::contains) -> "pm"
+                    words.any { it == "am" || it in amWords } -> "am"
+                    words.any { it == "pm" || it in pmWords } -> "pm"
                     else -> ""
                 }
             }
@@ -98,20 +146,33 @@ object VoiceCommandParser {
         return null
     }
 
+    private data class ParsedNumber(val value: Int, val consumed: Int)
+
+    private fun parseNumberAt(words: List<String>, index: Int): ParsedNumber? {
+        val token = words.getOrNull(index) ?: return null
+        val value = token.toIntOrNull() ?: numberWords[token] ?: return null
+        val next = words.getOrNull(index + 1)
+        val nextValue = next?.let { it.toIntOrNull() ?: numberWords[it] }
+        if (value in setOf(20, 30, 40, 50, 60, 70, 80, 90) && nextValue in 1..9) {
+            return ParsedNumber(value + nextValue, 2)
+        }
+        return ParsedNumber(value, 1)
+    }
+
     private fun normalize(raw: String): String {
         val digits = buildString(raw.length) {
             raw.forEach { ch ->
                 append(if (ch in '०'..'९') ('0'.code + (ch.code - '०'.code)).toChar() else ch)
             }
         }.lowercase()
-        val tokens = digits.replace(Regex("[^\\p{L}\\p{M}\\p{N}:]+"), " ").trim().split(Regex("\\s+"))
-        return tokens.joinToString(" ") { token ->
-            when (token) {
-                "p.m.", "p.m" -> "pm"
-                "a.m.", "a.m" -> "am"
-                "घंटे" -> "घंटे"
-                else -> token
-            }
+        val meridiemNormalized = digits.replace(Regex("""\\b([ap])\\s*\\.?\\s*m\\.?\\b""")) {
+            "${it.groupValues[1]}m"
         }
+        return meridiemNormalized
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}:]+"), " ")
+            .trim()
+            .split(Regex("\\s+"))
+            .filter(String::isNotBlank)
+            .joinToString(" ")
     }
 }
