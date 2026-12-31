@@ -103,7 +103,9 @@ data class TimerItem(
     val focusMode: Boolean = false,
     val focusPhase: String = "work",
     val focusWorkMinutes: Int = 25,
-    val focusCycles: Int = 0
+    val focusCycles: Int = 0,
+    /** Persisted document URI for this timer's optional custom alarm audio. */
+    val customAudioUri: String = ""
 )
 
 data class WorkoutItem(
@@ -323,7 +325,8 @@ object LocalStore {
             focusMode = a.optBoolean("focusMode", false),
             focusPhase = a.optString("focusPhase", "work"),
             focusWorkMinutes = a.optInt("focusWorkMinutes", 25),
-            focusCycles = a.optInt("focusCycles", 0)
+            focusCycles = a.optInt("focusCycles", 0),
+            customAudioUri = a.optString("customAudioUri", "")
         )
     }
     fun saveTimers(context: Context, list: List<TimerItem>) = encode(context, "timers", list.map { t ->
@@ -334,6 +337,7 @@ object LocalStore {
             .put("soundDurationSeconds", t.soundDurationSeconds)
             .put("focusMode", t.focusMode).put("focusPhase", t.focusPhase)
             .put("focusWorkMinutes", t.focusWorkMinutes).put("focusCycles", t.focusCycles)
+            .put("customAudioUri", t.customAudioUri)
     })
     fun timer(context: Context, id: Long) = timers(context).firstOrNull { it.id == id }
     fun saveTimer(context: Context, item: TimerItem) {
