@@ -175,6 +175,11 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun habitReminderNotificationUsesHinglish() {
+        assertEquals("Habit ka reminder", localizeChronosText("Habit reminder", "hi"))
+    }
+
+    @Test
     fun dynamicSettingsAndSleepLabelsUseHinglish() {
         assertEquals("8 ghante", localizeChronosText("8 hours", "hi"))
         assertEquals("Ghadi ka size · 120%", localizeChronosText("Clock size · 120%", "hi"))

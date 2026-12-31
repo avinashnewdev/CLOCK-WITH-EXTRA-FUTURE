@@ -12,6 +12,7 @@ import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.reminders.ReminderScheduler
+import com.avinash.chronos.reminders.HabitReminderScheduler
 import com.avinash.chronos.sleep.SleepScheduleScheduler
 
 class BootReceiver : BroadcastReceiver() {
@@ -25,6 +26,9 @@ class BootReceiver : BroadcastReceiver() {
         }
         LocalStore.events(context).forEach { event ->
             EventScheduler.schedule(context, event)
+        }
+        LocalStore.habits(context).forEach { habit ->
+            HabitReminderScheduler.schedule(context, habit)
         }
         LocalStore.reminders(context).filter { it.enabled }.forEach { reminder ->
             ReminderScheduler.scheduleDaily(context, reminder)

@@ -60,6 +60,7 @@
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
         <receiver android:name=".calendar.EventReminderReceiver" android:exported="false" />
         <receiver android:name=".reminders.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".reminders.HabitReminderReceiver" android:exported="false" />
         <receiver android:name=".steps.ActivityRecognitionReceiver" android:exported="false" />
         <receiver android:name=".sleep.BedtimeReminderReceiver" android:exported="false" />
         <receiver android:name=".alarm.AlarmActionReceiver" android:exported="false" />

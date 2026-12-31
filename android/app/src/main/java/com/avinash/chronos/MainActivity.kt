@@ -161,6 +161,7 @@ import com.avinash.chronos.sleep.SleepSoundService
 import com.avinash.chronos.walk.WalkTrackingService
 import com.avinash.chronos.ui.ChronosClockWidgetProvider
 import com.avinash.chronos.reminders.ReminderScheduler
+import com.avinash.chronos.reminders.HabitReminderScheduler
 import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
 import com.avinash.chronos.data.WorkoutSession
@@ -274,6 +275,7 @@ class MainActivity : ComponentActivity() {
         }
         LocalStore.archiveStepDayIfNeeded(this)
         LocalStore.events(this).forEach { EventScheduler.schedule(this, it) }
+        LocalStore.habits(this).forEach { HabitReminderScheduler.schedule(this, it) }
         LocalStore.reminders(this).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(this, it) }
         val hydration = LocalStore.hydrationSettings(this)
         if (hydration.enabled) ReminderScheduler.scheduleHydration(this, hydration)
@@ -1100,8 +1102,10 @@ private fun ChronosApp(
                                 LocalStore.saveHabits(context, habits)
                             },
                             onArchive = { selected ->
-                                habits = habits.map { if (it.id == selected.id) it.copy(archived = !it.archived) else it }
+                                val updated = selected.copy(archived = !selected.archived)
+                                habits = habits.map { if (it.id == selected.id) updated else it }
                                 LocalStore.saveHabits(context, habits)
+                                HabitReminderScheduler.schedule(context, updated)
                             }
                         )
                         "Widgets" -> WidgetsTab(
@@ -1253,9 +1257,14 @@ private fun ChronosApp(
         HabitEditorDialog(initial = editingHabit, onDismiss = { showHabitDialog = false }, onSave = { item ->
             habits = if (editingHabit == null) habits + item else habits.map { if (it.id == item.id) item else it }
             LocalStore.saveHabits(context, habits)
+            HabitReminderScheduler.schedule(context, item)
+            if (item.reminderTime.isNotBlank() && Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             editingHabit = null
             showHabitDialog = false
         }, onDelete = { item ->
+            HabitReminderScheduler.cancel(context, item.id)
             habits = habits.filterNot { it.id == item.id }
             LocalStore.saveHabits(context, habits)
             editingHabit = null

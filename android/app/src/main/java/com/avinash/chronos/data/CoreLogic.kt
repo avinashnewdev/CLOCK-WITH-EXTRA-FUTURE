@@ -362,6 +362,27 @@ object CoreLogic {
         return null
     }
 
+    /**
+     * Returns the next daily habit reminder. Like the source prototype, a reminder is
+     * skipped for today once the habit is complete or its reminder time has passed.
+     */
+    fun nextHabitReminderAtMillis(
+        reminderTime: String,
+        completedToday: Boolean,
+        nowMillis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long? {
+        val time = runCatching { LocalTime.parse(reminderTime) }.getOrNull() ?: return null
+        val now = Instant.ofEpochMilli(nowMillis).atZone(zoneId)
+        var date = now.toLocalDate()
+        var trigger = date.atTime(time).atZone(zoneId).toInstant().toEpochMilli()
+        if (completedToday || trigger <= nowMillis) {
+            date = date.plusDays(1)
+            trigger = date.atTime(time).atZone(zoneId).toInstant().toEpochMilli()
+        }
+        return trigger.takeIf { it > nowMillis }
+    }
+
     /** Mirrors the HTML habit streak and rolling 30-day completion calculation. */
     fun habitStreakStats(
         completedDays: Set<String>,

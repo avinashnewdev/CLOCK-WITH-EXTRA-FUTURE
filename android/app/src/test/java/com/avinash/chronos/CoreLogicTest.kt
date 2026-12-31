@@ -264,6 +264,25 @@ class CoreLogicTest {
         assertEquals(null, CoreLogic.nextEventReminderAtMillis(event, now))
     }
 
+    @Test fun habitReminderSchedulesTodayOnlyWhenStillPending() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val today = LocalDate.of(2026, 12, 31)
+        val beforeReminder = today.atTime(7, 59).atZone(zone).toInstant().toEpochMilli()
+        val atReminder = today.atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+        val afterReminder = atReminder + 1_000L
+        val tomorrow = today.plusDays(1).atTime(8, 0).atZone(zone).toInstant().toEpochMilli()
+
+        assertEquals(atReminder, CoreLogic.nextHabitReminderAtMillis("08:00", false, beforeReminder, zone))
+        assertEquals(tomorrow, CoreLogic.nextHabitReminderAtMillis("08:00", false, afterReminder, zone))
+        assertEquals(tomorrow, CoreLogic.nextHabitReminderAtMillis("08:00", true, beforeReminder, zone))
+    }
+
+    @Test fun invalidHabitReminderTimeDoesNotCreateAnAlarm() {
+        val now = LocalDate.of(2026, 12, 31).atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+        assertEquals(null, CoreLogic.nextHabitReminderAtMillis("", false, now, ZoneId.of("UTC")))
+        assertEquals(null, CoreLogic.nextHabitReminderAtMillis("25:61", false, now, ZoneId.of("UTC")))
+    }
+
     @Test fun walkRouteGeoJsonKeepsLongitudeLatitudeOrder() {
         val json = CoreLogic.walkRouteGeoJson(listOf(
             WalkRoutePoint(latitude = 18.5204, longitude = 73.8567, recordedAtMs = 1L),

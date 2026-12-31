@@ -382,6 +382,7 @@ private val chronosHinglish = mapOf(
     "Color" to "Colour",
     "Days are marked complete only when every active habit created by that date was completed." to "Koi day tabhi complete maana jayega jab us din tak bani sabhi active habits poori hui hon.",
     "Habit name" to "Habit ka naam",
+    "Habit reminder" to "Habit ka reminder",
     "Widgets · customization" to "Widgets · customization",
     "Create separate designs and keep each widget's settings independent." to "Alag-alag designs banayein; har widget ki settings independent rahengi.",
     "New widget type" to "Naya widget type",
