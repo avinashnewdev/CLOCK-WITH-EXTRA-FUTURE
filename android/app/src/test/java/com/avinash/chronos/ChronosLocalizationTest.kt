@@ -164,4 +164,13 @@ class ChronosLocalizationTest {
     fun savedWalkAverageSpeedLabelUsesHinglish() {
         assertEquals("1.2 km · 1200 kadam · 80 kcal · 10:00 · ausat 6.0 km/h", localizeChronosText("1.2 km · 1200 steps · 80 kcal · 10:00 · avg 6.0 km/h", "hi"))
     }
+
+    @Test
+    fun customTimerAudioControlsUseHinglish() {
+        assertEquals("Meri audio file", localizeChronosText("My audio file", "hi"))
+        assertEquals("Audio file chunein", localizeChronosText("Choose audio file", "hi"))
+        assertEquals("Audio file badlein", localizeChronosText("Change audio file", "hi"))
+        assertEquals("Custom audio select hai", localizeChronosText("Custom audio selected", "hi"))
+        assertEquals("Yeh audio file play nahi ho saki", localizeChronosText("Could not play this audio file", "hi"))
+    }
 }
