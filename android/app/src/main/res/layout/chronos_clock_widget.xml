@@ -55,6 +55,6 @@
             android:gravity="center"
             android:textColor="#8A8880"
             android:textSize="12sp"
-            android:text="FITCLOCK" />
+            android:text="@string/chronos_widget_brand" />
     </LinearLayout>
 </FrameLayout>
