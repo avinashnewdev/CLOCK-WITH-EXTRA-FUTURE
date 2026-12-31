@@ -35,6 +35,7 @@ The original prototype and FRD remain the source of truth for feature behaviour.
 - Timer custom audio is now selectable through the system document picker, retains its URI in timer records and JSON backup, supports a short preview, and is passed into the foreground ringing service on timer expiry.
 - Health Connect read-only access now covers today's steps, average heart rate and latest oxygen saturation behind separate Android permissions; missing or unpermitted metrics remain null.
 - Sleep now derives a seven-day average, goal-night count and latest recorded night from validated completed sleep logs; it does not claim sensor-stage or sleep-quality detection.
+- Added interpolation-safe Hinglish labels for dynamic sleep duration, widget preview/size and style labels, plus missing native navigation labels.
 - Backup restore now cancels replaced timer alarms, reschedules imported running timers, stops active sensor/ringing sessions before refreshing widgets, and reports failure when the export destination cannot be opened. The UI warns that JSON backups are unencrypted.
 - Boot schedule recovery also handles app replacement/update broadcasts. The receiver is non-exported.
 

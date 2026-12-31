@@ -175,6 +175,16 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun dynamicSettingsAndSleepLabelsUseHinglish() {
+        assertEquals("8 ghante", localizeChronosText("8 hours", "hi"))
+        assertEquals("Clock size · 120%", localizeChronosText("Clock size · 120%", "hi"))
+        assertEquals("Live preview · Digital", localizeChronosText("Live preview · Digital", "hi"))
+        assertEquals("Style 3", localizeChronosText("Style 3", "hi"))
+        assertEquals("Aakhri recorded night: 7h 30m", localizeChronosText("Last recorded night: 7h 30m", "hi"))
+        assertEquals("saans", localizeChronosText("breathing", "hi"))
+    }
+
+    @Test
     fun sleepSummaryLabelsUseHinglish() {
         assertEquals("7 din ki sleep report", localizeChronosText("7-day sleep summary", "hi"))
         assertEquals("Recorded night ka average", localizeChronosText("Average per recorded night", "hi"))

@@ -575,6 +575,12 @@ private val chronosHinglish = mapOf(
     "Allow calendar access to sync device events." to "Device events sync karne ke liye calendar access dein.",
     "Weather off in Privacy" to "Privacy settings mein weather band hai",
     "Weather not loaded" to "Weather abhi load nahi hua",
+    "Archive" to "Archive",
+    "Digital" to "Digital",
+    "English" to "English",
+    "Hinglish" to "Hinglish",
+    "breathing" to "saans",
+    "scale" to "scale",
     "7-day sleep summary" to "7 din ki sleep report",
     "Average per recorded night" to "Recorded night ka average",
     "Goal nights" to "Goal poori hui nights",
@@ -665,6 +671,16 @@ fun localizeChronosText(text: String, language: String): String {
             "Device events sirf dekhne ke liye · ${text.substringAfter("Read-only device events · ")}"
         text.startsWith("Time · ") ->
             "Samay · ${text.substringAfter("Time · ")}"
+        text.startsWith("Clock size · ") ->
+            "Clock size · ${text.substringAfter("Clock size · ")}"
+        text.startsWith("Live preview · ") ->
+            "Live preview · ${text.substringAfter("Live preview · ")}"
+        text.startsWith("Style ") ->
+            "Style ${text.substringAfter("Style ")}"
+        text.startsWith("Last recorded night: ") ->
+            "Aakhri recorded night: ${text.substringAfter("Last recorded night: ")}"
+        text.endsWith(" hours") && text.removeSuffix(" hours").toIntOrNull() != null ->
+            "${text.removeSuffix(" hours")} ghante"
         text.contains(" · avg ") ->
             text.replace(" steps · ", " kadam · ").replace(" · avg ", " · ausat ")
         text.contains(" steps · ") ->
