@@ -144,4 +144,11 @@ class ChronosLocalizationTest {
             localizeChronosText("Backup is an unencrypted JSON file and may include personal settings, profile and health/activity history. Keep it private.", "hi")
         )
     }
+
+    @Test
+    fun widgetConfigurationLabelsUseHinglish() {
+        assertEquals("FITCLOCK widget configure karein", localizeChronosText("Configure FITCLOCK widget", "hi"))
+        assertEquals("Is home screen ke liye saved widget design chunein.", localizeChronosText("Choose one of your saved widget designs for this home-screen instance.", "hi"))
+        assertEquals("Widget add karein", localizeChronosText("Add widget", "hi"))
+    }
 }
