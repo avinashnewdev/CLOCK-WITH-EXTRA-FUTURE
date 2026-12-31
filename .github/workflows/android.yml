@@ -8,9 +8,15 @@ on:
 permissions:
   contents: read
 
+# Keep one authoritative run per PR/ref; cancel stale emulator jobs after each push.
+concurrency:
+  group: chronos-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
