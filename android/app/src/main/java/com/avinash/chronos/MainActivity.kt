@@ -164,6 +164,7 @@ import com.avinash.chronos.data.WorkoutSession
 import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.data.WalkRoutePoint
 import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expression.dsl.const
 import org.maplibre.compose.layer.LineLayer
 import org.maplibre.compose.map.MaplibreMap
@@ -2097,7 +2098,7 @@ private fun WalkRouteMap(
     Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp))) {
         MaplibreMap(state = mapState, modifier = Modifier.fillMaxSize())
         TextButton(
-            onClick = { mapState.setCameraPosition(cameraPosition) },
+            onClick = { mapState.moveCamera(CameraUpdate(center = cameraCenter, zoom = routeZoom)) },
             modifier = Modifier.align(Alignment.TopEnd).padding(7.dp)
         ) { Text("Fit route", color = Color(0xFF202020), fontSize = 11.sp) }
         Box(
