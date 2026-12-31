@@ -407,15 +407,15 @@ class CoreLogicTest {
     }
 
     @Test fun stepCaloriesMatchHtmlWalkingAndRunningMetEstimates() {
-        assertEquals(210, CoreLogic.estimateStepCalories(60.0, 3_600L, 0L))
-        assertEquals(588, CoreLogic.estimateStepCalories(60.0, 0L, 3_600L))
-        assertEquals(798, CoreLogic.estimateStepCalories(60.0, 3_600L, 3_600L))
+        assertEquals(210.0, CoreLogic.estimateStepCalories(60.0, 3_600L, 0L), 0.001)
+        assertEquals(588.0, CoreLogic.estimateStepCalories(60.0, 0L, 3_600L), 0.001)
+        assertEquals(798.0, CoreLogic.estimateStepCalories(60.0, 3_600L, 3_600L), 0.001)
     }
 
     @Test fun stepCaloriesRejectInvalidWeightAndClampInvalidDurations() {
-        assertEquals(0, CoreLogic.estimateStepCalories(Double.NaN, 3_600L, 3_600L))
-        assertEquals(0, CoreLogic.estimateStepCalories(0.0, 3_600L, 3_600L))
-        assertEquals(0, CoreLogic.estimateStepCalories(60.0, -10L, -1L))
+        assertEquals(0.0, CoreLogic.estimateStepCalories(Double.NaN, 3_600L, 3_600L), 0.001)
+        assertEquals(0.0, CoreLogic.estimateStepCalories(0.0, 3_600L, 3_600L), 0.001)
+        assertEquals(0.0, CoreLogic.estimateStepCalories(60.0, -10L, -1L), 0.001)
         assertEquals(
             CoreLogic.estimateStepCalories(60.0, 86_400L, 86_400L),
             CoreLogic.estimateStepCalories(60.0, Long.MAX_VALUE, Long.MAX_VALUE)

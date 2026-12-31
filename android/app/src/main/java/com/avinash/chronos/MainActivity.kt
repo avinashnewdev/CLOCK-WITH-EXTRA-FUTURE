@@ -2978,8 +2978,8 @@ private fun HealthTab(
                 CardSurface {
                     Text("Weekly calories · last 7 days", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text("Workout · $weeklyWorkoutCalories kcal", fontSize = 15.sp)
-                    Text("Steps se · $weeklyStepCalories kcal", fontSize = 15.sp)
-                    Text("Total · $weeklyTotalCalories kcal", fontSize = 28.sp, fontWeight = FontWeight.Light, color = accent)
+                    Text("Steps se · ${weeklyStepCalories.roundToInt()} kcal", fontSize = 15.sp)
+                    Text("Total · ${weeklyTotalCalories.roundToInt()} kcal", fontSize = 28.sp, fontWeight = FontWeight.Light, color = accent)
                     Text("${weeklyWorkouts.size} workouts recorded", color = AppMuted, fontSize = 11.sp)
                     Text("Step calories are estimates based on walking/running activity time and body weight.",
                         color = AppMuted, fontSize = 10.sp)
