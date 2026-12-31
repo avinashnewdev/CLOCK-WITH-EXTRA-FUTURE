@@ -759,7 +759,10 @@ private fun ChronosApp(
                                 TimerCountdownNotifications.sync(context, LocalStore.timers(context))
                             },
                             onStopFocus = {
-                                timers.filter { it.focusMode }.forEach { AlarmScheduler.cancel(context, it.id) }
+                                timers.filter { it.focusMode }.forEach {
+                                    AlarmScheduler.cancel(context, it.id)
+                                    TimerCountdownNotifications.cancel(context, it.id)
+                                }
                                 AlarmRingService.stop(context)
                                 context.getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
                                 timers = timers.filterNot { it.focusMode }
@@ -794,6 +797,7 @@ private fun ChronosApp(
                                 TimerCountdownNotifications.sync(context, timers)
                             }, onDeleteTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
+                                TimerCountdownNotifications.cancel(context, item.id)
                                 if (item.focusMode) {
                                     AlarmRingService.stop(context)
                                     context.getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
