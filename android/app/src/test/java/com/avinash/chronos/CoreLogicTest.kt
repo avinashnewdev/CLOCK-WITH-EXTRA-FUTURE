@@ -1,6 +1,7 @@
 package com.avinash.chronos
 
 import com.avinash.chronos.data.CalendarEventItem
+import com.avinash.chronos.data.AccelerometerStepDetector
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.TimerItem
 import org.junit.Assert.assertEquals
@@ -213,6 +214,32 @@ class CoreLogicTest {
         assertEquals("idle", CoreLogic.classifyStepCadence(5, 0))
     }
 
+
+    @Test fun accelerometerFallbackIgnoresStationaryGravity() {
+        val detector = AccelerometerStepDetector()
+        repeat(40) { index ->
+            assertEquals(false, detector.onSample(0f, 0f, 9.81f, (index + 1L) * 20_000_000L))
+        }
+    }
+
+    @Test fun accelerometerFallbackDetectsPeaksAndAppliesCooldown() {
+        val detector = AccelerometerStepDetector()
+        assertEquals(false, detector.onSample(0f, 0f, 9.81f, 20_000_000L))
+        assertEquals(true, detector.onSample(0f, 0f, 12.5f, 40_000_000L))
+        assertEquals(false, detector.onSample(0f, 0f, 9.81f, 60_000_000L))
+        assertEquals(false, detector.onSample(0f, 0f, 12.5f, 140_000_000L))
+        assertEquals(false, detector.onSample(0f, 0f, 9.81f, 160_000_000L))
+        assertEquals(true, detector.onSample(0f, 0f, 12.5f, 500_000_000L))
+    }
+
+    @Test fun accelerometerFallbackRejectsInvalidSamplesAndCanReset() {
+        val detector = AccelerometerStepDetector()
+        assertEquals(false, detector.onSample(Float.NaN, 0f, 9.81f, 20_000_000L))
+        assertEquals(false, detector.onSample(0f, 0f, 9.81f, 40_000_000L))
+        assertEquals(true, detector.onSample(0f, 0f, 12.5f, 60_000_000L))
+        detector.reset()
+        assertEquals(false, detector.onSample(0f, 0f, 12.5f, 80_000_000L))
+    }
 
     @Test fun gpsWalkDistanceRejectsInaccurateLocationFixes() {
         val distance = CoreLogic.acceptedWalkDistanceDelta(
