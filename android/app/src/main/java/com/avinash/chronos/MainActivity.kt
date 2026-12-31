@@ -2263,7 +2263,7 @@ private fun WalkRouteMap(
 
 @OptIn(org.maplibre.compose.ExperimentalMaplibreComposeApi::class)
 @Composable
-private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color) {
+private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allowDownload: Boolean) {
     val validPoints = remember(points) {
         points.filter { point ->
             point.latitude.isFinite() && point.latitude in -85.0..85.0 &&
@@ -2320,7 +2320,9 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color) {
                 color = MaterialTheme.colorScheme.error, fontSize = 11.sp
             )
             is OfflineStorageState.Ready -> {
-                if (!areaFits) {
+                if (!allowDownload) {
+                    Text("Finish the walking session before saving its offline map.", color = AppMuted, fontSize = 11.sp)
+                } else if (!areaFits) {
                     Text(
                         "This route covers a large area. Record a shorter route to download it as one offline map.",
                         color = MaterialTheme.colorScheme.error, fontSize = 11.sp
@@ -2535,7 +2537,7 @@ private fun HealthTab(
                     if (walkSnapshot.routePoints.isNotEmpty()) {
                         Text("GPS route trace · ${walkSnapshot.routePoints.size} points", color = AppMuted, fontSize = 10.sp)
                         WalkRouteMap(walkSnapshot.routePoints, accent)
-                        WalkOfflineMapCard(walkSnapshot.routePoints, accent)
+                        WalkOfflineMapCard(walkSnapshot.routePoints, accent, allowDownload = !walkSnapshot.active)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
