@@ -140,6 +140,7 @@ import androidx.health.connect.client.PermissionController
 import com.avinash.chronos.health.HealthConnectRepository
 import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
+import com.avinash.chronos.alarm.TimerAudioPreviewer
 import com.avinash.chronos.alarm.RingingActivity
 import com.avinash.chronos.calendar.EventScheduler
 import com.avinash.chronos.calendar.CalendarProviderRepository
@@ -343,6 +344,7 @@ private fun ChronosApp(
     var timerMinutes by remember { mutableStateOf("5") }
     var timerSeconds by remember { mutableStateOf("0") }
     var timerTone by remember { mutableStateOf(LocalStore.getString(context, "timerFormTone", "def")) }
+    var timerCustomAudioUri by remember { mutableStateOf(LocalStore.getString(context, "timerFormCustomAudioUri", "")) }
     var timerVibrationMode by remember { mutableStateOf(LocalStore.getString(context, "timerFormVibrationMode", "def")) }
     var timerVolume by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormVolume", defaultTimerVolume)) }
     var timerSoundDuration by remember { mutableIntStateOf(LocalStore.getInt(context, "timerFormDuration", -1)) }
@@ -712,6 +714,8 @@ private fun ChronosApp(
                             timerMinutes = timerMinutes, onTimerMinutes = { timerMinutes = it.filter(Char::isDigit).take(2) },
                             timerSeconds = timerSeconds, onTimerSeconds = { timerSeconds = it.filter(Char::isDigit).take(2) },
                             timerTone = timerTone, onTimerTone = { timerTone = it; LocalStore.putString(context, "timerFormTone", it) },
+                            timerCustomAudioUri = timerCustomAudioUri,
+                            onTimerCustomAudioUri = { timerCustomAudioUri = it; LocalStore.putString(context, "timerFormCustomAudioUri", it) },
                             timerVibrationMode = timerVibrationMode, onTimerVibrationMode = { timerVibrationMode = it; LocalStore.putString(context, "timerFormVibrationMode", it) },
                             timerVolume = timerVolume, onTimerVolume = { timerVolume = it; LocalStore.putInt(context, "timerFormVolume", it) },
                             timerSoundDuration = timerSoundDuration, onTimerSoundDuration = { timerSoundDuration = it; LocalStore.putInt(context, "timerFormDuration", it) },
@@ -728,7 +732,7 @@ private fun ChronosApp(
                             },
                             onAddTimer = { durationMs ->
                                 addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
-                                    timerVolume, timerSoundDuration) { timers = it }
+                                    timerVolume, timerSoundDuration, timerCustomAudioUri) { timers = it }
                             },
                             focusWorkMinutes = focusWorkMinutes,
                             onFocusWorkMinutes = { selected ->
@@ -1474,6 +1478,7 @@ private fun addTimer(
     vibrationMode: String,
     volume: Int,
     soundDurationSeconds: Int,
+    customAudioUri: String = "",
     update: (List<TimerItem>) -> Unit
 ) {
     val duration = durationMs.coerceIn(1_000L, 86_400_000L)
@@ -1487,7 +1492,8 @@ private fun addTimer(
         tone = tone,
         vibrationMode = vibrationMode,
         volume = volume.coerceIn(10, 100),
-        soundDurationSeconds = soundDurationSeconds.coerceIn(-1, 3600)
+        soundDurationSeconds = soundDurationSeconds.coerceIn(-1, 3600),
+        customAudioUri = customAudioUri
     )
     val next = current + item
     update(next); LocalStore.saveTimers(context, next)
@@ -1658,6 +1664,7 @@ private fun ClockTab(
     timerMinutes: String, onTimerMinutes: (String) -> Unit,
     timerSeconds: String, onTimerSeconds: (String) -> Unit,
     timerTone: String, onTimerTone: (String) -> Unit,
+    timerCustomAudioUri: String, onTimerCustomAudioUri: (String) -> Unit,
     timerVibrationMode: String, onTimerVibrationMode: (String) -> Unit,
     timerVolume: Int, onTimerVolume: (Int) -> Unit,
     timerSoundDuration: Int, onTimerSoundDuration: (Int) -> Unit,
