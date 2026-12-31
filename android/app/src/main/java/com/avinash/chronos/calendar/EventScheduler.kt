@@ -40,7 +40,9 @@ object EventScheduler {
             }
             true
         } catch (_: SecurityException) {
-            false
+            runCatching {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            }.isSuccess
         }
     }
 
