@@ -575,6 +575,7 @@ private val chronosHinglish = mapOf(
     "Allow calendar access to sync device events." to "Device events sync karne ke liye calendar access dein.",
     "Weather off in Privacy" to "Privacy settings mein weather band hai",
     "Weather not loaded" to "Weather abhi load nahi hua",
+    "Backup is an unencrypted JSON file and may include personal settings, profile and health/activity history. Keep it private." to "Backup ek unencrypted JSON file hai. Ismein personal settings, profile aur health/activity history ho sakti hai. Ise private rakhein.",
     "Fit route" to "Fitness route",
     "Focus · Work" to "Focus · Kaam",
     "Sleep wake-up" to "Neend se jagane ka alarm",
