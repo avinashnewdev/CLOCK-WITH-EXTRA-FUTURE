@@ -248,10 +248,27 @@ class StepTrackingService : Service(), SensorEventListener {
 
     private fun unregisterActivityRecognition() {
         val callback = activityRecognitionPendingIntent ?: return
-        runCatching {
-            ActivityRecognition.getClient(this).removeActivityTransitionUpdates(callback)
-                .addOnCompleteListener { LocalStore.putBoolean(this, "activity_recognition_available", false) }
-        }.onFailure { LocalStore.putBoolean(this, "activity_recognition_available", false) }
+        val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACTIVITY_RECOGNITION
+            ) == PackageManager.PERMISSION_GRANTED
+
+        if (permissionGranted) {
+            runCatching {
+                ActivityRecognition.getClient(this).removeActivityTransitionUpdates(callback)
+                    .addOnCompleteListener {
+                        LocalStore.putBoolean(this, "activity_recognition_available", false)
+                    }
+            }.onFailure {
+                LocalStore.putBoolean(this, "activity_recognition_available", false)
+            }
+        } else {
+            // Permission can be revoked while the foreground service is running.
+            // Android stops activity updates on revocation; cancel the local callback safely.
+            callback.cancel()
+            LocalStore.putBoolean(this, "activity_recognition_available", false)
+        }
         activityRecognitionPendingIntent = null
     }
 
