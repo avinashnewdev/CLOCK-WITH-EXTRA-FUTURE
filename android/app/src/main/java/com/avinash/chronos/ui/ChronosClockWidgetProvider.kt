@@ -71,7 +71,7 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             val design = LocalStore.widgetDesigns(context).firstOrNull { it.id == designId }
                 ?: WidgetDesignItem(id = 0L)
 
-            val views = RemoteViews(context.packageName, R.layout.chronos_clock_widget)
+            val views = RemoteViews(context.packageName, widgetLayoutFor(design))
             val now = System.currentTimeMillis()
             val dateText = SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(now))
             val configuredClockPattern = when {
@@ -246,6 +246,25 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_clock, pending)
             views.setOnClickPendingIntent(R.id.widget_primary, pending)
             return views
+        }
+
+        /**
+         * Select a native widget layout whose TextClock and TextViews carry the saved typeface.
+         * TextClock stays a real TextClock so it continues ticking without per-second widget
+         * broadcasts or extra battery use.
+         */
+        internal fun widgetLayoutFor(design: WidgetDesignItem): Int {
+            val bold = design.fontWeight >= 600
+            return when (design.font) {
+                "Georgia" -> if (bold) R.layout.chronos_clock_widget_serif_bold else R.layout.chronos_clock_widget_serif
+                "monospace" -> if (bold) R.layout.chronos_clock_widget_mono_bold else R.layout.chronos_clock_widget_mono
+                else -> when {
+                    bold -> R.layout.chronos_clock_widget_sans_bold
+                    design.fontWeight == 500 -> R.layout.chronos_clock_widget_sans_medium
+                    design.fontWeight <= 300 -> R.layout.chronos_clock_widget_sans_light
+                    else -> R.layout.chronos_clock_widget
+                }
+            }
         }
 
         private fun decodeWidgetBackground(context: Context, uriValue: String): Bitmap? {
