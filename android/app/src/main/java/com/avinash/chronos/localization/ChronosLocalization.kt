@@ -574,7 +574,15 @@ private val chronosHinglish = mapOf(
     "Read-only event from the device calendar." to "Device calendar se read-only event.",
     "Allow calendar access to sync device events." to "Device events sync karne ke liye calendar access dein.",
     "Weather off in Privacy" to "Privacy settings mein weather band hai",
-    "Weather not loaded" to "Weather abhi load nahi hua"
+    "Weather not loaded" to "Weather abhi load nahi hua",
+    "Fit route" to "Fitness route",
+    "Focus · Work" to "Focus · Kaam",
+    "Sleep wake-up" to "Neend se jagane ka alarm",
+    "Voice alarm" to "Voice se set alarm",
+    "Wear OS watch" to "Wear OS watch",
+    "Guided breathing" to "Saans ka nirdeshit abhyas",
+    "Start breathing" to "Saans ka abhyas shuru",
+    "Watch and phone steps are merged per minute using the higher source count, never added together." to "Watch aur phone ke steps har minute dono mein se zyada count ke hisaab se milaye jaate hain, jode nahi jaate."
 )
 
 /** Pure translation helper; unknown text and user-entered content remain unchanged. */
@@ -628,6 +636,18 @@ fun localizeChronosText(text: String, language: String): String {
             "Tap action: ${text.substringAfter("Tap action: ")}"
         text.startsWith("Read-only device events · ") ->
             "Device events sirf dekhne ke liye · ${text.substringAfter("Read-only device events · ")}"
+        text.startsWith("Time · ") ->
+            "Samay · ${text.substringAfter("Time · ")}"
+        text.startsWith("Goal ") ->
+            "Lakshya ${text.substringAfter("Goal ")}"
+        text.startsWith("Target: ") ->
+            "Lakshya: ${text.substringAfter("Target: ").removeSuffix(" hours")} ghante"
+        text.startsWith("Default volume · ") ->
+            "Default volume · ${text.substringAfter("Default volume · ")}"
+        text.startsWith("Volume · ") ->
+            "Volume · ${text.substringAfter("Volume · ")}"
+        text.endsWith(" steps") && text.removeSuffix(" steps").toLongOrNull() != null ->
+            "${text.removeSuffix(" steps")} kadam"
         text.startsWith("Steps · ") ->
             "Kadam · ${text.substringAfter("Steps · ")}"
         text.endsWith(" · cached") ->
