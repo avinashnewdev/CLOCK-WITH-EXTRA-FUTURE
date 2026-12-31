@@ -276,6 +276,9 @@ class MainActivity : ComponentActivity() {
         }
         LocalStore.archiveStepDayIfNeeded(this)
         LocalStore.events(this).forEach { EventScheduler.schedule(this, it) }
+        LocalStore.timers(this).filter { it.running && it.endAtMs > 0L }.forEach { timer ->
+            AlarmScheduler.scheduleAt(this, timer.id, maxOf(timer.endAtMs, System.currentTimeMillis() + 1_000L), timer.label)
+        }
         TimerCountdownNotifications.sync(this, LocalStore.timers(this))
         LocalStore.habits(this).forEach { HabitReminderScheduler.schedule(this, it) }
         LocalStore.reminders(this).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(this, it) }
@@ -748,6 +751,10 @@ private fun ChronosApp(
                                 addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
                                     timerVolume, timerSoundDuration, timerCustomAudioUri) { timers = it }
                                 TimerCountdownNotifications.sync(context, LocalStore.timers(context))
+                                if (!AlarmScheduler.canSchedule(context)) {
+                                    AlarmScheduler.requestPermission(context)
+                                    showLocalizedToast(context, "Allow Alarms & reminders to receive timer alerts", Toast.LENGTH_LONG)
+                                }
                                 if (Build.VERSION.SDK_INT >= 33 &&
                                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                                 ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -762,6 +769,10 @@ private fun ChronosApp(
                             onStartFocus = {
                                 addFocusTimer(context, focusWorkMinutes, timers) { timers = it }
                                 TimerCountdownNotifications.sync(context, LocalStore.timers(context))
+                                if (!AlarmScheduler.canSchedule(context)) {
+                                    AlarmScheduler.requestPermission(context)
+                                    showLocalizedToast(context, "Allow Alarms & reminders to receive timer alerts", Toast.LENGTH_LONG)
+                                }
                                 if (Build.VERSION.SDK_INT >= 33 &&
                                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                                 ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)

@@ -383,6 +383,7 @@ private val chronosHinglish = mapOf(
     "Days are marked complete only when every active habit created by that date was completed." to "Koi day tabhi complete maana jayega jab us din tak bani sabhi active habits poori hui hon.",
     "Habit name" to "Habit ka naam",
     "Habit reminder" to "Habit ka reminder",
+    "Allow Alarms & reminders to receive timer alerts" to "Timer alert paane ke liye Alarms & reminders allow karein",
     "Timer running" to "Timer chal raha hai",
     "Timer paused" to "Timer ruka hua hai",
     "Widgets · customization" to "Widgets · customization",
