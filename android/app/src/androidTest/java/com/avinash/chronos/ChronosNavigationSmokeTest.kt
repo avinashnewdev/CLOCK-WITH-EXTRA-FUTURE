@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,13 +19,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ChronosNavigationSmokeTest {
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
-
-    @Before
-    fun disableAutomaticComposeClockAdvancement() {
-        // Chronos intentionally runs a perpetual one-second state refresh. Keep the test clock deterministic.
-        composeRule.mainClock.autoAdvance = false
-        checkpoint("Automatic Compose clock advancement disabled")
+    val composeRule = createAndroidComposeRule<MainActivity>().apply {
+        // Set before ActivityScenarioRule launches MainActivity, which runs a perpetual one-second refresh.
+        mainClock.autoAdvance = false
     }
 
     private fun advanceUiFrame() {
@@ -60,7 +55,7 @@ class ChronosNavigationSmokeTest {
 
     @Test
     fun primaryTabsAndNestedClockHealthScreensRemainReachable() {
-        checkpoint("Smoke test started")
+        checkpoint("Smoke test started with manual Compose clock")
         // The app may finish the splash before this test starts. If it is still visible, skip it.
         composeRule.waitUntil(timeoutMillis = 20_000L) {
             composeRule.onAllNodesWithContentDescription("Calendar").fetchSemanticsNodes().isNotEmpty() ||
