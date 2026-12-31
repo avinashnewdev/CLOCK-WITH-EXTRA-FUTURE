@@ -70,7 +70,7 @@ class ChronosNavigationSmokeTest {
         if (skip.fetchSemanticsNodes().isNotEmpty()) {
             checkpoint("Skipping startup splash")
             skip.onFirst().performClick()
-        advanceUiFrame()
+            advanceUiFrame()
         }
         checkpoint("Startup splash cleared")
 
