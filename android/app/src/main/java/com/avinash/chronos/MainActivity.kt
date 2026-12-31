@@ -1365,6 +1365,7 @@ private fun ChronosApp(
                         val oldTimers = LocalStore.timers(context)
                         val oldEvents = LocalStore.events(context)
                         val oldReminders = LocalStore.reminders(context)
+                        val oldHabits = LocalStore.habits(context)
 
                         // Import validates the entire file before replacing local preferences.
                         LocalStore.importJson(context, backupText)
@@ -1383,6 +1384,7 @@ private fun ChronosApp(
                         }
                         oldEvents.forEach { EventScheduler.cancel(context, it.id) }
                         oldReminders.forEach { ReminderScheduler.cancelDaily(context, it.id) }
+                        oldHabits.forEach { HabitReminderScheduler.cancel(context, it.id) }
                         ReminderScheduler.cancelHydration(context)
 
                         LocalStore.alarms(context).filter { it.enabled }.forEach { AlarmScheduler.schedule(context, it) }
@@ -1397,6 +1399,7 @@ private fun ChronosApp(
                         }
                         TimerCountdownNotifications.sync(context, LocalStore.timers(context))
                         LocalStore.events(context).forEach { EventScheduler.schedule(context, it) }
+                        LocalStore.habits(context).forEach { HabitReminderScheduler.schedule(context, it) }
                         LocalStore.reminders(context).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(context, it) }
                         val restoredHydration = LocalStore.hydrationSettings(context)
                         if (restoredHydration.enabled) ReminderScheduler.scheduleHydration(context, restoredHydration)
