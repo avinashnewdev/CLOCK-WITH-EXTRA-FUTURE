@@ -70,7 +70,7 @@ object VoiceCommandParser {
                 if (firstQuantity == null) firstQuantity = number.value
 
                 var unitIndex = index + number.consumed
-                while (words.getOrNull(unitIndex) in setOf("and", "ka", "ke", "ki", "for", "of")) {
+                while (words.getOrNull(unitIndex)?.let { it in setOf("and", "ka", "ke", "ki", "for", "of") } == true) {
                     unitIndex++
                 }
                 val unitToken = words.getOrNull(unitIndex)
@@ -109,7 +109,7 @@ object VoiceCommandParser {
                 } ?: return null
                 hour = hourMatch.second.value
                 var minuteIndex = hourMatch.first + hourMatch.second.consumed
-                while (words.getOrNull(minuteIndex) in setOf("baje", "bajey", "o'clock", "oclock", "at", "and")) {
+                while (words.getOrNull(minuteIndex)?.let { it in setOf("baje", "bajey", "o'clock", "oclock", "at", "and", "in", "the") } == true) {
                     minuteIndex++
                 }
                 minute = parseNumberAt(words, minuteIndex)
@@ -154,7 +154,7 @@ object VoiceCommandParser {
         val value = token.toIntOrNull() ?: numberWords[token] ?: return null
         val next = words.getOrNull(index + 1)
         val nextValue = next?.let { it.toIntOrNull() ?: numberWords[it] }
-        if (value in setOf(20, 30, 40, 50, 60, 70, 80, 90) && nextValue in 1..9) {
+        if (value in setOf(20, 30, 40, 50, 60, 70, 80, 90) && nextValue != null && nextValue in 1..9) {
             return ParsedNumber(value + nextValue, 2)
         }
         return ParsedNumber(value, 1)
