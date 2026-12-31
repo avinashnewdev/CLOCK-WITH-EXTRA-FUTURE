@@ -38,16 +38,21 @@ object VoiceCommandParser {
         "thirty" to 30, "tees" to 30, "तीस" to 30,
         "forty" to 40, "chaalis" to 40, "चालीस" to 40,
         "fifty" to 50, "pachaas" to 50, "पचास" to 50,
-        "pachis" to 25, "पच्चीस" to 25, "paintis" to 35, "पैंतीस" to 35,
-        "paitalis" to 45, "पैंतालीस" to 45, "pachpan" to 55, "पचपन" to 55, "बीस" to 20
+        "sixty" to 60, "saath" to 60, "साठ" to 60,
+        "seventy" to 70, "sattar" to 70, "सत्तर" to 70,
+        "eighty" to 80, "assi" to 80, "अस्सी" to 80,
+        "ninety" to 90, "nabbe" to 90, "नब्बे" to 90,
+        "pachis" to 25, "pachchees" to 25, "पच्चीस" to 25, "paintis" to 35, "पैंतीस" to 35,
+        "paitalis" to 45, "पैंतालीस" to 45, "pachpan" to 55, "पचपन" to 55, "सत्तर" to 70,
+        "बीस" to 20
     )
 
     private val timerWords = setOf("timer", "टाइमर")
     private val alarmWords = setOf("alarm", "अलार्म", "wake", "जगाना")
     private val stopwatchWords = setOf("stopwatch", "stop-watch", "chronometer", "स्टॉपवॉच")
-    private val hourWords = setOf("hour", "hours", "hr", "hrs", "घंटा", "घंटे", "घंटों")
-    private val minuteWords = setOf("minute", "minutes", "min", "mins", "मिनट")
-    private val secondWords = setOf("second", "seconds", "sec", "secs", "सेकंड")
+    private val hourWords = setOf("hour", "hours", "hr", "hrs", "h", "घंटा", "घंटे", "घंटों")
+    private val minuteWords = setOf("minute", "minutes", "min", "mins", "m", "मिनट")
+    private val secondWords = setOf("second", "seconds", "sec", "secs", "s", "सेकंड")
     private val amWords = setOf("am", "morning", "subah", "सुबह")
     private val pmWords = setOf("pm", "evening", "night", "afternoon", "shaam", "sham", "raat", "शाम", "रात", "दोपहर")
 
