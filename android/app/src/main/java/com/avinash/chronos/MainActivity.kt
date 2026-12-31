@@ -334,6 +334,8 @@ private fun ChronosApp(
     var inactivityReminderEnabled by remember { mutableStateOf(LocalStore.getBoolean(context, "inactivityReminderEnabled", false)) }
     var inactivityReminderMinutes by remember { mutableIntStateOf(LocalStore.getInt(context, "inactivityReminderMinutes", 60).coerceIn(30, 180)) }
     var healthConnectSteps by remember { mutableStateOf<Long?>(null) }
+    var healthConnectHeartRate by remember { mutableStateOf<Long?>(null) }
+    var healthConnectOxygenSaturation by remember { mutableStateOf<Double?>(null) }
     var healthConnectStatus by remember { mutableStateOf("Not connected") }
     var healthConnectBusy by remember { mutableStateOf(false) }
     var defaultTimerTone by remember { mutableStateOf(LocalStore.getString(context, "defaultTimerTone", "chime")) }
@@ -388,15 +390,20 @@ private fun ChronosApp(
     var pendingBackupUri by remember { mutableStateOf<Uri?>(null) }
 
     val appScope = rememberCoroutineScope()
-    val loadHealthConnectSteps: () -> Unit = {
+    val loadHealthConnectVitals: () -> Unit = {
         appScope.launch {
             healthConnectBusy = true
-            val result = runCatching { HealthConnectRepository.readTodaySteps(context) }
-            result.onSuccess { count ->
-                healthConnectSteps = count
-                healthConnectStatus = "Updated from Health Connect"
+            val result = runCatching { HealthConnectRepository.readTodayVitals(context) }
+            result.onSuccess { vitals ->
+                healthConnectSteps = vitals.steps
+                healthConnectHeartRate = vitals.averageHeartRateBpm
+                healthConnectOxygenSaturation = vitals.latestOxygenSaturationPercent
+                healthConnectStatus = if (vitals.steps == null && vitals.averageHeartRateBpm == null &&
+                    vitals.latestOxygenSaturationPercent == null
+                ) "No permitted Health Connect records are available today."
+                else "Updated from Health Connect"
             }.onFailure { error ->
-                healthConnectStatus = error.message ?: "Unable to read Health Connect steps."
+                healthConnectStatus = error.message ?: "Unable to read Health Connect records."
             }
             healthConnectBusy = false
         }
@@ -404,11 +411,11 @@ private fun ChronosApp(
     val healthConnectPermissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { granted ->
-        if (HealthConnectRepository.stepReadPermissions.all { it in granted }) {
-            healthConnectStatus = "Permission granted. Reading today's steps..."
-            loadHealthConnectSteps()
+        if (granted.intersect(HealthConnectRepository.readPermissions).isNotEmpty()) {
+            healthConnectStatus = "Permission granted. Reading today's health records..."
+            loadHealthConnectVitals()
         } else {
-            healthConnectStatus = "Step access was not granted. Phone step tracking remains separate."
+            healthConnectStatus = "Health data access was not granted. Phone step tracking remains separate."
             healthConnectBusy = false
         }
     }
@@ -417,15 +424,15 @@ private fun ChronosApp(
             when (HealthConnectRepository.sdkStatus(context)) {
                 HealthConnectClient.SDK_AVAILABLE -> {
                     val permissionCheck = runCatching {
-                        HealthConnectRepository.hasStepReadPermission(context)
+                        HealthConnectRepository.hasAnyReadPermission(context)
                     }
                     permissionCheck.onSuccess { hasPermission ->
                         if (hasPermission) {
-                            loadHealthConnectSteps()
+                            loadHealthConnectVitals()
                         } else {
                             healthConnectBusy = true
-                            healthConnectStatus = "Choose Allow for Steps in the Health Connect permission screen."
-                            healthConnectPermissionLauncher.launch(HealthConnectRepository.stepReadPermissions)
+                            healthConnectStatus = "Choose which Health Connect records FITCLOCK may read."
+                            healthConnectPermissionLauncher.launch(HealthConnectRepository.readPermissions)
                         }
                     }.onFailure { error ->
                         healthConnectStatus = error.message ?: "Unable to check Health Connect permission."
@@ -860,6 +867,8 @@ private fun ChronosApp(
                             onPage = { healthPage = it },
                             stepCount = stepCount,
                             healthConnectSteps = healthConnectSteps,
+                            healthConnectHeartRate = healthConnectHeartRate,
+                            healthConnectOxygenSaturation = healthConnectOxygenSaturation,
                             healthConnectStatus = healthConnectStatus,
                             healthConnectBusy = healthConnectBusy,
                             onConnectHealthConnect = connectHealthConnect,
@@ -2228,7 +2237,8 @@ private fun WalkRoutePreview(
 @Composable
 private fun HealthTab(
     page: String, onPage: (String) -> Unit, stepCount: Long,
-    healthConnectSteps: Long?, healthConnectStatus: String, healthConnectBusy: Boolean,
+    healthConnectSteps: Long?, healthConnectHeartRate: Long?, healthConnectOxygenSaturation: Double?,
+    healthConnectStatus: String, healthConnectBusy: Boolean,
     onConnectHealthConnect: () -> Unit, goal: Int,
     stepHistory: List<StepDayRecord>,
     walkingSeconds: Long, runningSeconds: Long,
@@ -2436,19 +2446,35 @@ private fun HealthTab(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Health Connect", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Today's aggregated steps · read-only", fontSize = 11.sp, color = AppMuted)
+                            Text("Today's steps, heart rate and SpO₂ · read-only", fontSize = 11.sp, color = AppMuted)
                         }
                         TextButton(onClick = onConnectHealthConnect, enabled = !healthConnectBusy) {
-                            Text(if (healthConnectBusy) "Syncing..." else if (healthConnectSteps == null) "Connect" else "Refresh", color = accent)
+                            Text(if (healthConnectBusy) "Syncing..." else if (
+                                healthConnectSteps == null && healthConnectHeartRate == null &&
+                                healthConnectOxygenSaturation == null
+                            ) "Connect" else "Refresh", color = accent)
                         }
                     }
                     Text(
-                        healthConnectSteps?.let { "$it steps" } ?: "No Health Connect total loaded",
+                        healthConnectSteps?.let { "$it steps" } ?: "No steps record today",
                         fontSize = 24.sp, fontWeight = FontWeight.Medium
                     )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Average heart rate", color = AppMuted, fontSize = 11.sp)
+                            Text(healthConnectHeartRate?.let { "$it bpm" } ?: "No heart-rate record today",
+                                fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Latest oxygen saturation", color = AppMuted, fontSize = 11.sp)
+                            Text(healthConnectOxygenSaturation?.let {
+                                String.format(Locale.getDefault(), "%.1f%%", it)
+                            } ?: "No SpO₂ record today", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
                     Text(healthConnectStatus, color = AppMuted, fontSize = 11.sp)
                     Text(
-                        "This is a separate Health Connect total. It is not added to the phone sensor count, preventing duplicate counting.",
+                        "Values come only from records shared with Health Connect. Missing records stay blank; nothing is estimated or added to phone steps.",
                         color = AppMuted, fontSize = 10.sp
                     )
                 }
