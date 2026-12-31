@@ -183,6 +183,19 @@ object CoreLogic {
         return allowed && plusCount <= 1 && (plusCount == 0 || trimmed.startsWith('+')) && digitCount in 7..15
     }
 
+    /** Serializes validated local walk coordinates for a native map line. No route data is uploaded by this helper. */
+    fun walkRouteGeoJson(points: List<WalkRoutePoint>): String? {
+        val valid = points.filter { point ->
+            point.latitude.isFinite() && point.latitude in -90.0..90.0 &&
+                point.longitude.isFinite() && point.longitude in -180.0..180.0
+        }
+        if (valid.size < 2) return null
+        val coordinates = valid.joinToString(",") { point ->
+            "[${point.longitude},${point.latitude}]"
+        }
+        return """{\"type\":\"Feature\",\"properties\":{\"kind\":\"fitclock-walk-route\"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[$coordinates]}}"""
+    }
+
     /** One-time daily goal notification gate; never fires for invalid goals or duplicate notifications. */
     fun shouldNotifyStepGoal(todaySteps: Long, goal: Long, alreadyNotifiedToday: Boolean): Boolean =
         goal > 0L && todaySteps >= goal && !alreadyNotifiedToday

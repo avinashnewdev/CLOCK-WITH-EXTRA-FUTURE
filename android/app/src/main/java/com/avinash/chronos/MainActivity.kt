@@ -163,6 +163,15 @@ import com.avinash.chronos.data.WorkoutItem
 import com.avinash.chronos.data.WorkoutSession
 import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.data.WalkRoutePoint
+import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.expression.dsl.const
+import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.map.MaplibreMap
+import org.maplibre.compose.map.rememberMapState
+import org.maplibre.compose.source.GeoJsonData
+import org.maplibre.compose.source.rememberGeoJsonSource
+import org.maplibre.compose.style.BaseStyle
+import org.maplibre.spatialk.geojson.Position
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.weather.WeatherRepository
 import com.avinash.chronos.voice.VoiceCommand
@@ -2035,6 +2044,71 @@ private fun ClockTab(
 }
 
 @Composable
+private fun WalkRouteMap(
+    points: List<WalkRoutePoint>,
+    accent: Color,
+    height: androidx.compose.ui.unit.Dp = 220.dp
+) {
+    val validPoints = remember(points) {
+        points.filter { point ->
+            point.latitude.isFinite() && point.latitude in -90.0..90.0 &&
+                point.longitude.isFinite() && point.longitude in -180.0..180.0
+        }
+    }
+    val routeGeoJson = remember(validPoints) { CoreLogic.walkRouteGeoJson(validPoints) }
+    if (routeGeoJson == null) {
+        WalkRoutePreview(points, accent, height)
+        return
+    }
+
+    val minLatitude = validPoints.minOf { it.latitude }
+    val maxLatitude = validPoints.maxOf { it.latitude }
+    val minLongitude = validPoints.minOf { it.longitude }
+    val maxLongitude = validPoints.maxOf { it.longitude }
+    val centerLatitude = (minLatitude + maxLatitude) / 2.0
+    val centerLongitude = (minLongitude + maxLongitude) / 2.0
+    val latitudeSpan = maxLatitude - minLatitude
+    val longitudeSpan = (maxLongitude - minLongitude) * kotlin.math.cos(Math.toRadians(centerLatitude))
+    val routeSpan = maxOf(latitudeSpan, longitudeSpan).coerceAtLeast(0.0002)
+    val routeZoom = (14.0 - kotlin.math.ln(routeSpan / 0.002) / kotlin.math.ln(2.0)).coerceIn(10.0, 18.0)
+    val cameraCenter = Position(latitude = centerLatitude, longitude = centerLongitude)
+    val cameraPosition = CameraPosition(center = cameraCenter, zoom = routeZoom)
+    val mapState = rememberMapState(
+        baseStyle = BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty"),
+        initialCameraPosition = cameraPosition
+    ) {
+        val routeSource = rememberGeoJsonSource(GeoJsonData.JsonString(routeGeoJson))
+        LineLayer(
+            id = "fitclock-walk-route-outline",
+            source = routeSource,
+            color = const(Color.White),
+            width = const(7.dp)
+        )
+        LineLayer(
+            id = "fitclock-walk-route-line",
+            source = routeSource,
+            color = const(accent),
+            width = const(4.dp)
+        )
+    }
+
+    Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp))) {
+        MaplibreMap(state = mapState, modifier = Modifier.fillMaxSize())
+        TextButton(
+            onClick = { mapState.setCameraPosition(cameraPosition) },
+            modifier = Modifier.align(Alignment.TopEnd).padding(7.dp)
+        ) { Text("Fit route", color = Color(0xFF202020), fontSize = 11.sp) }
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.White.copy(alpha = 0.92f)).padding(horizontal = 5.dp, vertical = 3.dp)
+        ) {
+            Text("© OpenMapTiles · © OpenStreetMap contributors", color = Color(0xFF333333), fontSize = 8.sp)
+        }
+    }
+}
+
+@Composable
 private fun WalkRoutePreview(
     points: List<WalkRoutePoint>,
     accent: Color,
@@ -2149,7 +2223,7 @@ private fun HealthTab(
                     )
                     if (walkSnapshot.routePoints.isNotEmpty()) {
                         Text("GPS route trace · ${walkSnapshot.routePoints.size} points", color = AppMuted, fontSize = 10.sp)
-                        WalkRoutePreview(walkSnapshot.routePoints, accent)
+                        WalkRouteMap(walkSnapshot.routePoints, accent)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {

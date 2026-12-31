@@ -177,6 +177,29 @@ class CoreLogicTest {
         assertEquals(null, CoreLogic.nextEventReminderAtMillis(event, now))
     }
 
+    @Test fun walkRouteGeoJsonKeepsLongitudeLatitudeOrder() {
+        val json = CoreLogic.walkRouteGeoJson(listOf(
+            WalkRoutePoint(latitude = 18.5204, longitude = 73.8567, recordedAtMs = 1L),
+            WalkRoutePoint(latitude = 18.5205, longitude = 73.8568, recordedAtMs = 2L)
+        ))
+        assertEquals(true, json?.contains("\"type\":\"LineString\""))
+        assertEquals(true, json?.contains("[73.8567,18.5204]"))
+        assertEquals(true, json?.contains("[73.8568,18.5205]"))
+    }
+
+    @Test fun walkRouteGeoJsonFiltersInvalidCoordinatesAndRequiresTwoPoints() {
+        val json = CoreLogic.walkRouteGeoJson(listOf(
+            WalkRoutePoint(latitude = 18.5204, longitude = 73.8567),
+            WalkRoutePoint(latitude = Double.NaN, longitude = 73.8),
+            WalkRoutePoint(latitude = 91.0, longitude = 73.8),
+            WalkRoutePoint(latitude = 18.5205, longitude = 73.8568)
+        ))
+        assertEquals(true, json?.contains("[73.8567,18.5204]"))
+        assertEquals(false, json?.contains("NaN"))
+        assertEquals(false, json?.contains("91.0"))
+        assertEquals(null, CoreLogic.walkRouteGeoJson(listOf(WalkRoutePoint(18.0, 73.0))))
+    }
+
     @Test fun stepGoalNotificationFiresOnceWhenThresholdIsReached() {
         assertEquals(false, CoreLogic.shouldNotifyStepGoal(7_999L, 8_000L, false))
         assertEquals(true, CoreLogic.shouldNotifyStepGoal(8_000L, 8_000L, false))
