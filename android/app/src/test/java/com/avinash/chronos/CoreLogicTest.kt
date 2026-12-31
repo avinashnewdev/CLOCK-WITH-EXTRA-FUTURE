@@ -4,6 +4,7 @@ import com.avinash.chronos.data.CalendarEventItem
 import com.avinash.chronos.data.AccelerometerStepDetector
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.TimerItem
+import com.avinash.chronos.data.WalkRoutePoint
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
