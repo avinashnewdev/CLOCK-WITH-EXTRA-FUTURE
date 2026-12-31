@@ -50,8 +50,10 @@ class ChronosLocalizationTest {
     fun timerAndOfflineMapLabelsUseHinglish() {
         assertEquals("Chalte hue timers aur unke controls", localizeChronosText("Ongoing countdown timers and their controls", "hi"))
         assertEquals("Timer chal raha hai", localizeChronosText("Timer running", "hi"))
-        assertEquals("Internet ke bina isi map ko use karne ke liye recorded route area save karein.",
-            localizeChronosText("Save this recorded route area to use the same map without an internet connection.", "hi"))
+        assertEquals("Internet ke bina isi map ko use karne ke liye latest recorded GPS route area save karein.",
+            localizeChronosText("Save the latest recorded GPS route area to use the same map without an internet connection.", "hi"))
+        assertEquals("Abhi koi GPS route record nahi hua hai.",
+            localizeChronosText("No recorded GPS route is available yet.", "hi"))
         assertEquals("Route map download karein", localizeChronosText("Download route map", "hi"))
         assertEquals("Offline use ke liye taiyaar", localizeChronosText("Ready for offline use", "hi"))
     }

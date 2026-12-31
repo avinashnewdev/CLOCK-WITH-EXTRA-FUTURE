@@ -2212,10 +2212,10 @@ private fun WalkRouteMap(
         return
     }
 
-    val minLatitude = validPoints.minOf { it.latitude }
-    val maxLatitude = validPoints.maxOf { it.latitude }
-    val minLongitude = validPoints.minOf { it.longitude }
-    val maxLongitude = validPoints.maxOf { it.longitude }
+    val minLatitude = validPoints.minOfOrNull { it.latitude } ?: 0.0
+    val maxLatitude = validPoints.maxOfOrNull { it.latitude } ?: 0.0
+    val minLongitude = validPoints.minOfOrNull { it.longitude } ?: 0.0
+    val maxLongitude = validPoints.maxOfOrNull { it.longitude } ?: 0.0
     val centerLatitude = (minLatitude + maxLatitude) / 2.0
     val centerLongitude = (minLongitude + maxLongitude) / 2.0
     val latitudeSpan = maxLatitude - minLatitude
@@ -2270,8 +2270,7 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allo
                 point.longitude.isFinite() && point.longitude in -180.0..180.0
         }
     }
-    if (validPoints.size < 2) return
-
+    val hasRoute = validPoints.size >= 2
     val offlineStorage = remember { DefaultMapRuntime.instance.offlineStorage }
     val offlineState by offlineStorage.state.collectAsState()
     val density = LocalDensity.current.density
@@ -2285,7 +2284,7 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allo
     val maxLongitude = validPoints.maxOf { it.longitude }
     val latitudeSpan = maxLatitude - minLatitude
     val longitudeSpan = maxLongitude - minLongitude
-    val areaFits = latitudeSpan <= 0.30 && longitudeSpan <= 0.30
+    val areaFits = hasRoute && latitudeSpan <= 0.30 && longitudeSpan <= 0.30
     val centerLatitude = (minLatitude + maxLatitude) / 2.0
     val centerLongitude = (minLongitude + maxLongitude) / 2.0
     val latitudePadding = maxOf(latitudeSpan * 0.12, 0.002)
@@ -2309,7 +2308,7 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allo
     CardSurface {
         Text("Offline map", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            "Save this recorded route area to use the same map without an internet connection.",
+            "Save the latest recorded GPS route area to use the same map without an internet connection.",
             fontSize = 11.sp, color = AppMuted
         )
         when (offlineState) {
@@ -2320,7 +2319,9 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allo
                 color = MaterialTheme.colorScheme.error, fontSize = 11.sp
             )
             is OfflineStorageState.Ready -> {
-                if (!allowDownload) {
+                if (!hasRoute) {
+                    Text("No recorded GPS route is available yet.", color = AppMuted, fontSize = 11.sp)
+                } else if (!allowDownload) {
                     Text("Finish the walking session before saving its offline map.", color = AppMuted, fontSize = 11.sp)
                 } else if (!areaFits) {
                     Text(
@@ -2534,11 +2535,16 @@ private fun HealthTab(
                         else "GPS session active · keep FITCLOCK running in the notification area",
                         fontSize = 12.sp, color = AppMuted
                     )
+                    val offlineRoutePoints = if (walkSnapshot.routePoints.size >= 2) {
+                        walkSnapshot.routePoints
+                    } else {
+                        walkHistory.firstOrNull { it.routePoints.size >= 2 }?.routePoints.orEmpty()
+                    }
                     if (walkSnapshot.routePoints.isNotEmpty()) {
                         Text("GPS route trace · ${walkSnapshot.routePoints.size} points", color = AppMuted, fontSize = 10.sp)
                         WalkRouteMap(walkSnapshot.routePoints, accent)
-                        WalkOfflineMapCard(walkSnapshot.routePoints, accent, allowDownload = !walkSnapshot.active)
                     }
+                    WalkOfflineMapCard(offlineRoutePoints, accent, allowDownload = !walkSnapshot.active)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text("DISTANCE", color = AppMuted, fontSize = 10.sp)
