@@ -165,7 +165,7 @@ import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.data.WalkRoutePoint
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.expression.dsl.const
-import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.layer.LineLayer
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.source.GeoJsonData
@@ -2080,16 +2080,18 @@ private fun WalkRouteMap(
         val routeSource = rememberGeoJsonSource(GeoJsonData.JsonString(routeGeoJson))
         LineLayer(
             id = "fitclock-walk-route-outline",
-            source = routeSource,
-            color = const(Color.White),
+            source = routeSource
+        ) {
+            color = const(Color.White)
             width = const(7.dp)
-        )
+        }
         LineLayer(
             id = "fitclock-walk-route-line",
-            source = routeSource,
-            color = const(accent),
+            source = routeSource
+        ) {
+            color = const(accent)
             width = const(4.dp)
-        )
+        }
     }
 
     Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(14.dp))) {
