@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -20,7 +21,12 @@ class ChronosNavigationSmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private fun checkpoint(message: String) {
+        android.util.Log.i("ChronosNavigationSmoke", message)
+    }
+
     private fun clickTab(description: String) {
+        checkpoint("Opening primary tab: $description")
         val nodes = composeRule.onAllNodesWithContentDescription(description)
         composeRule.waitUntil(timeoutMillis = 10_000L) {
             nodes.fetchSemanticsNodes().isNotEmpty()
@@ -31,16 +37,18 @@ class ChronosNavigationSmokeTest {
     }
 
     private fun clickSegment(label: String) {
+        checkpoint("Opening nested destination: $label")
         val nodes = composeRule.onAllNodesWithText(label, substring = false)
         composeRule.waitUntil(timeoutMillis = 8_000L) {
             nodes.fetchSemanticsNodes().isNotEmpty()
         }
-        nodes.onFirst().performClick()
+        nodes.onFirst().performScrollTo().performClick()
         composeRule.waitForIdle()
     }
 
     @Test
     fun primaryTabsAndNestedClockHealthScreensRemainReachable() {
+        checkpoint("Smoke test started")
         // The app may finish the splash before this test starts. If it is still visible, skip it.
         composeRule.waitUntil(timeoutMillis = 20_000L) {
             composeRule.onAllNodesWithContentDescription("Calendar").fetchSemanticsNodes().isNotEmpty() ||
@@ -48,9 +56,11 @@ class ChronosNavigationSmokeTest {
         }
         val skip = composeRule.onAllNodesWithText("Skip", substring = true)
         if (skip.fetchSemanticsNodes().isNotEmpty()) {
+            checkpoint("Skipping startup splash")
             skip.onFirst().performClick()
             composeRule.waitForIdle()
         }
+        checkpoint("Startup splash cleared")
 
         clickTab("Clock")
         listOf("Alarm", "Timer", "Stopwatch", "World").forEach(::clickSegment)
@@ -62,5 +72,6 @@ class ChronosNavigationSmokeTest {
         clickTab("Habits")
         clickTab("Widgets")
         clickTab("Settings")
+        checkpoint("Smoke test completed")
     }
 }
