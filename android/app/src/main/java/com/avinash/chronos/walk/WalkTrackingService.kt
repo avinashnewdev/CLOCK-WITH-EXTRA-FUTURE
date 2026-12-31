@@ -183,12 +183,25 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
 
     /** Legacy GPS/network provider fallback for devices without working Google Play services. */
     private fun requestPlatformLocation(fine: Boolean) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) {
+            updateNotification("Location permission is missing")
+            return
+        }
+
         try {
-            val provider = if (fine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                LocationManager.GPS_PROVIDER
-            } else LocationManager.NETWORK_PROVIDER
+            val useGps = fine && fineGranted &&
+                locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            val provider = if (useGps) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
             locationManager.requestLocationUpdates(provider, 2_000L, 2f, this)
-        } catch (_: Exception) {
+        } catch (_: SecurityException) {
+            updateNotification("Location permission was revoked")
+        } catch (_: IllegalArgumentException) {
             updateNotification("GPS unavailable · Check location settings")
         }
     }
