@@ -91,6 +91,7 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -103,6 +104,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -123,6 +126,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -173,11 +177,18 @@ import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expression.dsl.const
 import org.maplibre.compose.layer.LineLayer
 import org.maplibre.compose.map.MaplibreMap
+import org.maplibre.compose.map.DefaultMapRuntime
+import org.maplibre.compose.offline.DownloadProgress
+import org.maplibre.compose.offline.DownloadStatus
+import org.maplibre.compose.offline.OfflinePackDefinition
+import org.maplibre.compose.offline.OfflineStorageState
+import org.maplibre.compose.offline.offlineStorage
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.compose.source.GeoJsonData
 import org.maplibre.compose.source.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
+import org.maplibre.spatialk.geojson.BoundingBox
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.weather.WeatherRepository
 import com.avinash.chronos.voice.VoiceCommand
@@ -2250,6 +2261,163 @@ private fun WalkRouteMap(
     }
 }
 
+@OptIn(org.maplibre.compose.ExperimentalMaplibreComposeApi::class)
+@Composable
+private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color) {
+    val validPoints = remember(points) {
+        points.filter { point ->
+            point.latitude.isFinite() && point.latitude in -85.0..85.0 &&
+                point.longitude.isFinite() && point.longitude in -180.0..180.0
+        }
+    }
+    if (validPoints.size < 2) return
+
+    val offlineStorage = remember { DefaultMapRuntime.instance.offlineStorage }
+    val offlineState by offlineStorage.state.collectAsState()
+    val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    var creating by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val minLatitude = validPoints.minOf { it.latitude }
+    val maxLatitude = validPoints.maxOf { it.latitude }
+    val minLongitude = validPoints.minOf { it.longitude }
+    val maxLongitude = validPoints.maxOf { it.longitude }
+    val latitudeSpan = maxLatitude - minLatitude
+    val longitudeSpan = maxLongitude - minLongitude
+    val areaFits = latitudeSpan <= 0.30 && longitudeSpan <= 0.30
+    val centerLatitude = (minLatitude + maxLatitude) / 2.0
+    val centerLongitude = (minLongitude + maxLongitude) / 2.0
+    val latitudePadding = maxOf(latitudeSpan * 0.12, 0.002)
+    val longitudePadding = maxOf(longitudeSpan * 0.12, 0.002)
+    val bounds = remember(validPoints) {
+        BoundingBox(
+            west = (minLongitude - longitudePadding).coerceIn(-180.0, 180.0),
+            south = (minLatitude - latitudePadding).coerceIn(-85.0, 85.0),
+            east = (maxLongitude + longitudePadding).coerceIn(-180.0, 180.0),
+            north = (maxLatitude + latitudePadding).coerceIn(-85.0, 85.0)
+        )
+    }
+    val packName = remember(validPoints) {
+        String.format(Locale.US, "FITCHRONOS WALK %.5f,%.5f", centerLatitude, centerLongitude)
+    }
+    val packs = (offlineState as? OfflineStorageState.Ready)?.packs.orEmpty()
+    val matchingPack = packs.firstOrNull { pack ->
+        pack.metadata.value?.decodeToString() == packName
+    }
+
+    CardSurface {
+        Text("Offline map", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Save this recorded route area to use the same map without an internet connection.",
+            fontSize = 11.sp, color = AppMuted
+        )
+        when (offlineState) {
+            OfflineStorageState.Loading -> Text("Loading offline map storage…", color = AppMuted, fontSize = 11.sp)
+            is OfflineStorageState.Failed -> Text(
+                "Offline storage unavailable: " +
+                    ((offlineState as OfflineStorageState.Failed).cause.message ?: "Unknown error"),
+                color = MaterialTheme.colorScheme.error, fontSize = 11.sp
+            )
+            is OfflineStorageState.Ready -> {
+                if (!areaFits) {
+                    Text(
+                        "This route covers a large area. Record a shorter route to download it as one offline map.",
+                        color = MaterialTheme.colorScheme.error, fontSize = 11.sp
+                    )
+                } else if (matchingPack == null) {
+                    PrimaryButton(
+                        if (creating) "Preparing offline map…" else "Download route map",
+                        accent,
+                        enabled = !creating,
+                        onClick = {
+                            creating = true
+                            errorMessage = null
+                            scope.launch {
+                                try {
+                                    val pack = offlineStorage.create(
+                                        definition = OfflinePackDefinition.TilePyramid(
+                                            styleUrl = "https://tiles.openfreemap.org/styles/liberty",
+                                            bounds = bounds,
+                                            pixelRatio = density,
+                                            minZoom = 10.0,
+                                            maxZoom = 14.0
+                                        ),
+                                        metadata = packName.encodeToByteArray()
+                                    )
+                                    offlineStorage.resume(pack)
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    errorMessage = failure.message ?: "Could not prepare the offline map."
+                                } finally {
+                                    creating = false
+                                }
+                            }
+                        }
+                    )
+                } else {
+                    Text("This route area is saved on this device.", color = AppMuted, fontSize = 11.sp)
+                }
+            }
+            else -> Text("Offline map storage is unavailable.", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+        }
+        errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+
+        if (packs.isNotEmpty()) {
+            Text("Saved map areas", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            packs.forEach { pack ->
+                key(pack) {
+                    val metadata by pack.metadata.collectAsState()
+                    val progress by pack.downloadProgress.collectAsState()
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(metadata?.decodeToString() ?: "Saved route area", fontSize = 11.sp)
+                        when (progress) {
+                            is DownloadProgress.Healthy -> {
+                                val healthy = progress as DownloadProgress.Healthy
+                                val fraction = if (healthy.requiredResourceCount > 0L) {
+                                    (healthy.completedResourceCount.toFloat() / healthy.requiredResourceCount).coerceIn(0f, 1f)
+                                } else 0f
+                                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                                val progressLabel = when (healthy.status) {
+                                    DownloadStatus.Complete -> "Ready for offline use"
+                                    DownloadStatus.Paused -> "Paused · " + healthy.completedResourceCount + " resources saved"
+                                    DownloadStatus.Downloading -> "Downloading · " + healthy.completedResourceCount + " resources saved"
+                                    else -> "Checking map resources"
+                                }
+                                Text(progressLabel, color = AppMuted, fontSize = 10.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (healthy.status == DownloadStatus.Paused) {
+                                        TextButton(onClick = { offlineStorage.resume(pack) }) { Text("Resume") }
+                                    } else if (healthy.status == DownloadStatus.Downloading) {
+                                        TextButton(onClick = { offlineStorage.pause(pack) }) { Text("Pause") }
+                                    }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            runCatching { offlineStorage.delete(pack) }
+                                                .onFailure { errorMessage = it.message ?: "Could not delete this map." }
+                                        }
+                                    }) {
+                                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                            is DownloadProgress.Error -> {
+                                Text("Download failed: " + (progress as DownloadProgress.Error).message,
+                                    color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
+                                TextButton(onClick = { offlineStorage.resume(pack) }) { Text("Retry") }
+                            }
+                            DownloadProgress.NotReported -> Text("Waiting for download status…", color = AppMuted, fontSize = 10.sp)
+                            DownloadProgress.Deleted -> Unit
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun WalkRoutePreview(
     points: List<WalkRoutePoint>,
@@ -2367,6 +2535,7 @@ private fun HealthTab(
                     if (walkSnapshot.routePoints.isNotEmpty()) {
                         Text("GPS route trace · ${walkSnapshot.routePoints.size} points", color = AppMuted, fontSize = 10.sp)
                         WalkRouteMap(walkSnapshot.routePoints, accent)
+                        WalkOfflineMapCard(walkSnapshot.routePoints, accent)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
