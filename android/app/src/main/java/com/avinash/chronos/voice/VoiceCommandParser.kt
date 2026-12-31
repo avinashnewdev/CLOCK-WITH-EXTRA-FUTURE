@@ -48,8 +48,8 @@ object VoiceCommandParser {
     private val hourWords = setOf("hour", "hours", "hr", "hrs", "घंटा", "घंटे", "घंटों")
     private val minuteWords = setOf("minute", "minutes", "min", "mins", "मिनट")
     private val secondWords = setOf("second", "seconds", "sec", "secs", "सेकंड")
-    private val amWords = setOf("am", "subah", "सुबह")
-    private val pmWords = setOf("pm", "shaam", "sham", "raat", "शाम", "रात", "दोपहर")
+    private val amWords = setOf("am", "morning", "subah", "सुबह")
+    private val pmWords = setOf("pm", "evening", "night", "afternoon", "shaam", "sham", "raat", "शाम", "रात", "दोपहर")
 
     fun parse(raw: String): VoiceCommand? {
         val normalized = normalize(raw)
@@ -73,10 +73,11 @@ object VoiceCommandParser {
                 while (words.getOrNull(unitIndex) in setOf("and", "ka", "ke", "ki", "for", "of")) {
                     unitIndex++
                 }
-                val multiplier = when (words.getOrNull(unitIndex)) {
-                    in hourWords -> 3_600_000L
-                    in minuteWords -> 60_000L
-                    in secondWords -> 1_000L
+                val unitToken = words.getOrNull(unitIndex)
+                val multiplier = when {
+                    unitToken != null && unitToken in hourWords -> 3_600_000L
+                    unitToken != null && unitToken in minuteWords -> 60_000L
+                    unitToken != null && unitToken in secondWords -> 1_000L
                     else -> null
                 }
                 if (multiplier != null) {
