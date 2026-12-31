@@ -764,7 +764,7 @@ private fun ChronosApp(
                                 TimerCountdownNotifications.sync(context, LocalStore.timers(context))
                                 if (!AlarmScheduler.canSchedule(context)) {
                                     AlarmScheduler.requestPermission(context)
-                                    showLocalizedToast(context, "Allow Alarms & reminders to receive timer alerts", Toast.LENGTH_LONG)
+                                    showLocalizedToast(context, "Allow Alarms & reminders for exact timer alerts", Toast.LENGTH_LONG)
                                 }
                                 if (Build.VERSION.SDK_INT >= 33 &&
                                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

@@ -117,7 +117,7 @@ object AlarmScheduler {
         logicalTriggerAtMillis: Long = atMillis
     ): Boolean {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return false
-        if (!canSchedule(context)) return false
+        val exactAllowed = canSchedule(context)
         val fireIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = ACTION_FIRE
             putExtra(EXTRA_ID, id)
@@ -129,9 +129,20 @@ object AlarmScheduler {
         val showPending = PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return try {
-            manager.setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, showPending), firePending)
+            if (exactAllowed) {
+                manager.setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, showPending), firePending)
+            } else {
+                // Preserve wake-up delivery when the user declines exact-alarm access.
+                // Android may defer this fallback, so it is not suitable for precision timing.
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, firePending)
+            }
             true
-        } catch (_: SecurityException) { false }
+        } catch (_: SecurityException) {
+            runCatching {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, firePending)
+                true
+            }.getOrDefault(false)
+        }
     }
 
     fun cancel(context: Context, id: Long) {

@@ -47,6 +47,14 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun exactAlarmPermissionHintUsesHinglish() {
+        assertEquals(
+            "Exact timer alert ke liye Alarms & reminders allow karein",
+            localizeChronosText("Allow Alarms & reminders for exact timer alerts", "hi")
+        )
+    }
+
+    @Test
     fun timerAndOfflineMapLabelsUseHinglish() {
         assertEquals("Chalte hue timers aur unke controls", localizeChronosText("Ongoing countdown timers and their controls", "hi"))
         assertEquals("Timer chal raha hai", localizeChronosText("Timer running", "hi"))
