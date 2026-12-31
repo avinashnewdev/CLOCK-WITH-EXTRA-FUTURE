@@ -417,8 +417,9 @@ class CoreLogicTest {
         assertEquals(0.0, CoreLogic.estimateStepCalories(0.0, 3_600L, 3_600L), 0.001)
         assertEquals(0.0, CoreLogic.estimateStepCalories(60.0, -10L, -1L), 0.001)
         assertEquals(
-            CoreLogic.estimateStepCalories(60.0, 86_400L, 86_400L),
-            CoreLogic.estimateStepCalories(60.0, Long.MAX_VALUE, Long.MAX_VALUE)
+            798.0,
+            CoreLogic.estimateStepCalories(60.0, Long.MAX_VALUE, Long.MAX_VALUE),
+            0.001
         )
     }
 
