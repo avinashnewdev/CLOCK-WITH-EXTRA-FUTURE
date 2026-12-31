@@ -40,6 +40,14 @@ class CoreLogicTest {
     @Test fun strideDistanceUsesHeightBasedEstimate() {
         assertEquals(705.5, CoreLogic.estimatedDistanceMeters(1000, 170.0), 0.001)
     }
+    
+    @Test fun savedWalkAverageSpeedRequiresValidDistanceAndDuration() {
+        assertEquals(6.0, CoreLogic.averageWalkSpeedKmh(1_000.0, 10 * 60_000L)!!, 0.001)
+        assertEquals(null, CoreLogic.averageWalkSpeedKmh(0.0, 600_000L))
+        assertEquals(null, CoreLogic.averageWalkSpeedKmh(1_000.0, 0L))
+        assertEquals(null, CoreLogic.averageWalkSpeedKmh(Double.NaN, 600_000L))
+        assertEquals(null, CoreLogic.averageWalkSpeedKmh(1_000_000.0, 1L))
+    }
 
     @Test fun caloriesAreEstimatedFromMetWeightAndDuration() {
         assertEquals(68.25, CoreLogic.estimatedCalories(3.5, 65.0, 18.0), 0.001)
