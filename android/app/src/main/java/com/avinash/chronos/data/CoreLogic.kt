@@ -140,6 +140,22 @@ object CoreLogic {
         return if (distance in 0.5..80.0) distance else 0.0
     }
 
+    /** Normalize manually entered emergency numbers without changing the country-code prefix. */
+    fun normalizeDialNumber(raw: String): String {
+        val trimmed = raw.trim()
+        val digits = trimmed.filter { it in '0'..'9' }
+        return (if (trimmed.startsWith('+')) "+" else "") + digits
+    }
+
+    fun isValidDialNumber(raw: String): Boolean {
+        val trimmed = raw.trim()
+        val allowed = trimmed.all { it in '0'..'9' || it in "+ -()" }
+        val plusCount = trimmed.count { it == '+' }
+        val normalized = normalizeDialNumber(trimmed)
+        val digitCount = normalized.count { it in '0'..'9' }
+        return allowed && plusCount <= 1 && (plusCount == 0 || trimmed.startsWith('+')) && digitCount in 7..15
+    }
+
     /** One-time daily goal notification gate; never fires for invalid goals or duplicate notifications. */
     fun shouldNotifyStepGoal(todaySteps: Long, goal: Long, alreadyNotifiedToday: Boolean): Boolean =
         goal > 0L && todaySteps >= goal && !alreadyNotifiedToday

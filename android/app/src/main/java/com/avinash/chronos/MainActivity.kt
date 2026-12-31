@@ -282,6 +282,7 @@ private fun ChronosApp(
     var timeFormat by remember { mutableStateOf(LocalStore.getString(context, "clockFormat", "12")) }
     var showSeconds by remember { mutableStateOf(LocalStore.getBoolean(context, "clockSeconds", true)) }
     var emergencyMessage by remember { mutableStateOf(LocalStore.getString(context, "emergencyMessage", "")) }
+    var emergencyContact by remember { mutableStateOf(LocalStore.getString(context, "emergencyContact", "")) }
     var batterySaver by remember { mutableStateOf(LocalStore.getBoolean(context, "batterySaver", false)) }
     var privacyMotion by remember { mutableStateOf(LocalStore.getBoolean(context, "privacyMotion", true)) }
     var privacyGps by remember { mutableStateOf(LocalStore.getBoolean(context, "privacyGps", true)) }
@@ -1102,6 +1103,8 @@ private fun ChronosApp(
                             onShowSeconds = { showSeconds = it; LocalStore.putBoolean(context, "clockSeconds", it) },
                             emergencyMessage = emergencyMessage,
                             onEmergencyMessage = { emergencyMessage = it; LocalStore.putString(context, "emergencyMessage", it) },
+                            emergencyContact = emergencyContact,
+                            onEmergencyContact = { emergencyContact = it; LocalStore.putString(context, "emergencyContact", it) },
                             batterySaver = batterySaver,
                             onBatterySaver = { batterySaver = it; LocalStore.putBoolean(context, "batterySaver", it) },
                             privacyMotion = privacyMotion,
@@ -3711,6 +3714,7 @@ private fun SettingsTab(
     timeFormat: String, onTimeFormat: (String) -> Unit,
     showSeconds: Boolean, onShowSeconds: (Boolean) -> Unit,
     emergencyMessage: String, onEmergencyMessage: (String) -> Unit,
+    emergencyContact: String, onEmergencyContact: (String) -> Unit,
     batterySaver: Boolean, onBatterySaver: (Boolean) -> Unit,
     privacyMotion: Boolean, onPrivacyMotion: (Boolean) -> Unit,
     privacyGps: Boolean, onPrivacyGps: (Boolean) -> Unit,
@@ -3730,6 +3734,7 @@ private fun SettingsTab(
     var localGoal by remember(goal) { mutableStateOf(goal) }
     var localAccent by remember(accentHex) { mutableStateOf(accentHex) }
     var localEmergencyMessage by remember(emergencyMessage) { mutableStateOf(emergencyMessage) }
+    var localEmergencyContact by remember(emergencyContact) { mutableStateOf(emergencyContact) }
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         CardSurface {
@@ -3804,6 +3809,19 @@ private fun SettingsTab(
                 onClick = { onEmergencyMessage(localEmergencyMessage) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save emergency message") }
+            OutlinedTextField(
+                value = localEmergencyContact,
+                onValueChange = { value -> localEmergencyContact = value.filter { it in '0'..'9' || it in "+ -()" }.take(24) },
+                label = { Text("Emergency contact (phone number)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("Use 7–15 digits, with an optional country code.", color = AppMuted, fontSize = 10.sp)
+            OutlinedButton(
+                onClick = { onEmergencyContact(localEmergencyContact) },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Save emergency contact") }
         }
         CardSurface {
             Text("Privacy & battery", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)

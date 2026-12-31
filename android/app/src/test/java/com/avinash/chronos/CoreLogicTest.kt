@@ -237,6 +237,15 @@ class CoreLogicTest {
         assertEquals(null, CoreLogic.estimatedStepLengthCm(300.0))
     }
 
+    @Test fun emergencyContactNumbersAreNormalizedAndValidated() {
+        assertEquals("+919876543210", CoreLogic.normalizeDialNumber("+91 (98765) 43210"))
+        assertEquals("9876543210", CoreLogic.normalizeDialNumber("98765-43210"))
+        assertEquals(true, CoreLogic.isValidDialNumber("+91 (98765) 43210"))
+        assertEquals(false, CoreLogic.isValidDialNumber("12345"))
+        assertEquals(false, CoreLogic.isValidDialNumber(""))
+        assertEquals(false, CoreLogic.isValidDialNumber("123+4567890"))
+    }
+
     @Test fun stepCadenceMatchesHtmlWalkRunThreshold() {
         assertEquals("idle", CoreLogic.classifyStepCadence(0))
         assertEquals("walk", CoreLogic.classifyStepCadence(12))
