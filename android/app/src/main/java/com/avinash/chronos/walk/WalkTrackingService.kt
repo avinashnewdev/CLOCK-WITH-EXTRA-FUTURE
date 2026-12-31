@@ -19,8 +19,17 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.avinash.chronos.MainActivity
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.AccelerometerStepDetector
@@ -31,7 +40,13 @@ import com.avinash.chronos.data.WalkSessionSnapshot
 
 class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     private lateinit var locationManager: LocationManager
+    private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var sensorManager: SensorManager
+    private val fusedLocationCallback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) {
+            result.locations.sortedBy { it.elapsedRealtimeNanos }.forEach { onLocationChanged(it) }
+        }
+    }
     private var previousLocation: Location? = null
     private var currentDistance = 0.0
     private var currentSteps = 0L
@@ -46,6 +61,7 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     override fun onCreate() {
         super.onCreate()
         locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         createChannel()
     }
@@ -141,6 +157,32 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
             updateNotification("Location permission is missing")
             return
         }
+        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS) {
+            try {
+                val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2_000L)
+                    .setMinUpdateIntervalMillis(1_000L)
+                    .setMinUpdateDistanceMeters(2f)
+                    .setWaitForAccurateLocation(false)
+                    .build()
+                fusedLocationClient.requestLocationUpdates(request, fusedLocationCallback, Looper.getMainLooper())
+                    .addOnFailureListener {
+                        if (isSessionActivelyRecording()) requestPlatformLocation(fine)
+                    }
+                return
+            } catch (_: Exception) {
+                // Continue with LocationManager on devices without a working fused provider.
+            }
+        }
+        requestPlatformLocation(fine)
+    }
+
+    private fun isSessionActivelyRecording(): Boolean {
+        val snapshot = LocalStore.walkSnapshot(this)
+        return snapshot.active && !snapshot.paused
+    }
+
+    /** Legacy GPS/network provider fallback for devices without working Google Play services. */
+    private fun requestPlatformLocation(fine: Boolean) {
         try {
             val provider = if (fine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 LocationManager.GPS_PROVIDER
@@ -171,11 +213,16 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     private fun stopSensors() {
+        try { fusedLocationClient.removeLocationUpdates(fusedLocationCallback) } catch (_: Exception) { }
         try { locationManager.removeUpdates(this) } catch (_: Exception) { }
         try { sensorManager.unregisterListener(this) } catch (_: Exception) { }
     }
 
     override fun onLocationChanged(location: Location) {
+        val fixAgeNanos = android.os.SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
+        if (location.elapsedRealtimeNanos > 0L &&
+            (fixAgeNanos < 0L || fixAgeNanos > MAX_LOCATION_FIX_AGE_NANOS)
+        ) return
         if (location.accuracy <= 35f) {
             val previous = previousLocation
             if (previous == null) {
@@ -330,5 +377,6 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
         const val NOTIFICATION_ID = 7400
         private const val MAX_ROUTE_POINTS = 500
         private const val ROUTE_SAMPLE_INTERVAL_MS = 8_000L
+        private const val MAX_LOCATION_FIX_AGE_NANOS = 15_000_000_000L
     }
 }
