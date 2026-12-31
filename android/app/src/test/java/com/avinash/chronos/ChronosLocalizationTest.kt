@@ -72,6 +72,14 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun newHealthVoiceAndReminderLabelsUseHinglish() {
+        assertEquals("7 din ka forecast", localizeChronosText("7-day forecast", "hi"))
+        assertEquals("Aaj ke total steps · sirf dekhne ke liye", localizeChronosText("Today's aggregated steps · read-only", "hi"))
+        assertEquals("Reminder edit karein", localizeChronosText("Edit reminder", "hi"))
+        assertEquals("  Zaroori", localizeChronosText("  Important", "hi"))
+    }
+
+    @Test
     fun alarmAudibilityWarningUsesHinglish() {
         assertEquals(
             "Silent mode ya Do Not Disturb se alarm ki awaaz dab sakti hai. Volume aur DND settings check karein.",
