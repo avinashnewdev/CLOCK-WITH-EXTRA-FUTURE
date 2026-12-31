@@ -105,6 +105,7 @@ class StepTrackingService : Service(), SensorEventListener {
                 if (recognizedActivity in setOf("walk", "run") && LocalStore.getBoolean(this@StepTrackingService, "activity_recognition_available", false) && wallNow - recognizedAt >= ACTIVITY_STATE_REFRESH_MS) {
                     recognizedAt = wallNow
                     LocalStore.putLong(this@StepTrackingService, "activity_recognition_at_ms", recognizedAt)
+                    LocalStore.putLong(this@StepTrackingService, "lastStepAtMs", wallNow)
                 }
                 val activity = if (tracking && privacyOn) CoreLogic.resolveStepActivity(cadenceActivity, recognizedActivity, recognizedAt, wallNow) else "idle"
                 LocalStore.putString(this@StepTrackingService, "step_activity_state", activity)

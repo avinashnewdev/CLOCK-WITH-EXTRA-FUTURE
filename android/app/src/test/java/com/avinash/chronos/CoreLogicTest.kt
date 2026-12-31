@@ -29,6 +29,19 @@ class CoreLogicTest {
         assertEquals(68.25, CoreLogic.estimatedCalories(3.5, 65.0, 18.0), 0.001)
     }
     
+    @Test fun activityRecognitionEnterTransitionsCountAsMotionButExitDoesNot() {
+        assertEquals(true, CoreLogic.shouldRecordActivityMotion("walk", true))
+        assertEquals(true, CoreLogic.shouldRecordActivityMotion("run", true))
+        assertEquals(false, CoreLogic.shouldRecordActivityMotion("walk", false))
+        assertEquals(false, CoreLogic.shouldRecordActivityMotion("idle", true))
+    }
+
+    @Test fun elapsedActivityTransitionMapsBackToOriginalWallClockTime() {
+        assertEquals(9_999_000L, CoreLogic.wallClockMillisForElapsedEvent(10_000_000L, 8_000_000_000L, 7_999_000_000L))
+        assertEquals(null, CoreLogic.wallClockMillisForElapsedEvent(10_000_000L, 8_000_000_000L, 8_000_000_001L))
+        assertEquals(null, CoreLogic.wallClockMillisForElapsedEvent(10_000_000L, 8_000_000_000L, 0L))
+    }
+
     @Test fun realCadenceOverridesConflictingActivityRecognition() {
         assertEquals("walk", CoreLogic.resolveStepActivity("walk", "run", 100_000L, 110_000L))
         assertEquals("run", CoreLogic.resolveStepActivity("run", "walk", 100_000L, 110_000L))

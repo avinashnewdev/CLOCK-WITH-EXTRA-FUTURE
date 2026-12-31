@@ -147,6 +147,16 @@ object CoreLogic {
         return if (distance in 0.5..80.0) distance else 0.0
     }
 
+    /** Converts an Activity Recognition elapsed-realtime timestamp to wall time without treating delayed events as current. */
+    fun wallClockMillisForElapsedEvent(wallNowMs: Long, elapsedNowNanos: Long, eventElapsedNanos: Long): Long? {
+        if (wallNowMs <= 0L || elapsedNowNanos <= 0L || eventElapsedNanos <= 0L || eventElapsedNanos > elapsedNowNanos) return null
+        val ageMs = (elapsedNowNanos - eventElapsedNanos) / 1_000_000L
+        return (wallNowMs - ageMs).takeIf { it > 0L && it <= wallNowMs }
+    }
+
+    fun shouldRecordActivityMotion(activity: String, entering: Boolean): Boolean =
+        entering && (activity == "walk" || activity == "run")
+
     /** HTML prototype challenge thresholds: 15 shakes and 20 walking steps. */
     fun isAlarmChallengeComplete(challenge: String, completedCount: Int): Boolean = when (challenge) {
         "shake" -> completedCount >= 15
