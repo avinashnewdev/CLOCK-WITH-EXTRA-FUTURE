@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.avinash.chronos.calendar.EventScheduler
+import com.avinash.chronos.alarm.TimerCountdownNotifications
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.steps.StepTrackingService
@@ -24,6 +25,7 @@ class BootReceiver : BroadcastReceiver() {
         LocalStore.timers(context).filter { it.running && it.endAtMs > 0L }.forEach { timer ->
             AlarmScheduler.scheduleAt(context, timer.id, maxOf(timer.endAtMs, now + 1_000L), timer.label)
         }
+        TimerCountdownNotifications.sync(context, LocalStore.timers(context))
         LocalStore.events(context).forEach { event ->
             EventScheduler.schedule(context, event)
         }

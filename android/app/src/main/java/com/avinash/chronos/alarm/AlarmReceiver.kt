@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.avinash.chronos.alarm.TimerCountdownNotifications
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 
@@ -21,6 +22,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val nextTimer = CoreLogic.completeTimer(timer, System.currentTimeMillis())
                 val shouldRepeat = nextTimer.running
                 LocalStore.saveTimer(context, nextTimer)
+                TimerCountdownNotifications.sync(context, LocalStore.timers(context))
                 if (shouldRepeat) {
                     AlarmScheduler.scheduleAt(context, id, nextTimer.endAtMs, nextTimer.label)
                 }

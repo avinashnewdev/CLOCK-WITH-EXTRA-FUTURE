@@ -140,6 +140,7 @@ import androidx.health.connect.client.PermissionController
 import com.avinash.chronos.health.HealthConnectRepository
 import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
+import com.avinash.chronos.alarm.TimerCountdownNotifications
 import com.avinash.chronos.alarm.TimerAudioPreviewer
 import com.avinash.chronos.alarm.RingingActivity
 import com.avinash.chronos.calendar.EventScheduler
@@ -275,6 +276,7 @@ class MainActivity : ComponentActivity() {
         }
         LocalStore.archiveStepDayIfNeeded(this)
         LocalStore.events(this).forEach { EventScheduler.schedule(this, it) }
+        TimerCountdownNotifications.sync(this, LocalStore.timers(this))
         LocalStore.habits(this).forEach { HabitReminderScheduler.schedule(this, it) }
         LocalStore.reminders(this).filter { it.enabled }.forEach { ReminderScheduler.scheduleDaily(this, it) }
         val hydration = LocalStore.hydrationSettings(this)
@@ -743,15 +745,18 @@ private fun ChronosApp(
                             onAddTimer = { durationMs ->
                                 addTimer(context, durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
                                     timerVolume, timerSoundDuration, timerCustomAudioUri) { timers = it }
+                                TimerCountdownNotifications.sync(context, LocalStore.timers(context))
                             },
                             focusWorkMinutes = focusWorkMinutes,
                             onFocusWorkMinutes = { selected ->
                                 focusWorkMinutes = selected
                                 timers = timers.map { if (it.focusMode) it.copy(focusWorkMinutes = selected) else it }
                                 LocalStore.saveTimers(context, timers)
+                                TimerCountdownNotifications.sync(context, timers)
                             },
                             onStartFocus = {
                                 addFocusTimer(context, focusWorkMinutes, timers) { timers = it }
+                                TimerCountdownNotifications.sync(context, LocalStore.timers(context))
                             },
                             onStopFocus = {
                                 timers.filter { it.focusMode }.forEach { AlarmScheduler.cancel(context, it.id) }
@@ -759,28 +764,34 @@ private fun ChronosApp(
                                 context.getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
                                 timers = timers.filterNot { it.focusMode }
                                 LocalStore.saveTimers(context, timers)
+                                TimerCountdownNotifications.sync(context, timers)
                             },
                             onPauseTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
                                 val remaining = (item.endAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
                                 val updated = item.copy(running = false, remainingMs = remaining)
                                 timers = timers.map { if (it.id == item.id) updated else it }; LocalStore.saveTimers(context, timers)
+                                TimerCountdownNotifications.sync(context, timers)
                             }, onResumeTimer = { item ->
                                 val updated = item.copy(running = true, endAtMs = System.currentTimeMillis() + item.remainingMs)
                                 timers = timers.map { if (it.id == item.id) updated else it }; LocalStore.saveTimers(context, timers)
                                 AlarmScheduler.scheduleAt(context, updated.id, updated.endAtMs, updated.label)
+                                TimerCountdownNotifications.sync(context, timers)
                             }, onResetTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
                                 val updated = item.copy(running = false, endAtMs = 0L, remainingMs = item.durationMs)
                                 timers = timers.map { if (it.id == item.id) updated else it }; LocalStore.saveTimers(context, timers)
+                                TimerCountdownNotifications.sync(context, timers)
                             }, onExtendTimer = { item ->
                                 val updated = if (item.running) item.copy(endAtMs = item.endAtMs + 60_000L, remainingMs = item.remainingMs + 60_000L)
                                     else item.copy(remainingMs = item.remainingMs + 60_000L)
                                 timers = timers.map { if (it.id == item.id) updated else it }; LocalStore.saveTimers(context, timers)
                                 if (updated.running) AlarmScheduler.scheduleAt(context, updated.id, updated.endAtMs, updated.label)
+                                TimerCountdownNotifications.sync(context, timers)
                             }, onUpdateTimer = { updated ->
                                 timers = timers.map { if (it.id == updated.id) updated else it }
                                 LocalStore.saveTimers(context, timers)
+                                TimerCountdownNotifications.sync(context, timers)
                             }, onDeleteTimer = { item ->
                                 AlarmScheduler.cancel(context, item.id)
                                 if (item.focusMode) {
@@ -788,6 +799,7 @@ private fun ChronosApp(
                                     context.getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
                                 }
                                 timers = timers.filterNot { it.id == item.id }; LocalStore.saveTimers(context, timers)
+                                TimerCountdownNotifications.sync(context, timers)
                             }, onPreviewTimerTone = { tone, volume -> previewTimerTone(if (tone == "def") defaultTimerTone else tone, volume) },
                             stopwatchElapsed = stopwatchElapsed, stopwatchRunning = stopwatchRunning,
                             stopwatchLaps = laps, stopwatchSaved = stopwatchSaved,
