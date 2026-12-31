@@ -141,13 +141,13 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
                     secondary = "Stopwatch"
                 }
                 "steps" -> {
-                    val steps = LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)
+                    val steps = LocalStore.mergedStepTotalForDate(context, java.time.LocalDate.now(), LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L))
                     val goal = LocalStore.getString(context, "goal", "8000")
                     primary = steps.toString()
                     secondary = "Daily goal · $goal"
                 }
                 "fitness" -> {
-                    val steps = LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)
+                    val steps = LocalStore.mergedStepTotalForDate(context, java.time.LocalDate.now(), LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L))
                     val height = LocalStore.getString(context, "height", "170").toDoubleOrNull() ?: 170.0
                     val km = steps * height * 0.415 / 100000.0
                     primary = steps.toString()

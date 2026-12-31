@@ -321,7 +321,7 @@ private fun ChronosApp(
     var reminders by remember { mutableStateOf(LocalStore.reminders(context)) }
     var hydrationSettings by remember { mutableStateOf(LocalStore.hydrationSettings(context)) }
     var tracking by remember { mutableStateOf(LocalStore.getBoolean(context, "tracking", false)) }
-    var stepCount by remember { mutableLongStateOf(LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)) }
+    var stepCount by remember { mutableLongStateOf(LocalStore.mergedStepTotalForDate(context, LocalDate.now(), LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L))) }
     var stepHistory by remember { mutableStateOf(LocalStore.stepHistory(context)) }
     var walkingSeconds by remember { mutableLongStateOf(LocalStore.getLong(context, "step_walk_seconds", 0L)) }
     var runningSeconds by remember { mutableLongStateOf(LocalStore.getLong(context, "step_run_seconds", 0L)) }
@@ -464,7 +464,7 @@ private fun ChronosApp(
         while (true) {
             now = System.currentTimeMillis()
             LocalStore.archiveStepDayIfNeeded(context)
-            stepCount = LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)
+            stepCount = LocalStore.mergedStepTotalForDate(context, LocalDate.now(), LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L))
             stepHistory = LocalStore.stepHistory(context)
             walkingSeconds = LocalStore.getLong(context, "step_walk_seconds", 0L)
             runningSeconds = LocalStore.getLong(context, "step_run_seconds", 0L)
@@ -2335,6 +2335,20 @@ private fun HealthTab(
                     }
                     if (tracking) Text("Tracking service is active. Android may show an ongoing notification.", fontSize = 11.sp, color = accent)
                     else Text("Carry your phone with you. If this device has no step-counter sensor, tracking remains unavailable.", fontSize = 11.sp, color = AppMuted)
+                }
+                CardSurface {
+                    val wearLastSync = LocalStore.getLong(context, "wear_last_sync_at_ms", 0L)
+                    val wearPeerName = LocalStore.getString(context, "wear_peer_name", "")
+                    Text("Wear OS watch", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            wearLastSync > 0L -> "Watch data received · ${SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(wearLastSync))}"
+                            LocalStore.getBoolean(context, "wear_peer_connected", false) -> "${wearPeerName.ifBlank { "Watch" }} connected · waiting for step data"
+                            else -> "No watch step data synced yet."
+                        },
+                        color = AppMuted, fontSize = 11.sp
+                    )
+                    Text("Watch and phone steps are merged per minute using the higher source count, never added together.", color = AppMuted, fontSize = 10.sp)
                 }
                 CardSurface {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
