@@ -56,6 +56,9 @@ class ChronosNavigationSmokeTest {
     @Test
     fun primaryTabsAndNestedClockHealthScreensRemainReachable() {
         checkpoint("Smoke test started with manual Compose clock")
+        // Manual mode requires explicit frames for the initial composition before reading semantics.
+        advanceUiFrame()
+        advanceUiFrame()
         // The app may finish the splash before this test starts. If it is still visible, skip it.
         composeRule.waitUntil(timeoutMillis = 20_000L) {
             composeRule.onAllNodesWithContentDescription("Calendar").fetchSemanticsNodes().isNotEmpty() ||
