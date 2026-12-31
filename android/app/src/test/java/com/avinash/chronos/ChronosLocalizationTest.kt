@@ -72,6 +72,16 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun emptyStatesButtonsAndVoiceFeedbackUseHinglish() {
+        assertEquals("Abhi koi alarm nahi hai. Pehla alarm add karein.", localizeChronosText("No alarms yet. Add your first alarm.", "hi"))
+        assertEquals("Abhi koi timer active nahi hai.", localizeChronosText("No active timers.", "hi"))
+        assertEquals("World clock shuru karne ke liye ek city add karein.", localizeChronosText("Add a city to start your world clock.", "hi"))
+        assertEquals("Workout khatam karke save karein", localizeChronosText("Finish & save workout", "hi"))
+        assertEquals("Voice se timer shuru hua", localizeChronosText("Voice timer started", "hi"))
+        assertEquals("Speech recognition available nahi hai", localizeChronosText("Speech recognition is not available", "hi"))
+    }
+
+    @Test
     fun newHealthVoiceAndReminderLabelsUseHinglish() {
         assertEquals("7 din ka forecast", localizeChronosText("7-day forecast", "hi"))
         assertEquals("Aaj ke total steps · sirf dekhne ke liye", localizeChronosText("Today's aggregated steps · read-only", "hi"))
