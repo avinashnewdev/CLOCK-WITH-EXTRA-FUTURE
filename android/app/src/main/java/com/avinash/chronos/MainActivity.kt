@@ -4653,8 +4653,9 @@ private fun CardSurface(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun SegmentedTabs(items: List<String>, selected: String, accent: Color, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+    Row(Modifier.fillMaxWidth()
         .testTag("chronos-segmented-tabs")
+        .horizontalScroll(rememberScrollState())
         .padding(top = 4.dp, bottom = 8.dp)
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .06f), RoundedCornerShape(24.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)) {
