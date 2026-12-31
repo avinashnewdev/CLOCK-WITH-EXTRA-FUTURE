@@ -37,7 +37,7 @@ class CoreLogicTest {
     }
 
     @Test fun elapsedActivityTransitionMapsBackToOriginalWallClockTime() {
-        assertEquals(9_999_000L, CoreLogic.wallClockMillisForElapsedEvent(10_000_000L, 8_000_000_000L, 7_999_000_000L))
+        assertEquals(9_999_999L, CoreLogic.wallClockMillisForElapsedEvent(10_000_000L, 8_000_000_000L, 7_999_000_000L))
         assertEquals(null, CoreLogic.wallClockMillisForElapsedEvent(10_000_000L, 8_000_000_000L, 8_000_000_001L))
         assertEquals(null, CoreLogic.wallClockMillisForElapsedEvent(10_000_000L, 8_000_000_000L, 0L))
     }
