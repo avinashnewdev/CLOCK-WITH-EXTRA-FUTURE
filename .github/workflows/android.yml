@@ -100,13 +100,30 @@ jobs:
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 36
+          api-level: 32
           target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
+            set +e
             adb shell wm size 390x844
             adb shell wm density 160
-            gradle -p android :app:connectedDebugAndroidTest --stacktrace
+            gradle -p android :app:connectedDebugAndroidTest --info --stacktrace
+            test_status=$?
+            mkdir -p android/ci-diagnostics
+            adb logcat -d -v time > android/ci-diagnostics/emulator-logcat.txt 2>&1 || true
+            printf 'connectedDebugAndroidTest exit code: %s\n' "$test_status" > android/ci-diagnostics/test-exit-code.txt
+            exit "$test_status"
+      - name: Upload emulator smoke-test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-smoke-diagnostics
+          path: |
+            android/app/build/reports/androidTests/connected/debug/**
+            android/app/build/outputs/androidTest-results/connected/debug/**
+            android/ci-diagnostics/**
+          if-no-files-found: ignore
+          retention-days: 14
