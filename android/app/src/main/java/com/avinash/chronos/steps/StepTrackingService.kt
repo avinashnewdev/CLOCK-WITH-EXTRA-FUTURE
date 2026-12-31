@@ -63,6 +63,11 @@ class StepTrackingService : Service(), SensorEventListener {
         LocalStore.putLong(this, KEY_SERVICE_HEARTBEAT, lastServiceHeartbeatAtMs)
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         counter = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        LocalStore.archiveStepDayIfNeeded(this, LocalDate.now().toString())
+        LocalStore.preparePhoneStepMinuteBaseline(
+            this, LocalDate.now(), System.currentTimeMillis() / 60_000L,
+            LocalStore.getLong(this, KEY_DAILY, 0L)
+        )
         counter?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
 
         stepDetector = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
@@ -159,6 +164,9 @@ class StepTrackingService : Service(), SensorEventListener {
         val previousRaw = LocalStore.getLong(this, KEY_RAW, -1L)
         var daily = LocalStore.getLong(this, KEY_DAILY, 0L)
         val needsBaseline = LocalStore.getBoolean(this, "step_needs_baseline", false)
+        val deltaSteps = if (storedDate == today && !needsBaseline && previousRaw >= 0L && raw >= previousRaw) {
+            raw - previousRaw
+        } else 0L
 
         if (storedDate != today) {
             daily = 0L
@@ -175,7 +183,15 @@ class StepTrackingService : Service(), SensorEventListener {
         }
         LocalStore.putLong(this, KEY_DAILY, daily)
         LocalStore.putLong(this, KEY_RAW, raw)
-        checkStepGoalReached(daily)
+        if (deltaSteps > 0L) {
+            LocalStore.addPhoneStepMinute(
+                this,
+                System.currentTimeMillis() / 60_000L,
+                deltaSteps.coerceAtMost(4_000L).toInt()
+            )
+        }
+        val mergedTotal = LocalStore.mergedStepTotalForDate(this, LocalDate.now(), daily)
+        StepGoalNotifier.check(this, mergedTotal)
     }
 
     private fun recordStepEvent(countDailyWhenNoCounter: Boolean) {
@@ -185,42 +201,10 @@ class StepTrackingService : Service(), SensorEventListener {
             LocalStore.archiveStepDayIfNeeded(this, LocalDate.now().toString())
             val daily = LocalStore.getLong(this, KEY_DAILY, 0L) + 1L
             LocalStore.putLong(this, KEY_DAILY, daily)
+            LocalStore.addPhoneStepMinute(this, System.currentTimeMillis() / 60_000L, 1)
             LocalStore.putBoolean(this, "step_needs_baseline", false)
-            checkStepGoalReached(daily)
+            StepGoalNotifier.check(this, LocalStore.mergedStepTotalForDate(this, LocalDate.now(), daily))
         }
-    }
-
-    private fun checkStepGoalReached(todaySteps: Long) {
-        val goal = LocalStore.getString(this, "goal", "8000").toLongOrNull()?.coerceAtLeast(1L) ?: 8_000L
-        val today = LocalDate.now().toString()
-        val alreadyNotified = LocalStore.getString(this, "step_goal_notified_date", "") == today
-        if (!CoreLogic.shouldNotifyStepGoal(todaySteps, goal, alreadyNotified)) return
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
-                this, Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) return
-        val notifications = getSystemService(NotificationManager::class.java) ?: return
-        if (!notifications.areNotificationsEnabled()) return
-        if (Build.VERSION.SDK_INT >= 26) {
-            notifications.createNotificationChannel(
-                NotificationChannel(GOAL_CHANNEL, localizeChronosText(this, "Daily step goal"), NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = localizeChronosText(this@StepTrackingService, "A reminder when your daily step goal is reached.")
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0L, 250L, 120L, 250L)
-                    setBypassDnd(false)
-                }
-            )
-        }
-        val notification = NotificationCompat.Builder(this, GOAL_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_menu_myplaces)
-            .setContentTitle(localizeChronosText(this, "Step goal reached"))
-            .setContentText(localizeChronosText(this, "You completed your daily step goal."))
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .build()
-        notifications.notify(GOAL_NOTIFICATION_ID, notification)
-        LocalStore.putString(this, "step_goal_notified_date", today)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -296,8 +280,6 @@ class StepTrackingService : Service(), SensorEventListener {
         private const val ACTIVITY_RECOGNITION_REQUEST_CODE = 7303
         private const val ACTIVITY_STATE_REFRESH_MS = 60_000L
         private const val SERVICE_HEARTBEAT_INTERVAL_MS = 60_000L
-        private const val GOAL_CHANNEL = "chronos_step_goal"
-        private const val GOAL_NOTIFICATION_ID = 7202
         const val KEY_DATE = "step_date"
         const val KEY_RAW = "step_last_raw"
         const val KEY_DAILY = "step_daily_total"
