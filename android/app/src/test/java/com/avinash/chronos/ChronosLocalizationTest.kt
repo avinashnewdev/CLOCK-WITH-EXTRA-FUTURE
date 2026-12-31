@@ -56,6 +56,22 @@ class ChronosLocalizationTest {
 
 
     @Test
+    fun newStepAndInactivityLabelsUseHinglish() {
+        assertEquals("Roz ka step goal", localizeChronosText("Daily step goal", "hi"))
+        assertEquals("Aaj ka step goal poora hua", localizeChronosText("Step goal reached", "hi"))
+        assertEquals("Aapne aaj ka step goal poora kar liya.", localizeChronosText("You completed your daily step goal.", "hi"))
+        assertEquals("Movement ka reminder", localizeChronosText("Inactivity reminder", "hi"))
+        assertEquals("Sync ho raha hai…", localizeChronosText("Syncing…", "hi"))
+    }
+
+    @Test
+    fun calendarProviderLabelsUseHinglishAndPreserveDynamicCounts() {
+        assertEquals("Device sync karein", localizeChronosText("Sync device", "hi"))
+        assertEquals("Calendar permission nahi mili. Local events phir bhi kaam karenge.", localizeChronosText("Calendar permission was denied. Local events still work normally.", "hi"))
+        assertEquals("Device events sirf dekhne ke liye · 4 occurrence(s) for December 2026.", localizeChronosText("Read-only device events · 4 occurrence(s) for December 2026.", "hi"))
+    }
+
+    @Test
     fun alarmChallengeLabelsAndProgressUseHinglish() {
         assertEquals("Solve karein: 4 + 3 = ?", localizeChronosText("Solve: 4 + 3 = ?", "hi"))
         assertEquals("2 / 4 baar hilaayein", localizeChronosText("2 / 4 shakes", "hi"))

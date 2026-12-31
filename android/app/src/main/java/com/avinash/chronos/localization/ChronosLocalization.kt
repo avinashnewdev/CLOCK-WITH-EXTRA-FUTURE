@@ -90,7 +90,7 @@ private val chronosHinglish = mapOf(
     "Custom name" to "Custom naam",
     "Custom timer (1 second to 24 hours)" to "Custom timer (1 second se 24 ghante)",
     "DST is handled automatically using time zone rules." to "DST apne aap time zone rules se handle hota hai.",
-    "Daily step goal" to "Daily step goal",
+    "Daily step goal" to "Roz ka step goal",
     "Default (from settings)" to "Default (settings)",
     "Reset to default settings" to "Default settings reset",
     "Default widget style" to "Default widget style",
@@ -502,7 +502,23 @@ private val chronosHinglish = mapOf(
     "Activity recognition permission is required for the 20-step challenge." to "20-step challenge ke liye Activity recognition permission chahiye.",
     "Accelerometer sensor is not available on this device." to "Is device mein accelerometer sensor available nahi hai.",
     "Step detector sensor is not available on this device." to "Is device mein step detector sensor available nahi hai.",
-    "FITCLOCK bedtime and sleep schedule reminders" to "FITCLOCK ke bedtime aur sleep schedule reminders"
+    "FITCLOCK bedtime and sleep schedule reminders" to "FITCLOCK ke bedtime aur sleep schedule reminders",
+    "Inactivity reminder" to "Movement ka reminder",
+    "Remind me when no movement is detected during my waking hours." to "Jagne ke samay movement na ho to yaad dilayein.",
+    "Only runs while step tracking is on. Uses your saved sleep schedule and never bypasses Do Not Disturb." to "Sirf step tracking on hone par chalega. Saved sleep schedule follow karega aur DND bypass nahi karega.",
+    "Step goal reached" to "Aaj ka step goal poora hua",
+    "You completed your daily step goal." to "Aapne aaj ka step goal poora kar liya.",
+    "A reminder when your daily step goal is reached." to "Daily step goal poora hone par reminder.",
+    "Sync device" to "Device sync karein",
+    "Syncing…" to "Sync ho raha hai…",
+    "Device" to "Device",
+    "Device calendar is read-only. Sync a month to show its events here." to "Device calendar sirf dekhne ke liye hai. Events dikhane ke liye month sync karein.",
+    "Calendar permission was denied. Local events still work normally." to "Calendar permission nahi mili. Local events phir bhi kaam karenge.",
+    "Sync the selected month to refresh device events." to "Device events refresh karne ke liye selected month sync karein.",
+    "Could not read device calendar." to "Device calendar read nahi ho saka.",
+    "FITCLOCK events stay on-device. Device calendar entries are read-only imports and are never edited or deleted here." to "FITCLOCK events isi device par rehte hain. Device calendar entries sirf read-only hain; yahan edit ya delete nahi hongi.",
+    "Read-only event from the device calendar." to "Device calendar se read-only event.",
+    "Allow calendar access to sync device events." to "Device events sync karne ke liye calendar access dein."
 )
 
 /** Pure translation helper; unknown text and user-entered content remain unchanged. */
@@ -554,6 +570,8 @@ fun localizeChronosText(text: String, language: String): String {
             "Live preview · ${text.substringAfter("Live preview · ")}"
         text.startsWith("Tap action: ") ->
             "Tap action: ${text.substringAfter("Tap action: ")}"
+        text.startsWith("Read-only device events · ") ->
+            "Device events sirf dekhne ke liye · ${text.substringAfter("Read-only device events · ")}"
         else -> text
     }
 }

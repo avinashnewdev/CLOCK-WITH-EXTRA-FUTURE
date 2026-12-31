@@ -877,7 +877,12 @@ private fun ChronosApp(
                                 inactivityReminderMinutes = minutes.coerceIn(30, 180)
                                 LocalStore.putBoolean(context, "inactivityReminderEnabled", enabled)
                                 LocalStore.putInt(context, "inactivityReminderMinutes", inactivityReminderMinutes)
-                                if (enabled) LocalStore.putLong(context, "lastStepAtMs", System.currentTimeMillis())
+                                if (enabled) {
+                                    LocalStore.putLong(context, "lastStepAtMs", System.currentTimeMillis())
+                                    if (Build.VERSION.SDK_INT >= 33 &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                    ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
                             },
                             age = bodyAge,
                             weight = bodyWeight,
