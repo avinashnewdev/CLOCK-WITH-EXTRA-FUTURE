@@ -23,7 +23,27 @@ class HealthConnectRepositoryTest {
         assertEquals(now, end)
     }
 
-    @Test fun requestsOnlyReadStepsPermission() {
+    @Test fun declaresOnlyReadPermissionsForStepsAndVitals() {
         assertEquals(setOf("android.permission.health.READ_STEPS"), HealthConnectRepository.stepReadPermissions)
+        assertEquals(
+            setOf(
+                "android.permission.health.READ_STEPS",
+                "android.permission.health.READ_HEART_RATE",
+                "android.permission.health.READ_OXYGEN_SATURATION"
+            ),
+            HealthConnectRepository.readPermissions
+        )
+        assertEquals(emptySet<String>(), HealthConnectRepository.readPermissions.filter { it.startsWith("android.permission.health.WRITE_") }.toSet())
+    }
+
+    @Test fun todayVitalsKeepsMissingHealthRecordsNull() {
+        val empty = HealthConnectRepository.TodayVitals(
+            steps = null,
+            averageHeartRateBpm = null,
+            latestOxygenSaturationPercent = null
+        )
+        assertEquals(null, empty.steps)
+        assertEquals(null, empty.averageHeartRateBpm)
+        assertEquals(null, empty.latestOxygenSaturationPercent)
     }
 }
