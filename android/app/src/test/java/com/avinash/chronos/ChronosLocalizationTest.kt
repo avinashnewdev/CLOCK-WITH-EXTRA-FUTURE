@@ -151,4 +151,12 @@ class ChronosLocalizationTest {
         assertEquals("Is home screen ke liye saved widget design chunein.", localizeChronosText("Choose one of your saved widget designs for this home-screen instance.", "hi"))
         assertEquals("Widget add karein", localizeChronosText("Add widget", "hi"))
     }
+
+    @Test
+    fun voiceRecognitionPromptUsesHinglish() {
+        assertEquals(
+            "Try karein: paanch minute ka timer, ek ghanta tees minute ka timer, shaam saat tees par alarm, stopwatch shuru",
+            localizeChronosText("Try: timer five minutes, timer one hour thirty minutes, alarm at seven thirty pm, stopwatch start", "hi")
+        )
+    }
 }
