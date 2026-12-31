@@ -48,7 +48,7 @@ class AccelerometerStepDetector(
                 lastStepNanos = timestampNanos
                 return true
             }
-        } else if (aboveThreshold && magnitude < thresholdMetersPerSecondSquared * 0.4f) {
+        } else if (aboveThreshold && magnitude < thresholdMetersPerSecondSquared * 0.6f) {
             aboveThreshold = false
         }
         return false
