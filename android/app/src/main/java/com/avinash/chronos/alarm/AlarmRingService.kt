@@ -60,8 +60,10 @@ class AlarmRingService : Service() {
             val tone = intent?.getStringExtra("timer_tone")?.let { selected ->
                 if (selected == "def") LocalStore.getString(this, "defaultTimerTone", "chime") else selected
             } ?: "chime"
-            startGeneratedFeedback(
+            val customUri = intent?.getStringExtra("timer_custom_audio").orEmpty()
+            startAlarmFeedback(
                 tone = tone,
+                customUri = customUri,
                 volume = intent?.getIntExtra("timer_volume", 50) ?: 50,
                 fadeSeconds = 0,
                 vibrate = intent?.getBooleanExtra("timer_vibration", true) ?: true,
