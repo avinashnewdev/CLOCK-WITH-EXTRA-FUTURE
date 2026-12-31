@@ -572,7 +572,9 @@ private val chronosHinglish = mapOf(
     "Could not read device calendar." to "Device calendar read nahi ho saka.",
     "FITCLOCK events stay on-device. Device calendar entries are read-only imports and are never edited or deleted here." to "FITCLOCK events isi device par rehte hain. Device calendar entries sirf read-only hain; yahan edit ya delete nahi hongi.",
     "Read-only event from the device calendar." to "Device calendar se read-only event.",
-    "Allow calendar access to sync device events." to "Device events sync karne ke liye calendar access dein."
+    "Allow calendar access to sync device events." to "Device events sync karne ke liye calendar access dein.",
+    "Weather off in Privacy" to "Privacy settings mein weather band hai",
+    "Weather not loaded" to "Weather abhi load nahi hua"
 )
 
 /** Pure translation helper; unknown text and user-entered content remain unchanged. */
@@ -626,6 +628,12 @@ fun localizeChronosText(text: String, language: String): String {
             "Tap action: ${text.substringAfter("Tap action: ")}"
         text.startsWith("Read-only device events · ") ->
             "Device events sirf dekhne ke liye · ${text.substringAfter("Read-only device events · ")}"
+        text.startsWith("Steps · ") ->
+            "Kadam · ${text.substringAfter("Steps · ")}"
+        text.endsWith(" · cached") ->
+            "${text.removeSuffix(" · cached")} · cache se"
+        text.endsWith(" · estimated") ->
+            "${text.removeSuffix(" · estimated")} · andazatan"
         else -> text
     }
 }
