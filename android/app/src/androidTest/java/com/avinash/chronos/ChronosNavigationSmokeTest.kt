@@ -3,12 +3,13 @@ package com.avinash.chronos
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -47,12 +48,21 @@ class ChronosNavigationSmokeTest {
 
     private fun clickSegment(label: String) {
         checkpoint("Opening nested destination: $label")
-        // The prototype-compatible segmented row is horizontally scrollable; scroll its
-        // container to the tagged destination before querying/clicking the off-screen tab.
-        composeRule.onNodeWithTag("chronos-segmented-tabs")
-            .performScrollToNode(hasTestTag("chronos-segment-$label"))
+        // Use real horizontal swipe input so the test follows the same path as a user
+        // and does not depend on off-screen semantics nodes being materialized.
+        val container = composeRule.onNodeWithTag("chronos-segmented-tabs")
+        val target = composeRule.onNodeWithTag("chronos-segment-$label")
+        var visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
+        for (attempt in 0 until 5) {
+            if (visible) break
+            checkpoint("Swiping segmented tabs to reveal $label (attempt ${attempt + 1})")
+            container.performTouchInput { swipeLeft() }
+            advanceUiFrame()
+            visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
+        }
+        check(visible) { "Nested destination '$label' did not become visible after horizontal scrolling." }
         checkpoint("Nested destination is visible: $label")
-        composeRule.onNodeWithTag("chronos-segment-$label").performClick()
+        target.performClick()
         advanceUiFrame()
     }
 
