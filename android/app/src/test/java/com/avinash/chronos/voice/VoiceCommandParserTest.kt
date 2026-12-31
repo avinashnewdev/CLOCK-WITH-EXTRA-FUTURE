@@ -52,4 +52,23 @@ class VoiceCommandParserTest {
         assertNull(VoiceCommandParser.parse("open settings"))
         assertNull(VoiceCommandParser.parse(""))
     }
+
+    @Test fun parsesSpokenCompositeAndMixedUnitTimers() {
+        assertEquals(1_500_000L, (VoiceCommandParser.parse("timer twenty five minutes") as VoiceCommand.StartTimer).durationMs)
+        assertEquals(1_500_000L, (VoiceCommandParser.parse("pachis minute ka timer") as VoiceCommand.StartTimer).durationMs)
+        assertEquals(5_400_000L, (VoiceCommandParser.parse("timer 1 hour 30 minutes") as VoiceCommand.StartTimer).durationMs)
+        assertEquals(90_000L, (VoiceCommandParser.parse("timer 1 minute and 30 seconds") as VoiceCommand.StartTimer).durationMs)
+    }
+
+    @Test fun parsesSpokenAndPunctuatedAlarmTimes() {
+        assertEquals(VoiceCommand.SetAlarm(19, 30), VoiceCommandParser.parse("set alarm at seven thirty pm"))
+        assertEquals(VoiceCommand.SetAlarm(20, 15), VoiceCommandParser.parse("raat aath pandrah ka alarm"))
+        assertEquals(VoiceCommand.SetAlarm(19, 30), VoiceCommandParser.parse("alarm 7:30 p.m."))
+        assertEquals(VoiceCommand.SetAlarm(6, 0), VoiceCommandParser.parse("alarm at 6 in the morning"))
+    }
+
+    @Test fun rejectsOutOfRangeSpokenTimesAndZeroTimers() {
+        assertNull(VoiceCommandParser.parse("alarm 24"))
+        assertNull(VoiceCommandParser.parse("timer zero seconds"))
+    }
 }
