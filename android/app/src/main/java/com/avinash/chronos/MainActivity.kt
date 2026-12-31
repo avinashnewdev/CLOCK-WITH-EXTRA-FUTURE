@@ -140,6 +140,7 @@ import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
 import com.avinash.chronos.alarm.RingingActivity
 import com.avinash.chronos.calendar.EventScheduler
+import com.avinash.chronos.calendar.CalendarProviderRepository
 import com.avinash.chronos.data.AlarmHistoryItem
 import com.avinash.chronos.data.AlarmItem
 import com.avinash.chronos.data.CalendarEventItem
@@ -2780,8 +2781,47 @@ private fun CalendarTab(
     var selectedDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var view by remember { mutableStateOf("day") }
     var search by remember { mutableStateOf("") }
+    var deviceEvents by remember { mutableStateOf(emptyList<CalendarEventItem>()) }
+    var calendarSyncBusy by remember { mutableStateOf(false) }
+    var calendarSyncMessage by remember { mutableStateOf("Device calendar is read-only. Sync a month to show its events here.") }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val accent = MaterialTheme.colorScheme.primary
     val selected = runCatching { LocalDate.parse(selectedDate) }.getOrDefault(LocalDate.now())
+    fun syncDeviceMonth() {
+        val requestedMonth = month
+        scope.launch {
+            calendarSyncBusy = true
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    CalendarProviderRepository.queryEvents(
+                        context, requestedMonth.atDay(1), requestedMonth.plusMonths(1).atDay(1)
+                    )
+                }
+            }
+            result.onSuccess { loaded ->
+                deviceEvents = loaded
+                calendarSyncMessage = "Read-only device events · ${loaded.size} occurrence(s) for ${requestedMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy"))}."
+            }.onFailure { error ->
+                calendarSyncMessage = error.message ?: "Could not read device calendar."
+            }
+            calendarSyncBusy = false
+        }
+    }
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) syncDeviceMonth()
+        else calendarSyncMessage = "Calendar permission was denied. Local events still work normally."
+    }
+    fun requestDeviceCalendarSync() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) {
+            syncDeviceMonth()
+        } else {
+            calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+        }
+    }
+    val displayedEvents = events + deviceEvents
     val visibleDates = when (view) {
         "week" -> {
             val start = selected.minusDays((selected.dayOfWeek.value % 7).toLong())
@@ -2791,7 +2831,7 @@ private fun CalendarTab(
         else -> listOf(selected)
     }
     fun eventsOn(date: LocalDate): List<CalendarEventItem> =
-        events.filter { CoreLogic.eventOccursOn(it, date) }
+        displayedEvents.filter { CoreLogic.eventOccursOn(it, date) }
             .sortedWith(compareByDescending<CalendarEventItem> { it.allDay }.thenBy { it.startTime })
     val query = search.trim().lowercase(Locale.getDefault())
     val rangeEvents = visibleDates.flatMap { date -> eventsOn(date).filter { query.isBlank() || it.title.lowercase(Locale.getDefault()).contains(query) }.map { date to it } }
@@ -2808,8 +2848,8 @@ private fun CalendarTab(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                 Row {
-                    TextButton(onClick = { month = month.minusMonths(1); selectedDate = month.atDay(1).toString() }) { Text("‹", color = accent, fontSize = 22.sp) }
-                    TextButton(onClick = { month = month.plusMonths(1); selectedDate = month.atDay(1).toString() }) { Text("›", color = accent, fontSize = 22.sp) }
+                    TextButton(onClick = { month = month.minusMonths(1); selectedDate = month.atDay(1).toString(); deviceEvents = emptyList(); calendarSyncMessage = "Sync the selected month to refresh device events." }) { Text("‹", color = accent, fontSize = 22.sp) }
+                    TextButton(onClick = { month = month.plusMonths(1); selectedDate = month.atDay(1).toString(); deviceEvents = emptyList(); calendarSyncMessage = "Sync the selected month to refresh device events." }) { Text("›", color = accent, fontSize = 22.sp) }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
@@ -2867,13 +2907,19 @@ private fun CalendarTab(
                         color = AppMuted, fontSize = 11.sp
                     )
                 }
-                PrimaryButton("+ Add", accent, onClick = { onAdd(selectedDate) }, compact = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { requestDeviceCalendarSync() }, enabled = !calendarSyncBusy) {
+                        Text(if (calendarSyncBusy) "Syncing…" else "Sync device", color = accent, fontSize = 11.sp)
+                    }
+                    PrimaryButton("+ Add", accent, onClick = { onAdd(selectedDate) }, compact = true)
+                }
             }
+            Text(calendarSyncMessage, fontSize = 10.sp, color = AppMuted)
             if (rangeEvents.isEmpty()) EmptyHint(if (query.isBlank()) "No events in this range." else "No matching events.")
             rangeEvents.forEach { (date, event) ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(12.dp))
-                        .clickable { onEdit(event) }.padding(7.dp),
+                        .clickable(enabled = event.id >= 0L) { onEdit(event) }.padding(7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.size(9.dp).clip(CircleShape).background(
@@ -2891,7 +2937,8 @@ private fun CalendarTab(
                         )
                         if (view != "day") Text(date.toString(), color = AppMuted, fontSize = 10.sp)
                     }
-                    TextButton(onClick = { onDelete(event) }) { Text("Delete", color = accent) }
+                    if (event.id >= 0L) TextButton(onClick = { onDelete(event) }) { Text("Delete", color = accent) }
+                    else Text("Device", color = AppMuted, fontSize = 10.sp)
                 }
                 Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
             }
@@ -2902,7 +2949,7 @@ private fun CalendarTab(
             if (upcoming.isEmpty()) EmptyHint("No upcoming events.")
             upcoming.forEach { (date, event) ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { selectedDate = date.toString(); month = YearMonth.from(date); onEdit(event) }
+                    Modifier.fillMaxWidth().clickable { selectedDate = date.toString(); month = YearMonth.from(date); if (event.id >= 0L) onEdit(event) }
                         .padding(vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -2915,7 +2962,7 @@ private fun CalendarTab(
                 }
             }
         }
-        Text("Events and reminders are stored locally on this device. Calendar-provider sync is not enabled.", fontSize = 11.sp, color = AppMuted)
+        Text("FITCLOCK events stay on-device. Device calendar entries are read-only imports and are never edited or deleted here.", fontSize = 11.sp, color = AppMuted)
     }
 }
 
