@@ -71,4 +71,11 @@ class VoiceCommandParserTest {
         assertNull(VoiceCommandParser.parse("alarm 24"))
         assertNull(VoiceCommandParser.parse("timer zero seconds"))
     }
+    
+    @Test fun parsesExtendedSpokenNumberAndCompactTimerUnits() {
+        assertEquals(3_900_000L, (VoiceCommandParser.parse("timer sixty five minutes") as VoiceCommand.StartTimer).durationMs)
+        assertEquals(90_000L, (VoiceCommandParser.parse("timer ninety seconds") as VoiceCommand.StartTimer).durationMs)
+        assertEquals(5_400_000L, (VoiceCommandParser.parse("timer 1h 30m") as VoiceCommand.StartTimer).durationMs)
+        assertEquals(90_000L, (VoiceCommandParser.parse("nabbe second ka timer") as VoiceCommand.StartTimer).durationMs)
+    }
 }
