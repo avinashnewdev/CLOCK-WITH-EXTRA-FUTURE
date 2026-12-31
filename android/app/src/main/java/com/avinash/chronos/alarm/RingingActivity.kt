@@ -16,7 +16,6 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,11 +66,6 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
     private val walkFallbackDetector = AccelerometerStepDetector()
     private lateinit var sensorManager: SensorManager
 
-    private val activityPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) registerChallengeSensor()
-        else sensorMessage = "Activity recognition permission is required for the 20-step challenge."
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         alarmId = intent.getLongExtra(AlarmScheduler.EXTRA_ID, 0L)
@@ -89,7 +83,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         if (challenge == "walk" && Build.VERSION.SDK_INT >= 29 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
         ) {
-            activityPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+            requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), REQUEST_ACTIVITY_RECOGNITION)
         }
         setContent {
             ChronosLanguageProvider(language = LocalStore.getString(this, "language", "hi")) {
@@ -136,6 +130,19 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
                 onSnooze = ::snooze
                 )
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_ACTIVITY_RECOGNITION) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) registerChallengeSensor()
+            else sensorMessage = "Activity recognition permission is required for the 20-step challenge."
         }
     }
 
@@ -253,6 +260,10 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         getSystemService(android.app.NotificationManager::class.java)?.cancel(AlarmRingService.NOTIFICATION_ID)
         AlarmScheduler.snooze(this, alarmId, snoozeMinutes)
         finish()
+    }
+
+    companion object {
+        private const val REQUEST_ACTIVITY_RECOGNITION = 8401
     }
 }
 

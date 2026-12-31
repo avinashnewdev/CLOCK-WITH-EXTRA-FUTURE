@@ -93,7 +93,7 @@ class StepTrackingService : Service(), SensorEventListener {
                     lastServiceHeartbeatAtMs = wallNow
                     LocalStore.putLong(this@StepTrackingService, KEY_SERVICE_HEARTBEAT, wallNow)
                 }
-                while (recentStepEvents.isNotEmpty() && now - recentStepEvents.peekFirst() > 10_000L) {
+                while (recentStepEvents.peekFirst()?.let { now - it > 10_000L } == true) {
                     recentStepEvents.removeFirst()
                 }
                 val recentCount = recentStepEvents.count { now - it <= 5_000L }
