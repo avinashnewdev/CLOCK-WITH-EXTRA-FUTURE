@@ -80,6 +80,13 @@ object CoreLogic {
 
     fun estimatedDistanceMeters(steps: Int, heightCm: Double): Double =
         steps.coerceAtLeast(0) * heightCm.coerceIn(80.0, 250.0) * 0.415 / 100.0
+    
+    /** Average walking-session speed in km/h; invalid or unfinished sessions have no speed. */
+    fun averageWalkSpeedKmh(distanceMeters: Double, elapsedMs: Long): Double? {
+        if (!distanceMeters.isFinite() || distanceMeters <= 0.0 || elapsedMs <= 0L) return null
+        val speed = distanceMeters / 1_000.0 / (elapsedMs / 3_600_000.0)
+        return speed.takeIf { it.isFinite() && it in 0.05..60.0 }
+    }
 
     fun estimatedCalories(met: Double, weightKg: Double, durationMinutes: Double): Double =
         met.coerceAtLeast(0.0) * weightKg.coerceIn(20.0, 300.0) * (durationMinutes.coerceAtLeast(0.0) / 60.0)
