@@ -49,7 +49,22 @@ jobs:
           :wear:lintRelease
           :wear:assembleDebug
           :wear:assembleRelease
+          --continue
           --stacktrace
+      - name: Upload Android Lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-reports
+          path: |
+            android/app/build/reports/lint-results-release.html
+            android/app/build/reports/lint-results-release.sarif
+            android/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+            android/wear/build/reports/lint-results-release.html
+            android/wear/build/reports/lint-results-release.sarif
+            android/wear/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
