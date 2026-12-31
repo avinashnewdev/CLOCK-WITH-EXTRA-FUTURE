@@ -183,22 +183,46 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
 
     /** Legacy GPS/network provider fallback for devices without working Google Play services. */
     private fun requestPlatformLocation(fine: Boolean) {
-        val fineGranted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarseGranted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!fineGranted && !coarseGranted) {
-            updateNotification("Location permission is missing")
-            return
-        }
-
         try {
-            val useGps = fine && fineGranted &&
+            val fineGranted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val coarseGranted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (fine && fineGranted &&
                 locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-            val provider = if (useGps) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
-            locationManager.requestLocationUpdates(provider, 2_000L, 2f, this)
+            ) {
+                if (ContextCompat.checkSelfPermission(
+                        this, Manifest.permission.ACCESS_FINE_LOCATION
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    updateNotification("Fine location permission is missing")
+                    return
+                }
+                locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER, 2_000L, 2f, this
+                )
+            } else {
+                if (!coarseGranted && !fineGranted) {
+                    updateNotification("Location permission is missing")
+                    return
+                }
+                if (ContextCompat.checkSelfPermission(
+                        this, Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) != PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(
+                        this, Manifest.permission.ACCESS_FINE_LOCATION
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    updateNotification("Location permission was revoked")
+                    return
+                }
+                locationManager.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER, 2_000L, 2f, this
+                )
+            }
         } catch (_: SecurityException) {
             updateNotification("Location permission was revoked")
         } catch (_: IllegalArgumentException) {
