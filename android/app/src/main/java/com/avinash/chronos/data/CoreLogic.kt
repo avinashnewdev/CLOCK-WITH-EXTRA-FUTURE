@@ -197,7 +197,7 @@ object CoreLogic {
         val coordinates = valid.joinToString(",") { point ->
             "[${point.longitude},${point.latitude}]"
         }
-        return """{\"type\":\"Feature\",\"properties\":{\"kind\":\"fitclock-walk-route\"},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[$coordinates]}}"""
+        return """{"type":"Feature","properties":{"kind":"fitclock-walk-route"},"geometry":{"type":"LineString","coordinates":[$coordinates]}}"""
     }
 
     /** One-time daily goal notification gate; never fires for invalid goals or duplicate notifications. */
