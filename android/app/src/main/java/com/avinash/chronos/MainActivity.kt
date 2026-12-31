@@ -3986,6 +3986,7 @@ private fun SettingsTab(
         CardSurface {
             Text("Data and privacy", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Text("App records are stored locally. Backup export is manual. Weather is fetched from Open-Meteo when requested.", fontSize = 12.sp, color = AppMuted)
+            Text("Backup is an unencrypted JSON file and may include personal settings, profile and health/activity history. Keep it private.", fontSize = 11.sp, color = AppMuted)
             PrimaryButton("Export backup (JSON)", accent, onClick = onExport)
             OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text("Restore backup (JSON)") }
             OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text("Clear app data", color = accent) }
