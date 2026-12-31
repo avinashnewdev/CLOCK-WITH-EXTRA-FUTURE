@@ -52,11 +52,11 @@ class WearMainActivity : Activity() {
             setPadding(0, 8, 0, 8)
         }
         val start = Button(this).apply {
-            text = "Start tracking"
+            text = WearStrings.localize(this@WearMainActivity, "Start tracking")
             setOnClickListener { requestTracking() }
         }
         val stop = Button(this).apply {
-            text = "Stop tracking"
+            text = WearStrings.localize(this@WearMainActivity, "Stop tracking")
             setOnClickListener {
                 stopService(Intent(this@WearMainActivity, WearStepTrackingService::class.java)
                     .setAction(WearStepTrackingService.ACTION_STOP))
@@ -114,7 +114,7 @@ class WearMainActivity : Activity() {
             if (activityGranted && notificationsGranted) {
                 startTrackingService()
             } else {
-                statusView.text = "Allow Activity recognition and notifications to track."
+                statusView.text = WearStrings.localize(this@WearMainActivity, "Allow Activity recognition and notifications to track.")
             }
         }
     }
@@ -135,14 +135,14 @@ class WearMainActivity : Activity() {
         val lastSync = prefs.getLong("last_successful_sync_ms", 0L)
         stepsView.text = steps.toString()
         statusView.text = when {
-            !active && sensor == "missing" -> "No step sensor on this watch."
-            active -> "Step tracking active · ${if (sensor == "detector") "detector" else "counter"}"
-            else -> "Step tracking is off."
+            !active && sensor == "missing" -> WearStrings.localize(this, "No step sensor on this watch.")
+            active -> "${WearStrings.localize(this, "Step tracking active")} · ${if (sensor == "detector") "detector" else "counter"}"
+            else -> WearStrings.localize(this, "Step tracking is off.")
         }
         syncView.text = if (lastSync > 0L) {
-            "Last phone sync: " + java.text.DateFormat.getTimeInstance().format(java.util.Date(lastSync))
+            WearStrings.localize(this, "Last phone sync:") + " " + java.text.DateFormat.getTimeInstance().format(java.util.Date(lastSync))
         } else {
-            "Phone sync will appear when connected."
+            WearStrings.localize(this, "Phone sync will appear when connected.")
         }
     }
 
