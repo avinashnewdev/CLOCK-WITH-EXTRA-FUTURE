@@ -159,4 +159,9 @@ class ChronosLocalizationTest {
             localizeChronosText("Try: timer five minutes, timer one hour thirty minutes, alarm at seven thirty pm, stopwatch start", "hi")
         )
     }
+
+    @Test
+    fun savedWalkAverageSpeedLabelUsesHinglish() {
+        assertEquals("1.2 km · 1200 kadam · 80 kcal · 10:00 · ausat 6.0 km/h", localizeChronosText("1.2 km · 1200 steps · 80 kcal · 10:00 · avg 6.0 km/h", "hi"))
+    }
 }
