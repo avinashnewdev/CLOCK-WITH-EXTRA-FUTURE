@@ -3928,7 +3928,7 @@ private fun WidgetsTab(
                 "Georgia" -> FontFamily.Serif
                 "monospace" -> FontFamily.Monospace
                 "system-ui" -> FontFamily.Default
-                else -> FontFamily.SansSerif
+                else -> ChronosManropeFontFamily
             }
             val showAnalog = item.type == "analog" ||
                 (item.design == "analog" && item.type in listOf("digital", "clockdate", "clockwx"))
