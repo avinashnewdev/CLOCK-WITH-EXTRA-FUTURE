@@ -72,6 +72,14 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun alarmAudibilityWarningUsesHinglish() {
+        assertEquals(
+            "Silent mode ya Do Not Disturb se alarm ki awaaz dab sakti hai. Volume aur DND settings check karein.",
+            localizeChronosText("Silent mode or Do Not Disturb may mute the alarm. Check volume and DND settings.", "hi")
+        )
+    }
+
+    @Test
     fun emergencyCallConfirmationLabelsUseHinglish() {
         assertEquals("Emergency contact save karein", localizeChronosText("Save emergency contact", "hi"))
         assertEquals("Emergency contact ko call karein?", localizeChronosText("Call emergency contact?", "hi"))

@@ -511,6 +511,7 @@ private val chronosHinglish = mapOf(
     "This opens the dialer. The call will not start until you press Call." to "Dialer khulega. Call tabhi lagega jab aap Call dabayenge.",
     "Open dialer" to "Dialer kholein",
     "Could not open the phone dialer." to "Phone dialer nahi khul saka.",
+    "Silent mode or Do Not Disturb may mute the alarm. Check volume and DND settings." to "Silent mode ya Do Not Disturb se alarm ki awaaz dab sakti hai. Volume aur DND settings check karein.",
     "Inactivity reminder" to "Movement ka reminder",
     "Remind me when no movement is detected during my waking hours." to "Jagne ke samay movement na ho to yaad dilayein.",
     "Only runs while step tracking is on. Uses your saved sleep schedule and never bypasses Do Not Disturb." to "Sirf step tracking on hone par chalega. Saved sleep schedule follow karega aur DND bypass nahi karega.",

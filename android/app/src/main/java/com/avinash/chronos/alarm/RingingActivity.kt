@@ -1,6 +1,8 @@
 package com.avinash.chronos.alarm
 
 import android.Manifest
+import android.app.NotificationManager
+import android.media.AudioManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -72,6 +74,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
         val emergencyMessage = intent.getStringExtra("emergency_message").orEmpty()
         val emergencyContact = intent.getStringExtra("emergency_contact").orEmpty()
         val isTimer = intent.getBooleanExtra("timer", false)
+        val audibilityWarning = if (isTimer) "" else currentAlarmAudibilityWarning()
         challenge = if (isTimer) "none" else intent.getStringExtra("challenge") ?: "none"
         val a = (alarmId % 9L).toInt() + 2
         val b = ((alarmId / 9L) % 8L).toInt() + 1
@@ -89,6 +92,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
                 RingingScreen(
                 label = label,
                 emergencyMessage = emergencyMessage,
+                audibilityWarning = audibilityWarning,
                 emergencyContact = emergencyContact,
                 onCallEmergency = { number ->
                     runCatching {
@@ -132,6 +136,20 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
     override fun onPause() {
         if (::sensorManager.isInitialized) sensorManager.unregisterListener(this)
         super.onPause()
+    }
+
+    private fun currentAlarmAudibilityWarning(): String {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val ringerMayMute = audioManager?.ringerMode?.let { it != AudioManager.RINGER_MODE_NORMAL } ?: false
+        val interruptionFilter = runCatching {
+            getSystemService(NotificationManager::class.java)?.currentInterruptionFilter
+                ?: NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        }.getOrDefault(NotificationManager.INTERRUPTION_FILTER_UNKNOWN)
+        val dndMayMute = interruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE ||
+            interruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        return if (ringerMayMute || dndMayMute) {
+            "Silent mode or Do Not Disturb may mute the alarm. Check volume and DND settings."
+        } else ""
     }
 
     private fun registerChallengeSensor() {
@@ -199,6 +217,7 @@ class RingingActivity : ComponentActivity(), SensorEventListener {
 private fun RingingScreen(
     label: String,
     emergencyMessage: String,
+    audibilityWarning: String,
     emergencyContact: String,
     onCallEmergency: (String) -> Unit,
     showSnooze: Boolean,
@@ -222,6 +241,10 @@ private fun RingingScreen(
         Text("FITCLOCK", color = Color(0xFFF2601F), fontSize = 14.sp)
         Spacer(Modifier.height(26.dp))
         Text(label, color = Color.White, fontSize = 26.sp)
+        if (audibilityWarning.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(audibilityWarning, color = Color(0xFFFFB38A), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
         if (emergencyMessage.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(emergencyMessage, color = Color(0xFFFFB38A), fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
