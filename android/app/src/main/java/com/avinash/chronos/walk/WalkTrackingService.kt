@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.avinash.chronos.MainActivity
 import com.avinash.chronos.data.CoreLogic
+import com.avinash.chronos.data.AccelerometerStepDetector
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.WalkHistoryItem
 import com.avinash.chronos.data.WalkRoutePoint
@@ -38,6 +39,8 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     private var accumulatedElapsed = 0L
     private var startedAtMs = 0L
     private val routePoints = mutableListOf<WalkRoutePoint>()
+    private val accelerometerStepDetector = AccelerometerStepDetector()
+    private var accelerometerFallbackActive = false
     private var lastRoutePointElapsedMs = 0L
 
     override fun onCreate() {
@@ -76,6 +79,8 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
         currentSteps = 0L
         previousLocation = null
         routePoints.clear()
+        accelerometerStepDetector.reset()
+        accelerometerFallbackActive = false
         lastRoutePointElapsedMs = 0L
         LocalStore.saveWalkRoute(this, emptyList())
         LocalStore.saveWalkSnapshot(
@@ -152,7 +157,17 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) != PackageManager.PERMISSION_GRANTED
         ) return
         val detector = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
-        detector?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        val detectorRegistered = detector?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        } == true
+        if (!detectorRegistered) {
+            val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            accelerometerFallbackActive = accelerometer?.let {
+                sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            } == true
+        } else {
+            accelerometerFallbackActive = false
+        }
     }
 
     private fun stopSensors() {
@@ -209,7 +224,14 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (event.sensor.type == Sensor.TYPE_STEP_DETECTOR && event.values.isNotEmpty() && event.values[0] > 0f) {
+        if (!LocalStore.getBoolean(this, "privacyMotion", true)) return
+        val detected = when (event.sensor.type) {
+            Sensor.TYPE_STEP_DETECTOR -> event.values.isNotEmpty() && event.values[0] > 0f
+            Sensor.TYPE_ACCELEROMETER -> accelerometerFallbackActive && event.values.size >= 3 &&
+                accelerometerStepDetector.onSample(event.values[0], event.values[1], event.values[2], event.timestamp)
+            else -> false
+        }
+        if (detected) {
             currentSteps += 1L
             persistSnapshot()
         }
@@ -293,6 +315,7 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
 
     override fun onDestroy() {
         stopSensors()
+        accelerometerStepDetector.reset()
         super.onDestroy()
     }
 
