@@ -424,15 +424,16 @@ private fun ChronosApp(
             when (HealthConnectRepository.sdkStatus(context)) {
                 HealthConnectClient.SDK_AVAILABLE -> {
                     val permissionCheck = runCatching {
-                        HealthConnectRepository.hasAnyReadPermission(context)
+                        HealthConnectRepository.grantedReadPermissions(context)
                     }
-                    permissionCheck.onSuccess { hasPermission ->
-                        if (hasPermission) {
+                    permissionCheck.onSuccess { grantedPermissions ->
+                        val missingPermissions = HealthConnectRepository.readPermissions - grantedPermissions
+                        if (missingPermissions.isEmpty()) {
                             loadHealthConnectVitals()
                         } else {
                             healthConnectBusy = true
                             healthConnectStatus = "Choose which Health Connect records FITCLOCK may read."
-                            healthConnectPermissionLauncher.launch(HealthConnectRepository.readPermissions)
+                            healthConnectPermissionLauncher.launch(missingPermissions)
                         }
                     }.onFailure { error ->
                         healthConnectStatus = error.message ?: "Unable to check Health Connect permission."
