@@ -90,8 +90,7 @@ object HealthConnectRepository {
 
         val latestOxygenSaturation = if (OXYGEN_SATURATION_READ_PERMISSION in granted) {
             val response = client.readRecords(
-                ReadRecordsRequest(
-                    recordType = OxygenSaturationRecord::class,
+                ReadRecordsRequest<OxygenSaturationRecord>(
                     timeRangeFilter = range,
                     ascendingOrder = false,
                     pageSize = 1
