@@ -176,6 +176,9 @@ class ChronosLocalizationTest {
 
     @Test
     fun healthConnectVitalsLabelsUseHinglish() {
+        assertEquals("Aaj ke steps, heart rate aur SpO₂ · sirf read", localizeChronosText("Today's steps, heart rate and SpO₂ · read-only", "hi"))
+        assertEquals("Ausat heart rate", localizeChronosText("Average heart rate", "hi"))
+        assertEquals("Aakhri oxygen saturation", localizeChronosText("Latest oxygen saturation", "hi"))
         assertEquals("Aaj ka steps record nahi hai", localizeChronosText("No steps record today", "hi"))
         assertEquals("Aaj heart-rate record nahi hai", localizeChronosText("No heart-rate record today", "hi"))
         assertEquals("Aaj SpO₂ record nahi hai", localizeChronosText("No SpO₂ record today", "hi"))
