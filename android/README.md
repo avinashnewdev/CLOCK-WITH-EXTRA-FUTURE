@@ -30,7 +30,7 @@ GitHub Actions runs the same test, lint and build checks and uploads debug APKs 
 
 ## Implemented native areas
 
-The current native branch contains the 14 prototype screens and six main navigation areas, with expanded code paths for clock/analog faces, alarms and dismissal challenges, timers/Pomodoro, stopwatch history, IANA world clocks, weather cache/forecast, voice command parsing, steps and GPS route history, offline MapLibre route packs, fitness/calorie summaries, breathing, sleep schedules/logs, reminders, calendar/provider sync, habits, configurable launcher widgets, settings and JSON backup/restore. A Wear OS companion and read-only Health Connect integration are also present.
+The current native branch contains the 14 prototype screens and six main navigation areas, with expanded code paths for clock/analog faces, alarms and dismissal challenges, timers/Pomodoro, stopwatch history, IANA world clocks, weather cache/forecast, voice command parsing, steps and GPS route history, offline MapLibre route packs, fitness/calorie summaries, breathing, sleep schedules/logs, reminders, calendar/provider sync, habits, configurable launcher widgets, settings and JSON backup/restore. A Wear OS companion and read-only Health Connect integration are also present. The official Manrope variable font and its SIL Open Font License are bundled so the app's default text and clock typography do not depend on network access.
 
 See [FEATURE_STATUS.md](FEATURE_STATUS.md) for the per-area implementation notes and the remaining acceptance work. Treat `Implemented foundation` as a code-path status, not proof that a device test passed.
 
