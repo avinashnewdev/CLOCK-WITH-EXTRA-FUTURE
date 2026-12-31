@@ -644,7 +644,9 @@ fun localizeChronosText(text: String, language: String): String {
         text.startsWith("Time · ") ->
             "Samay · ${text.substringAfter("Time · ")}"
         text.contains(" · avg ") ->
-            text.replace(" · avg ", " · ausat ")
+            text.replace(" steps · ", " kadam · ").replace(" · avg ", " · ausat ")
+        text.contains(" steps · ") ->
+            text.replace(" steps · ", " kadam · ")
         text.startsWith("Goal ") ->
             "Lakshya ${text.substringAfter("Goal ")}"
         text.startsWith("Target: ") ->
