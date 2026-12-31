@@ -74,6 +74,10 @@ object CoreLogic {
     fun mergeMinuteSteps(phone: Map<String, Int>, watch: Map<String, Int>): Int =
         (phone.keys + watch.keys).sumOf { minute -> maxOf(phone[minute] ?: 0, watch[minute] ?: 0) }
 
+    fun isValidWearStepMinute(minuteEpoch: Long, steps: Int, nowMinuteEpoch: Long): Boolean =
+        minuteEpoch > 0L && nowMinuteEpoch > 0L &&
+            minuteEpoch in (nowMinuteEpoch - 35L * 24L * 60L)..(nowMinuteEpoch + 2L) && steps in 1..4_000
+
     fun estimatedDistanceMeters(steps: Int, heightCm: Double): Double =
         steps.coerceAtLeast(0) * heightCm.coerceIn(80.0, 250.0) * 0.415 / 100.0
 

@@ -507,7 +507,112 @@ object LocalStore {
     fun saveStepHistory(context: Context, records: List<StepDayRecord>) =
         encode(context, "stepHistory", records.distinctBy { it.date }.sortedByDescending { it.date }.take(365).map { record ->
             JSONObject().put("date", record.date).put("steps", record.steps)
+                .put("walkingSeconds", record.walkingSeconds)
+                .put("runningSeconds", record.runningSeconds)
         })
+
+    private fun readStepMinuteBuckets(context: Context, key: String): MutableMap<Long, Int> = runCatching {
+        val array = JSONArray(getString(context, key, "[]"))
+        val values = mutableMapOf<Long, Int>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            val minute = item.optLong("minute", -1L)
+            val steps = item.optInt("steps", -1)
+            if (minute > 0L && steps in 1..4_000) values[minute] = maxOf(values[minute] ?: 0, steps)
+        }
+        values
+    }.getOrDefault(mutableMapOf())
+
+    private fun writeStepMinuteBuckets(context: Context, key: String, values: Map<Long, Int>) {
+        val nowMinute = System.currentTimeMillis() / 60_000L
+        val cutoff = nowMinute - 35L * 24L * 60L
+        val array = JSONArray()
+        values.filter { (minute, steps) -> minute in cutoff..(nowMinute + 2L) && steps in 1..4_000 }
+            .toSortedMap().forEach { (minute, steps) ->
+                array.put(JSONObject().put("minute", minute).put("steps", steps))
+            }
+        putString(context, key, array.toString())
+    }
+
+    fun addPhoneStepMinute(context: Context, minuteEpoch: Long, stepDelta: Int) {
+        if (minuteEpoch <= 0L || stepDelta <= 0) return
+        val key = "phoneStepMinuteBucketsV1"
+        val values = readStepMinuteBuckets(context, key)
+        values[minuteEpoch] = ((values[minuteEpoch] ?: 0) + stepDelta).coerceAtMost(4_000)
+        writeStepMinuteBuckets(context, key, values)
+    }
+
+    /** DataItem retransmissions are idempotent: store the maximum watch total for that minute. */
+    fun setWatchStepMinute(context: Context, minuteEpoch: Long, stepTotal: Int) {
+        if (minuteEpoch <= 0L || stepTotal !in 1..4_000) return
+        val key = "watchStepMinuteBucketsV1"
+        val values = readStepMinuteBuckets(context, key)
+        values[minuteEpoch] = maxOf(values[minuteEpoch] ?: 0, stepTotal)
+        writeStepMinuteBuckets(context, key, values)
+    }
+
+    fun preparePhoneStepMinuteBaseline(
+        context: Context,
+        date: LocalDate,
+        currentMinute: Long,
+        phoneSteps: Long
+    ) {
+        val dateKey = date.toString()
+        if (getString(context, "stepMinuteBaselineDay", "") == dateKey) return
+        val zone = ZoneId.systemDefault()
+        val startMinute = date.atStartOfDay(zone).toEpochSecond() / 60L
+        val endMinute = date.plusDays(1).atStartOfDay(zone).toEpochSecond() / 60L
+        val phoneBuckets = readStepMinuteBuckets(context, "phoneStepMinuteBucketsV1")
+            .filterKeys { it in startMinute until endMinute }
+        val captured = phoneBuckets.values.sumOf { it.toLong() }
+        val legacyBaseline = (phoneSteps.coerceAtLeast(0L) - captured).coerceAtLeast(0L)
+        putLong(context, "stepMinuteLegacyBaseline:$dateKey", legacyBaseline)
+        putLong(context, "stepMinuteWatchFloor:$dateKey", if (legacyBaseline > 0L) currentMinute else 0L)
+        putString(context, "stepMinuteBaselineDay", dateKey)
+    }
+
+    fun mergedStepTotalForDate(context: Context, date: LocalDate, phoneFallback: Long = 0L): Long {
+        val zone = ZoneId.systemDefault()
+        val startMinute = date.atStartOfDay(zone).toEpochSecond() / 60L
+        val endMinute = date.plusDays(1).atStartOfDay(zone).toEpochSecond() / 60L
+        val phone = readStepMinuteBuckets(context, "phoneStepMinuteBucketsV1")
+            .filterKeys { it in startMinute until endMinute }
+        val floor = getLong(context, "stepMinuteWatchFloor:$date", 0L)
+        val watch = readStepMinuteBuckets(context, "watchStepMinuteBucketsV1")
+            .filterKeys { it in startMinute until endMinute && (floor == 0L || it >= floor) }
+        val legacyBaseline = maxOf(
+            getLong(context, "stepMinuteLegacyBaseline:$date", 0L),
+            (phoneFallback.coerceAtLeast(0L) - phone.values.sumOf { it.toLong() }).coerceAtLeast(0L)
+        )
+        val phoneByMinute = phone.mapKeys { it.key.toString() }
+        val watchByMinute = watch.mapKeys { it.key.toString() }
+        return legacyBaseline + CoreLogic.mergeMinuteSteps(phoneByMinute, watchByMinute).toLong()
+    }
+
+    fun clearStepMinuteBucketsForDate(context: Context, date: LocalDate) {
+        val zone = ZoneId.systemDefault()
+        val startMinute = date.atStartOfDay(zone).toEpochSecond() / 60L
+        val endMinute = date.plusDays(1).atStartOfDay(zone).toEpochSecond() / 60L
+        listOf("phoneStepMinuteBucketsV1", "watchStepMinuteBucketsV1").forEach { key ->
+            val values = readStepMinuteBuckets(context, key)
+            writeStepMinuteBuckets(context, key, values.filterKeys { it !in startMinute until endMinute })
+        }
+        val currentMinute = System.currentTimeMillis() / 60_000L
+        prefs(context).edit()
+            .putLong("stepMinuteLegacyBaseline:$date", 0L)
+            .putLong("stepMinuteWatchFloor:$date", currentMinute)
+            .putString("stepMinuteBaselineDay", date.toString())
+            .apply()
+    }
+
+    fun refreshArchivedStepDay(context: Context, date: LocalDate) {
+        val history = stepHistory(context)
+        val target = history.firstOrNull { it.date == date.toString() } ?: return
+        val merged = mergedStepTotalForDate(context, date, target.steps)
+        saveStepHistory(context, history.map { record ->
+            if (record.date == date.toString()) record.copy(steps = merged) else record
+        })
+    }
 
     fun recordStepActivitySecond(context: Context, activity: String) {
         val today = LocalDate.now().toString()
@@ -532,7 +637,8 @@ object LocalStore {
             return
         }
         if (storedDate == today) return
-        val previousSteps = getLong(context, "step_daily_total", 0L).coerceAtLeast(0L)
+        val phoneSteps = getLong(context, "step_daily_total", 0L).coerceAtLeast(0L)
+        val previousSteps = runCatching { mergedStepTotalForDate(context, LocalDate.parse(storedDate), phoneSteps) }.getOrDefault(phoneSteps)
         val walkingSeconds = getLong(context, "step_walk_seconds", 0L).coerceAtLeast(0L)
         val runningSeconds = getLong(context, "step_run_seconds", 0L).coerceAtLeast(0L)
         if (previousSteps > 0L || walkingSeconds > 0L || runningSeconds > 0L) {
@@ -551,6 +657,7 @@ object LocalStore {
     }
 
     fun resetTodaySteps(context: Context) {
+        clearStepMinuteBucketsForDate(context, LocalDate.now())
         putLong(context, "step_daily_total", 0L)
         putLong(context, "step_walk_seconds", 0L)
         putLong(context, "step_run_seconds", 0L)

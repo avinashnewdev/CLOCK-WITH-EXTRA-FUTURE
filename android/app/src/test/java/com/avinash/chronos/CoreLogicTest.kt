@@ -17,6 +17,21 @@ class CoreLogicTest {
         assertEquals(105, CoreLogic.mergeMinuteSteps(phone, watch))
     }
 
+    @Test fun watchAndPhoneMinuteBucketsMergeByMaximumNotSum() {
+        val phone = mapOf("300" to 60, "301" to 0, "302" to 20)
+        val watch = mapOf("300" to 55, "301" to 45, "303" to 12)
+        assertEquals(137, CoreLogic.mergeMinuteSteps(phone, watch))
+    }
+
+    @Test fun wearStepMinuteValidationRejectsStaleFutureAndImpossibleBuckets() {
+        val nowMinute = 30_000L
+        assertEquals(true, CoreLogic.isValidWearStepMinute(nowMinute, 120, nowMinute))
+        assertEquals(false, CoreLogic.isValidWearStepMinute(nowMinute - 35L * 24L * 60L - 1L, 10, nowMinute))
+        assertEquals(false, CoreLogic.isValidWearStepMinute(nowMinute + 3L, 10, nowMinute))
+        assertEquals(false, CoreLogic.isValidWearStepMinute(nowMinute, 0, nowMinute))
+        assertEquals(false, CoreLogic.isValidWearStepMinute(nowMinute, 4_001, nowMinute))
+    }
+
     @Test fun missingSourceUsesAvailableMinuteBucket() {
         assertEquals(72, CoreLogic.mergeMinuteSteps(mapOf("10:00" to 72), emptyMap()))
     }
