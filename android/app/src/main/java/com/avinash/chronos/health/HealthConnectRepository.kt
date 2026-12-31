@@ -113,7 +113,7 @@ object HealthConnectRepository {
     }
 
     internal fun todayRange(now: Instant, zoneId: ZoneId): Pair<Instant, Instant> {
-        val start = LocalDate.ofInstant(now, zoneId).atStartOfDay(zoneId).toInstant()
+        val start = now.atZone(zoneId).toLocalDate().atStartOfDay(zoneId).toInstant()
         return start to now
     }
 }
