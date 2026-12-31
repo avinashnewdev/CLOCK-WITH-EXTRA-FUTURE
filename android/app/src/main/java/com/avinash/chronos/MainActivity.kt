@@ -307,6 +307,8 @@ private fun ChronosApp(
     var stepActivityState by remember { mutableStateOf(LocalStore.getString(context, "step_activity_state", "idle")) }
     var stepDetectorAvailable by remember { mutableStateOf(LocalStore.getBoolean(context, "step_detector_available", false)) }
     var stepFallbackActive by remember { mutableStateOf(LocalStore.getBoolean(context, "step_fallback_active", false)) }
+    var inactivityReminderEnabled by remember { mutableStateOf(LocalStore.getBoolean(context, "inactivityReminderEnabled", false)) }
+    var inactivityReminderMinutes by remember { mutableIntStateOf(LocalStore.getInt(context, "inactivityReminderMinutes", 60).coerceIn(30, 180)) }
     var healthConnectSteps by remember { mutableStateOf<Long?>(null) }
     var healthConnectStatus by remember { mutableStateOf("Not connected") }
     var healthConnectBusy by remember { mutableStateOf(false) }
@@ -462,6 +464,10 @@ private fun ChronosApp(
             delay(1000)
         }
     }
+    LaunchedEffect(tracking, inactivityReminderEnabled, privacyMotion) {
+        if (tracking && inactivityReminderEnabled && privacyMotion) ReminderScheduler.scheduleInactivity(context)
+        else ReminderScheduler.cancelInactivity(context)
+    }
     LaunchedEffect(stopwatchRunning) {
         var lastPersistAt = SystemClock.elapsedRealtime()
         while (stopwatchRunning) {
@@ -492,6 +498,7 @@ private fun ChronosApp(
     val stepPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             LocalStore.putBoolean(context, "tracking", true)
+            LocalStore.putLong(context, "lastStepAtMs", System.currentTimeMillis())
             tracking = true
             ContextCompat.startForegroundService(context, Intent(context, StepTrackingService::class.java))
         } else showLocalizedToast(context, "Step tracking permission was not granted", Toast.LENGTH_LONG)
@@ -852,6 +859,7 @@ private fun ChronosApp(
                                     } else {
                                         tracking = true
                                         LocalStore.putBoolean(context, "tracking", true)
+                                        LocalStore.putLong(context, "lastStepAtMs", System.currentTimeMillis())
                                         ContextCompat.startForegroundService(context, Intent(context, StepTrackingService::class.java))
                                     }
                                 } else {
@@ -860,6 +868,15 @@ private fun ChronosApp(
                                     LocalStore.putBoolean(context, "step_needs_baseline", true)
                                     context.stopService(Intent(context, StepTrackingService::class.java))
                                 }
+                            },
+                            inactivityReminderEnabled = inactivityReminderEnabled,
+                            inactivityReminderMinutes = inactivityReminderMinutes,
+                            onInactivityReminderChange = { enabled, minutes ->
+                                inactivityReminderEnabled = enabled
+                                inactivityReminderMinutes = minutes.coerceIn(30, 180)
+                                LocalStore.putBoolean(context, "inactivityReminderEnabled", enabled)
+                                LocalStore.putInt(context, "inactivityReminderMinutes", inactivityReminderMinutes)
+                                if (enabled) LocalStore.putLong(context, "lastStepAtMs", System.currentTimeMillis())
                             },
                             age = bodyAge,
                             weight = bodyWeight,
@@ -1080,6 +1097,7 @@ private fun ChronosApp(
                                     else {
                                         tracking = true
                                         LocalStore.putBoolean(context, "tracking", true)
+                                        LocalStore.putLong(context, "lastStepAtMs", System.currentTimeMillis())
                                         ContextCompat.startForegroundService(context, Intent(context, StepTrackingService::class.java))
                                     }
                                 } else {
@@ -2032,6 +2050,8 @@ private fun HealthTab(
     currentStepActivity: String, stepDetectorAvailable: Boolean, stepFallbackActive: Boolean,
     onResetTodaySteps: () -> Unit, onClearStepHistory: () -> Unit,
     tracking: Boolean, onTracking: (Boolean) -> Unit,
+    inactivityReminderEnabled: Boolean, inactivityReminderMinutes: Int,
+    onInactivityReminderChange: (Boolean, Int) -> Unit,
     age: String, weight: String, height: String, onProfile: (String, String, String) -> Unit,
     workouts: List<WorkoutItem>, activeWorkout: WorkoutSession?, nowMs: Long,
     onStartWorkout: (String, String, Double) -> Unit, onFinishWorkout: () -> Unit,
@@ -2265,6 +2285,24 @@ private fun HealthTab(
                             color = AppMuted, fontSize = 10.sp)
                         else -> Text("Cadence uses real hardware step-detector events. Distance and calories are estimates, not medical measurements.",
                             color = AppMuted, fontSize = 10.sp)
+                    }
+                }
+
+                CardSurface {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Inactivity reminder", fontWeight = FontWeight.SemiBold)
+                            Text("Remind me when no movement is detected during my waking hours.", color = AppMuted, fontSize = 11.sp)
+                        }
+                        Switch(checked = inactivityReminderEnabled, onCheckedChange = { onInactivityReminderChange(it, inactivityReminderMinutes) })
+                    }
+                    if (inactivityReminderEnabled) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(30, 60, 90, 120).forEach { minutes ->
+                                FilterChip("$minutes min", inactivityReminderMinutes == minutes, accent) { onInactivityReminderChange(true, minutes) }
+                            }
+                        }
+                        Text("Only runs while step tracking is on. Uses your saved sleep schedule and never bypasses Do Not Disturb.", color = AppMuted, fontSize = 10.sp)
                     }
                 }
 

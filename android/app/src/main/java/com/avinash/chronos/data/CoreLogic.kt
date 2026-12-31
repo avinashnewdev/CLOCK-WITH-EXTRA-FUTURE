@@ -140,6 +140,13 @@ object CoreLogic {
         return if (distance in 0.5..80.0) distance else 0.0
     }
 
+    /** True only inside the user's configured waking interval; also supports overnight sleep schedules. */
+    fun isWithinWakingHours(current: LocalTime, wake: LocalTime, bedtime: LocalTime): Boolean {
+        if (wake == bedtime) return true
+        return if (wake < bedtime) !current.isBefore(wake) && current.isBefore(bedtime)
+        else !current.isBefore(wake) || current.isBefore(bedtime)
+    }
+
     /** Smart wake only fires early when real step activity is recent and inside the configured window. */
     fun shouldSmartWakeFire(
         nowMs: Long,

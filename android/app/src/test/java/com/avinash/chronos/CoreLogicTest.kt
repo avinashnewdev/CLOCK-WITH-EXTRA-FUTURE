@@ -7,6 +7,7 @@ import com.avinash.chronos.data.TimerItem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 class CoreLogicTest {
@@ -144,6 +145,25 @@ class CoreLogicTest {
         val event = CalendarEventItem(title = "Holiday", date = "2026-12-30", allDay = true)
         val now = LocalDate.parse("2026-12-30").atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         assertEquals(null, CoreLogic.nextEventReminderAtMillis(event, now))
+    }
+
+    @Test fun inactivityWindowHonorsNormalWakingHoursAndBoundaries() {
+        val wake = LocalTime.of(6, 30); val bedtime = LocalTime.of(23, 0)
+        assertEquals(false, CoreLogic.isWithinWakingHours(LocalTime.of(6, 29), wake, bedtime))
+        assertEquals(true, CoreLogic.isWithinWakingHours(LocalTime.of(6, 30), wake, bedtime))
+        assertEquals(true, CoreLogic.isWithinWakingHours(LocalTime.of(22, 59), wake, bedtime))
+        assertEquals(false, CoreLogic.isWithinWakingHours(LocalTime.of(23, 0), wake, bedtime))
+    }
+
+    @Test fun inactivityWindowSupportsOvernightWakingSchedule() {
+        val wake = LocalTime.of(20, 0); val bedtime = LocalTime.of(8, 0)
+        assertEquals(true, CoreLogic.isWithinWakingHours(LocalTime.of(22, 0), wake, bedtime))
+        assertEquals(true, CoreLogic.isWithinWakingHours(LocalTime.of(7, 59), wake, bedtime))
+        assertEquals(false, CoreLogic.isWithinWakingHours(LocalTime.NOON, wake, bedtime))
+    }
+
+    @Test fun equalWakeAndBedtimeMeansAllDayWindow() {
+        assertEquals(true, CoreLogic.isWithinWakingHours(LocalTime.NOON, LocalTime.NOON, LocalTime.NOON))
     }
 
     @Test fun smartWakeRequiresRecentMotionInsideWindow() {
