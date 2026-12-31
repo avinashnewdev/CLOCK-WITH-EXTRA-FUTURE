@@ -1,9 +1,12 @@
 package com.avinash.chronos.steps
 
 import android.app.NotificationChannel
+import android.Manifest
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -14,6 +17,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.localization.localizeChronosText
@@ -143,6 +147,7 @@ class StepTrackingService : Service(), SensorEventListener {
         }
         LocalStore.putLong(this, KEY_DAILY, daily)
         LocalStore.putLong(this, KEY_RAW, raw)
+        checkStepGoalReached(daily)
     }
 
     private fun recordStepEvent(countDailyWhenNoCounter: Boolean) {
@@ -150,9 +155,44 @@ class StepTrackingService : Service(), SensorEventListener {
         LocalStore.putLong(this, "lastStepAtMs", System.currentTimeMillis())
         if (countDailyWhenNoCounter) {
             LocalStore.archiveStepDayIfNeeded(this, LocalDate.now().toString())
-            LocalStore.putLong(this, KEY_DAILY, LocalStore.getLong(this, KEY_DAILY, 0L) + 1L)
+            val daily = LocalStore.getLong(this, KEY_DAILY, 0L) + 1L
+            LocalStore.putLong(this, KEY_DAILY, daily)
             LocalStore.putBoolean(this, "step_needs_baseline", false)
+            checkStepGoalReached(daily)
         }
+    }
+
+    private fun checkStepGoalReached(todaySteps: Long) {
+        val goal = LocalStore.getString(this, "goal", "8000").toLongOrNull()?.coerceAtLeast(1L) ?: 8_000L
+        val today = LocalDate.now().toString()
+        val alreadyNotified = LocalStore.getString(this, "step_goal_notified_date", "") == today
+        if (!CoreLogic.shouldNotifyStepGoal(todaySteps, goal, alreadyNotified)) return
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val notifications = getSystemService(NotificationManager::class.java) ?: return
+        if (!notifications.areNotificationsEnabled()) return
+        if (Build.VERSION.SDK_INT >= 26) {
+            notifications.createNotificationChannel(
+                NotificationChannel(GOAL_CHANNEL, localizeChronosText(this, "Daily step goal"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = localizeChronosText(this@StepTrackingService, "A reminder when your daily step goal is reached.")
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0L, 250L, 120L, 250L)
+                    setBypassDnd(false)
+                }
+            )
+        }
+        val notification = NotificationCompat.Builder(this, GOAL_CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_myplaces)
+            .setContentTitle(localizeChronosText(this, "Step goal reached"))
+            .setContentText(localizeChronosText(this, "You completed your daily step goal."))
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(GOAL_NOTIFICATION_ID, notification)
+        LocalStore.putString(this, "step_goal_notified_date", today)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -182,6 +222,8 @@ class StepTrackingService : Service(), SensorEventListener {
         const val ACTION_STOP = "com.avinash.chronos.STOP_STEP_TRACKING"
         const val CHANNEL = "chronos_steps"
         const val NOTIFICATION_ID = 7201
+        private const val GOAL_CHANNEL = "chronos_step_goal"
+        private const val GOAL_NOTIFICATION_ID = 7202
         const val KEY_DATE = "step_date"
         const val KEY_RAW = "step_last_raw"
         const val KEY_DAILY = "step_daily_total"

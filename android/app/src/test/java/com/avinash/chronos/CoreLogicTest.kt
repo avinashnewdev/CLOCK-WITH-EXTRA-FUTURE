@@ -147,6 +147,14 @@ class CoreLogicTest {
         assertEquals(null, CoreLogic.nextEventReminderAtMillis(event, now))
     }
 
+    @Test fun stepGoalNotificationFiresOnceWhenThresholdIsReached() {
+        assertEquals(false, CoreLogic.shouldNotifyStepGoal(7_999L, 8_000L, false))
+        assertEquals(true, CoreLogic.shouldNotifyStepGoal(8_000L, 8_000L, false))
+        assertEquals(true, CoreLogic.shouldNotifyStepGoal(9_500L, 8_000L, false))
+        assertEquals(false, CoreLogic.shouldNotifyStepGoal(9_500L, 8_000L, true))
+        assertEquals(false, CoreLogic.shouldNotifyStepGoal(9_500L, 0L, false))
+    }
+
     @Test fun inactivityWindowHonorsNormalWakingHoursAndBoundaries() {
         val wake = LocalTime.of(6, 30); val bedtime = LocalTime.of(23, 0)
         assertEquals(false, CoreLogic.isWithinWakingHours(LocalTime.of(6, 29), wake, bedtime))

@@ -140,6 +140,10 @@ object CoreLogic {
         return if (distance in 0.5..80.0) distance else 0.0
     }
 
+    /** One-time daily goal notification gate; never fires for invalid goals or duplicate notifications. */
+    fun shouldNotifyStepGoal(todaySteps: Long, goal: Long, alreadyNotifiedToday: Boolean): Boolean =
+        goal > 0L && todaySteps >= goal && !alreadyNotifiedToday
+
     /** True only inside the user's configured waking interval; also supports overnight sleep schedules. */
     fun isWithinWakingHours(current: LocalTime, wake: LocalTime, bedtime: LocalTime): Boolean {
         if (wake == bedtime) return true
