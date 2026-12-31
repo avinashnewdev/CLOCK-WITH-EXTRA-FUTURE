@@ -4,6 +4,63 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.Instant
+import kotlin.math.sqrt
+
+/** Low-power fallback when Android does not expose TYPE_STEP_DETECTOR. */
+class AccelerometerStepDetector(
+    private val thresholdMetersPerSecondSquared: Float = 1.5f,
+    private val minimumStepIntervalNanos: Long = 300_000_000L,
+    private val gravitySmoothing: Float = 0.8f
+) {
+    private var initialized = false
+    private var gravityX = 0f
+    private var gravityY = 0f
+    private var gravityZ = 0f
+    private var aboveThreshold = false
+    private var lastStepNanos = Long.MIN_VALUE
+
+    init {
+        require(thresholdMetersPerSecondSquared > 0f)
+        require(minimumStepIntervalNanos >= 0L)
+        require(gravitySmoothing in 0f..0.99f)
+    }
+
+    /** Returns true only for a filtered acceleration peak outside the step cooldown. */
+    fun onSample(x: Float, y: Float, z: Float, timestampNanos: Long): Boolean {
+        if (!x.isFinite() || !y.isFinite() || !z.isFinite() || timestampNanos <= 0L) return false
+        if (!initialized) {
+            gravityX = x; gravityY = y; gravityZ = z
+            initialized = true
+            return false
+        }
+        gravityX = gravitySmoothing * gravityX + (1f - gravitySmoothing) * x
+        gravityY = gravitySmoothing * gravityY + (1f - gravitySmoothing) * y
+        gravityZ = gravitySmoothing * gravityZ + (1f - gravitySmoothing) * z
+        val dx = x - gravityX
+        val dy = y - gravityY
+        val dz = z - gravityZ
+        val magnitude = sqrt(dx * dx + dy * dy + dz * dz)
+        if (!aboveThreshold && magnitude >= thresholdMetersPerSecondSquared) {
+            aboveThreshold = true
+            val outsideCooldown = lastStepNanos == Long.MIN_VALUE ||
+                (timestampNanos >= lastStepNanos && timestampNanos - lastStepNanos >= minimumStepIntervalNanos)
+            if (outsideCooldown) {
+                lastStepNanos = timestampNanos
+                return true
+            }
+        } else if (aboveThreshold && magnitude < thresholdMetersPerSecondSquared * 0.4f) {
+            aboveThreshold = false
+        }
+        return false
+    }
+
+    fun reset() {
+        initialized = false
+        gravityX = 0f; gravityY = 0f; gravityZ = 0f
+        aboveThreshold = false
+        lastStepNanos = Long.MIN_VALUE
+    }
+}
 
 /** The same minute-bucket max merge rule used by the project FRD. */
 data class HabitStreakStats(
