@@ -173,4 +173,15 @@ class ChronosLocalizationTest {
         assertEquals("Custom audio select hai", localizeChronosText("Custom audio selected", "hi"))
         assertEquals("Yeh audio file play nahi ho saki", localizeChronosText("Could not play this audio file", "hi"))
     }
+
+    @Test
+    fun healthConnectVitalsLabelsUseHinglish() {
+        assertEquals("Aaj ka steps record nahi hai", localizeChronosText("No steps record today", "hi"))
+        assertEquals("Aaj heart-rate record nahi hai", localizeChronosText("No heart-rate record today", "hi"))
+        assertEquals("Aaj SpO₂ record nahi hai", localizeChronosText("No SpO₂ record today", "hi"))
+        assertEquals(
+            "Values sirf Health Connect ke shared records se aati hain. Missing records blank rahenge; kuch estimate nahi hoga aur phone steps mein add nahi hoga.",
+            localizeChronosText("Values come only from records shared with Health Connect. Missing records stay blank; nothing is estimated or added to phone steps.", "hi")
+        )
+    }
 }
