@@ -155,6 +155,14 @@ class CoreLogicTest {
         assertEquals(false, CoreLogic.shouldNotifyStepGoal(9_500L, 0L, false))
     }
 
+    @Test fun inactivityReminderRequiresFreshSensorServiceHeartbeat() {
+        assertEquals(true, CoreLogic.isRecentServiceHeartbeat(1_000_000L, 850_000L))
+        assertEquals(false, CoreLogic.isRecentServiceHeartbeat(1_000_000L, 800_000L))
+        assertEquals(false, CoreLogic.isRecentServiceHeartbeat(1_000_000L, 0L))
+        assertEquals(false, CoreLogic.isRecentServiceHeartbeat(1_000_000L, 1_000_001L))
+        assertEquals(false, CoreLogic.isRecentServiceHeartbeat(1_000_000L, 999_000L, 0L))
+    }
+
     @Test fun inactivityWindowHonorsNormalWakingHoursAndBoundaries() {
         val wake = LocalTime.of(6, 30); val bedtime = LocalTime.of(23, 0)
         assertEquals(false, CoreLogic.isWithinWakingHours(LocalTime.of(6, 29), wake, bedtime))

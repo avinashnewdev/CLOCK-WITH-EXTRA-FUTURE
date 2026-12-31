@@ -144,6 +144,11 @@ object CoreLogic {
     fun shouldNotifyStepGoal(todaySteps: Long, goal: Long, alreadyNotifiedToday: Boolean): Boolean =
         goal > 0L && todaySteps >= goal && !alreadyNotifiedToday
 
+    /** A reminder must not infer inactivity from a stale service left behind by reboot or process death. */
+    fun isRecentServiceHeartbeat(nowMs: Long, lastHeartbeatMs: Long, maxAgeMs: Long = 180_000L): Boolean =
+        maxAgeMs > 0L && lastHeartbeatMs > 0L && nowMs >= lastHeartbeatMs &&
+            nowMs - lastHeartbeatMs <= maxAgeMs
+
     /** True only inside the user's configured waking interval; also supports overnight sleep schedules. */
     fun isWithinWakingHours(current: LocalTime, wake: LocalTime, bedtime: LocalTime): Boolean {
         if (wake == bedtime) return true

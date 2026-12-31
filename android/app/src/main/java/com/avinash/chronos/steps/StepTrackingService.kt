@@ -30,6 +30,7 @@ class StepTrackingService : Service(), SensorEventListener {
     private var stepDetector: Sensor? = null
     private var accelerometer: Sensor? = null
     private var accelerometerRegistered = false
+    private var lastServiceHeartbeatAtMs = 0L
     private val fallbackStepDetector = com.avinash.chronos.data.AccelerometerStepDetector()
     private val recentStepEvents = ArrayDeque<Long>()
     private val cadenceHandler = Handler(Looper.getMainLooper())
@@ -50,6 +51,8 @@ class StepTrackingService : Service(), SensorEventListener {
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
         } else startForeground(NOTIFICATION_ID, notification)
 
+        lastServiceHeartbeatAtMs = System.currentTimeMillis()
+        LocalStore.putLong(this, KEY_SERVICE_HEARTBEAT, lastServiceHeartbeatAtMs)
         sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         counter = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
         counter?.let { sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
@@ -72,6 +75,11 @@ class StepTrackingService : Service(), SensorEventListener {
         val ticker = object : Runnable {
             override fun run() {
                 val now = SystemClock.elapsedRealtime()
+                val wallNow = System.currentTimeMillis()
+                if (wallNow - lastServiceHeartbeatAtMs >= SERVICE_HEARTBEAT_INTERVAL_MS) {
+                    lastServiceHeartbeatAtMs = wallNow
+                    LocalStore.putLong(this@StepTrackingService, KEY_SERVICE_HEARTBEAT, wallNow)
+                }
                 while (recentStepEvents.isNotEmpty() && now - recentStepEvents.peekFirst() > 10_000L) {
                     recentStepEvents.removeFirst()
                 }
@@ -206,6 +214,7 @@ class StepTrackingService : Service(), SensorEventListener {
         LocalStore.putBoolean(this, "step_detector_available", false)
         LocalStore.putBoolean(this, "step_fallback_active", false)
         LocalStore.putBoolean(this, "step_counter_available", false)
+        LocalStore.putLong(this, KEY_SERVICE_HEARTBEAT, 0L)
         super.onDestroy()
     }
 
@@ -221,6 +230,8 @@ class StepTrackingService : Service(), SensorEventListener {
         const val ACTION_STOP = "com.avinash.chronos.STOP_STEP_TRACKING"
         const val CHANNEL = "chronos_steps"
         const val NOTIFICATION_ID = 7201
+        const val KEY_SERVICE_HEARTBEAT = "step_service_heartbeat_at_ms"
+        private const val SERVICE_HEARTBEAT_INTERVAL_MS = 60_000L
         private const val GOAL_CHANNEL = "chronos_step_goal"
         private const val GOAL_NOTIFICATION_ID = 7202
         const val KEY_DATE = "step_date"

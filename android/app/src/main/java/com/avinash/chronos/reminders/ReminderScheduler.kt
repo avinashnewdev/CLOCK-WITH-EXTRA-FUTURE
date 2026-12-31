@@ -19,6 +19,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
+import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.localization.localizeChronosText
 import com.avinash.chronos.data.HydrationSettings
 import com.avinash.chronos.data.ReminderItem
@@ -134,6 +135,8 @@ class InactivityReminderWorker(context: Context, parameters: WorkerParameters) :
         val bedtime = runCatching { LocalTime.parse(sleep.bedtime) }.getOrDefault(LocalTime.of(23, 0))
         if (!CoreLogic.isWithinWakingHours(LocalTime.now(), wake, bedtime)) return Result.success()
         val now = System.currentTimeMillis()
+        val serviceHeartbeat = LocalStore.getLong(context, StepTrackingService.KEY_SERVICE_HEARTBEAT, 0L)
+        if (!CoreLogic.isRecentServiceHeartbeat(now, serviceHeartbeat)) return Result.success()
         val intervalMs = LocalStore.getInt(context, "inactivityReminderMinutes", 60).coerceIn(30, 180) * 60_000L
         val lastActivity = LocalStore.getLong(context, "lastStepAtMs", 0L)
         if (lastActivity <= 0L || now < lastActivity || now - lastActivity < intervalMs) return Result.success()
