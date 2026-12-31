@@ -136,4 +136,12 @@ class ChronosLocalizationTest {
         assertEquals("1250 kadam", localizeChronosText("1250 steps", "hi"))
         assertEquals("Volume · 75%", localizeChronosText("Volume · 75%", "hi"))
     }
+
+    @Test
+    fun backupPrivacyNoticeIsLocalized() {
+        assertEquals(
+            "Backup ek unencrypted JSON file hai. Ismein personal settings, profile aur health/activity history ho sakti hai. Ise private rakhein.",
+            localizeChronosText("Backup is an unencrypted JSON file and may include personal settings, profile and health/activity history. Keep it private.", "hi")
+        )
+    }
 }
