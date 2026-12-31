@@ -11,47 +11,55 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Runs on a real Android runtime (CI emulator or physical device), not a Compose preview.
- * The test deliberately checks the user-facing primary navigation rather than implementation details.
+ * Runs on an Android emulator/device, not a Compose preview.
+ * Covers the 6 primary tabs and all nested clock/health destinations without creating user data.
  */
 @RunWith(AndroidJUnit4::class)
 class ChronosNavigationSmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    @Test
-    fun allSixPrimaryDestinationsRemainReachable() {
-        // The startup video may complete before this test is scheduled; accept either state.
-        composeRule.waitUntil(timeoutMillis = 15_000L) {
-            composeRule.onAllNodesWithContentDescription("Calendar")
-                .fetchSemanticsNodes().isNotEmpty() ||
-                composeRule.onAllNodesWithText("Skip", substring = true)
-                    .fetchSemanticsNodes().isNotEmpty()
+    private fun clickTab(description: String) {
+        val nodes = composeRule.onAllNodesWithContentDescription(description)
+        composeRule.waitUntil(timeoutMillis = 10_000L) {
+            nodes.fetchSemanticsNodes().isNotEmpty()
         }
+        if (description == "Settings") nodes.onLast().performClick()
+        else nodes.onFirst().performClick()
+        composeRule.waitForIdle()
+    }
 
-        val skip = composeRule.onAllNodesWithText(
-            "Skip",
-            substring = true,
-        )
+    private fun clickSegment(label: String) {
+        val nodes = composeRule.onAllNodesWithText(label, substring = false)
+        composeRule.waitUntil(timeoutMillis = 8_000L) {
+            nodes.fetchSemanticsNodes().isNotEmpty()
+        }
+        nodes.onFirst().performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun primaryTabsAndNestedClockHealthScreensRemainReachable() {
+        // The app may finish the splash before this test starts. If it is still visible, skip it.
+        composeRule.waitUntil(timeoutMillis = 20_000L) {
+            composeRule.onAllNodesWithContentDescription("Calendar").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("Skip", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val skip = composeRule.onAllNodesWithText("Skip", substring = true)
         if (skip.fetchSemanticsNodes().isNotEmpty()) {
             skip.onFirst().performClick()
-        }
-
-        composeRule.waitUntil(timeoutMillis = 10_000L) {
-            composeRule.onAllNodesWithContentDescription("Calendar")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-
-        listOf("Clock", "Calendar", "Health", "Habits", "Widgets", "Settings").forEach { destination ->
-            val nodes = composeRule.onAllNodesWithContentDescription(
-                destination,
-                )
-            composeRule.waitUntil(timeoutMillis = 5_000L) {
-                nodes.fetchSemanticsNodes().isNotEmpty()
-            }
-            if (destination == "Settings") nodes.onLast().performClick()
-            else nodes.onFirst().performClick()
             composeRule.waitForIdle()
         }
+
+        clickTab("Clock")
+        listOf("Alarm", "Timer", "Stopwatch", "World").forEach(::clickSegment)
+
+        clickTab("Calendar")
+        clickTab("Health")
+        listOf("Fitness", "Breathing", "Sleep", "Reminders").forEach(::clickSegment)
+
+        clickTab("Habits")
+        clickTab("Widgets")
+        clickTab("Settings")
     }
 }
