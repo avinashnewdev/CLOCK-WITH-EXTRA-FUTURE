@@ -147,7 +147,7 @@ class TimerCountdownActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val id = intent?.getLongExtra(TimerCountdownNotifications.EXTRA_TIMER_ID, 0L) ?: 0L
         if (id <= 0L) return
-        val action = intent.getStringExtra(TimerCountdownNotifications.EXTRA_ACTION).orEmpty()
+        val action = intent?.getStringExtra(TimerCountdownNotifications.EXTRA_ACTION).orEmpty()
         val current = LocalStore.timers(context)
         val timer = current.firstOrNull { it.id == id } ?: run {
             TimerCountdownNotifications.cancel(context, id)
