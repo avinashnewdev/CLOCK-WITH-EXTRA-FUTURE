@@ -575,6 +575,7 @@ private val chronosHinglish = mapOf(
     "Allow calendar access to sync device events." to "Device events sync karne ke liye calendar access dein.",
     "Weather off in Privacy" to "Privacy settings mein weather band hai",
     "Weather not loaded" to "Weather abhi load nahi hua",
+    "Try: timer five minutes, timer one hour thirty minutes, alarm at seven thirty pm, stopwatch start" to "Try karein: paanch minute ka timer, ek ghanta tees minute ka timer, shaam saat tees par alarm, stopwatch shuru",
     "Configure FITCLOCK widget" to "FITCLOCK widget configure karein",
     "Choose one of your saved widget designs for this home-screen instance." to "Is home screen ke liye saved widget design chunein.",
     "Add widget" to "Widget add karein",
