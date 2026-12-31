@@ -175,6 +175,13 @@ class ChronosLocalizationTest {
     }
 
     @Test
+    fun sleepSummaryLabelsUseHinglish() {
+        assertEquals("7 din ki sleep report", localizeChronosText("7-day sleep summary", "hi"))
+        assertEquals("Recorded night ka average", localizeChronosText("Average per recorded night", "hi"))
+        assertEquals("Goal poori hui nights", localizeChronosText("Goal nights", "hi"))
+    }
+
+    @Test
     fun healthConnectVitalsLabelsUseHinglish() {
         assertEquals("Aaj ke steps, heart rate aur SpO₂ · sirf read", localizeChronosText("Today's steps, heart rate and SpO₂ · read-only", "hi"))
         assertEquals("Ausat heart rate", localizeChronosText("Average heart rate", "hi"))

@@ -41,6 +41,57 @@ class CoreLogicTest {
         assertEquals(705.5, CoreLogic.estimatedDistanceMeters(1000, 170.0), 0.001)
     }
     
+    @Test fun sleepSummaryUsesOnlyValidCompletedNightsInLastSevenDays() {
+        val now = java.time.Instant.parse("2026-12-31T12:00:00Z")
+        fun session(start: String, end: String) = SleepItem(
+            startAtMs = java.time.Instant.parse(start).toEpochMilli(),
+            endAtMs = java.time.Instant.parse(end).toEpochMilli(),
+            durationMinutes = 0L
+        )
+        val summary = CoreLogic.sleepSummary(
+            listOf(
+                session("2026-12-30T23:00:00Z", "2026-12-31T07:00:00Z"),
+                session("2026-12-29T23:00:00Z", "2026-12-30T06:00:00Z"),
+                session("2026-12-23T20:00:00Z", "2026-12-24T05:00:00Z"),
+                session("2026-12-31T13:00:00Z", "2026-12-31T14:00:00Z"),
+                SleepItem(startAtMs = 0L, endAtMs = now.toEpochMilli(), durationMinutes = 0L)
+            ),
+            now = now,
+            zoneId = java.time.ZoneOffset.UTC,
+            goalHours = 8
+        )
+        assertEquals(2, summary.nightsRecorded)
+        assertEquals(450L, summary.averageMinutesPerNight)
+        assertEquals(1, summary.goalNights)
+        assertEquals(480L, summary.latestNightMinutes)
+    }
+
+    @Test fun sleepSummaryGroupsSameWakeDateAndReturnsNullWhenNoValidLogs() {
+        val now = java.time.Instant.parse("2026-12-31T12:00:00Z")
+        fun session(start: String, end: String) = SleepItem(
+            startAtMs = java.time.Instant.parse(start).toEpochMilli(),
+            endAtMs = java.time.Instant.parse(end).toEpochMilli(),
+            durationMinutes = 0L
+        )
+        val combined = CoreLogic.sleepSummary(
+            listOf(
+                session("2026-12-30T20:00:00Z", "2026-12-31T00:00:00Z"),
+                session("2026-12-31T01:00:00Z", "2026-12-31T05:00:00Z")
+            ),
+            now = now,
+            zoneId = java.time.ZoneOffset.UTC,
+            goalHours = 8
+        )
+        assertEquals(1, combined.nightsRecorded)
+        assertEquals(480L, combined.averageMinutesPerNight)
+        assertEquals(1, combined.goalNights)
+
+        val empty = CoreLogic.sleepSummary(emptyList(), now, java.time.ZoneOffset.UTC, 8)
+        assertEquals(0, empty.nightsRecorded)
+        assertEquals(null, empty.averageMinutesPerNight)
+        assertEquals(null, empty.latestNightMinutes)
+    }
+
     @Test fun savedWalkAverageSpeedRequiresValidDistanceAndDuration() {
         assertEquals(6.0, CoreLogic.averageWalkSpeedKmh(1_000.0, 10 * 60_000L)!!, 0.001)
         assertEquals(null, CoreLogic.averageWalkSpeedKmh(0.0, 600_000L))

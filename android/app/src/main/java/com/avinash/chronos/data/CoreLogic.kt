@@ -82,6 +82,49 @@ object CoreLogic {
         steps.coerceAtLeast(0) * heightCm.coerceIn(80.0, 250.0) * 0.415 / 100.0
     
     /** Average walking-session speed in km/h; invalid or unfinished sessions have no speed. */
+    data class SleepSummary(
+        val nightsRecorded: Int,
+        val averageMinutesPerNight: Long?,
+        val goalNights: Int,
+        val latestNightMinutes: Long?
+    )
+
+    /**
+     * Summarizes only valid, completed local sleep logs ending in the last seven calendar days.
+     * Each wake date counts once; multiple sessions on a date are capped at 24 hours.
+     */
+    fun sleepSummary(
+        history: List<SleepItem>,
+        now: Instant = Instant.now(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        goalHours: Int
+    ): SleepSummary {
+        val today = LocalDate.ofInstant(now, zoneId)
+        val firstDate = today.minusDays(6)
+        val nowMs = now.toEpochMilli()
+        val minutesByWakeDate = history.mapNotNull { item ->
+            if (item.startAtMs <= 0L || item.endAtMs <= item.startAtMs || item.endAtMs > nowMs) {
+                return@mapNotNull null
+            }
+            val minutes = (item.endAtMs - item.startAtMs) / 60_000L
+            if (minutes !in 1L..1_440L) return@mapNotNull null
+            val wakeDate = Instant.ofEpochMilli(item.endAtMs).atZone(zoneId).toLocalDate()
+            if (wakeDate !in firstDate..today) null else wakeDate to minutes
+        }.groupBy({ it.first }, { it.second })
+            .mapValues { (_, sessions) -> sessions.sum().coerceAtMost(1_440L) }
+
+        val nights = minutesByWakeDate.values
+        val latestDate = minutesByWakeDate.keys.maxOrNull()
+        val totalMinutes = nights.sum()
+        val average = if (nights.isEmpty()) null else totalMinutes / nights.size
+        return SleepSummary(
+            nightsRecorded = nights.size,
+            averageMinutesPerNight = average,
+            goalNights = nights.count { it >= goalHours.coerceIn(4, 12) * 60L },
+            latestNightMinutes = latestDate?.let(minutesByWakeDate::get)
+        )
+    }
+
     fun averageWalkSpeedKmh(distanceMeters: Double, elapsedMs: Long): Double? {
         if (!distanceMeters.isFinite() || distanceMeters <= 0.0 || elapsedMs <= 0L) return null
         val speed = distanceMeters / 1_000.0 / (elapsedMs / 3_600_000.0)

@@ -2873,6 +2873,42 @@ private fun HealthTab(
                     }
                 }
 
+                val sleepSummary = CoreLogic.sleepSummary(
+                    sleepHistory,
+                    java.time.Instant.now(),
+                    ZoneId.systemDefault(),
+                    sleepGoal
+                )
+                CardSurface {
+                    Text("7-day sleep summary", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Average per recorded night", color = AppMuted, fontSize = 11.sp)
+                            Text(
+                                sleepSummary.averageMinutesPerNight?.let { "${it / 60}h ${it % 60}m" } ?: "—",
+                                fontSize = 19.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Goal nights", color = AppMuted, fontSize = 11.sp)
+                            Text(
+                                "${sleepSummary.goalNights}/${sleepSummary.nightsRecorded}",
+                                fontSize = 19.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Text(
+                        "Last recorded night: " + (sleepSummary.latestNightMinutes?.let {
+                            "${it / 60}h ${it % 60}m"
+                        } ?: "—"),
+                        color = AppMuted, fontSize = 11.sp
+                    )
+                    Text(
+                        "Calculated from completed sleep logs only. No sleep stages or sensor-based sleep score are inferred.",
+                        color = AppMuted, fontSize = 10.sp
+                    )
+                }
+
                 Text("Sleep history", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 if (sleepHistory.isEmpty()) EmptyHint("No sleep sessions recorded yet.")
                 sleepHistory.take(30).forEach { item ->
