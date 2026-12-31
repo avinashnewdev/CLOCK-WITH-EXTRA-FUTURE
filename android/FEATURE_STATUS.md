@@ -138,3 +138,15 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - Digital clock widgets explicitly honor their saved 12/24-hour and seconds settings rather than inheriting the phone-wide format implicitly.
 - Clock/date widget types can show optional local step totals and cached weather without triggering network access from the widget provider; the privacy weather toggle is respected.
 - Horizontal and vertical layouts use content-sized time/date fields. Text family/weight options that cannot be reliably set through this RemoteViews implementation and launcher/OEM sizing remain parity checks.
+
+
+## Native typography, permission and Lint reliability — 31 December 2026
+
+- Bundled the official Google Fonts Manrope variable font in the app resources and included its SIL Open Font License. Native default text, clock and widget designer preview now use the bundled font offline; user-selected serif, monospace and system-ui choices remain separate.
+- Compose locale-sensitive date, time, number and search formatting now reads the observable `LocalConfiguration` locale, so a system locale change can recompose affected screens.
+- Offline MapLibre pack metadata is observed with `collectAsState()` instead of reading `StateFlow.value` during composition.
+- Sleep summary and Health Connect day-boundary conversion use `Instant.atZone(zoneId).toLocalDate()`, avoiding API-34-only `LocalDate.ofInstant` on the app's API 26 minimum.
+- Activity Recognition and GPS fallback paths explicitly recheck permissions close to the protected API calls and handle revocation/security exceptions.
+- CI now runs unit tests, Android Lint for both app and Wear OS, debug/release APK builds and release AAB assembly. Lint reports are retained even when CI fails.
+- Latest verified run [#321](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/52927838853) passed all configured tasks on commit `9f64b1232a7317379e9e1f67d063f9df51c482b4`. Lint reported 0 errors in both modules; 101 app warnings + 2 hints and 24 Wear warnings remain.
+- This is source/CI verification. Manrope visual fidelity, notification timing, GPS accuracy, offline tile rendering, OEM widgets, TalkBack, microphone recognition, Wear OS pairing and Health Connect records still require device acceptance.
