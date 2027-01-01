@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -125,8 +126,20 @@ class ChronosNavigationSmokeTest {
         check(visible) { "Nested destination '$label' did not become visible after horizontal scrolling." }
         checkpoint("Nested destination is visible: $label")
         target.performClick()
-        repeat(3) { advanceUiFrame() }
-        waitForSegment(label)
+        waitForSelectedSegment(label)
+    }
+
+    private fun waitForSelectedSegment(label: String) {
+        checkpoint("Waiting for selected nested destination: $label")
+        val target = composeRule.onNodeWithTag(
+            "chronos-segment-$label",
+            useUnmergedTree = true
+        )
+        composeRule.waitUntil(timeoutMillis = 20_000L) {
+            advanceUiFrame()
+            runCatching { target.assertIsSelected(); true }.getOrDefault(false)
+        }
+        checkpoint("Nested destination selected: $label")
     }
 
     @Test
