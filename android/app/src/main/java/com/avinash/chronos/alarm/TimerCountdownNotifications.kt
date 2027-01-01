@@ -9,7 +9,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.avinash.chronos.MainActivity
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.TimerItem
@@ -87,7 +86,7 @@ object TimerCountdownNotifications {
                 actionPending(context, timer.id, ACTION_EXTEND)
             )
             try {
-                NotificationManagerCompat.from(context).notify(notificationId(timer.id), builder.build())
+                context.getSystemService(NotificationManager::class.java).notify(notificationId(timer.id), builder.build())
             } catch (_: SecurityException) {
                 // The timer continues using AlarmManager even when notifications are denied.
             }
