@@ -13,3 +13,7 @@
 11. Fixed the Dagger 2.61 / Kotlin 2.5.0 metadata mismatch by adding a `kotlin-metadata-jvm:2.5.0` dependency constraint only to the app KSP configuration, following the Dagger maintainer workaround in [issue #5415](https://github.com/google/dagger/issues/5415). This fix must be verified by the consolidated CI run.
 12. Kept the old RemoteViews custom widget provider active alongside Glance so saved per-instance user widget configuration is preserved.
 13. Did not claim a local Android build: the working environment has no Android SDK and no Gradle executable.
+
+14. Do not trigger another GitHub Actions run while the code batch is being edited. The latest #370 log was inspected first; the phone/Wear Gradle matrix passed and the emulator step failed compiling AndroidTest because `toMutablePreferences` was unavailable in the configured DataStore API.
+15. Correct the migration idempotency test to use `DataStore.edit { MutablePreferences -> ... }`, which is the public mutation API already used by the production migration. Keep the assertion that a second migration does not overwrite newer DataStore settings.
+16. Keep the 1.2-second SoundPool sample marked as partially integrated: the sample generation/loader exists, but the current source audit does not find app-wide button/tap invocation. Do not describe it as a fully delivered app-wide interaction until wired and tested.
