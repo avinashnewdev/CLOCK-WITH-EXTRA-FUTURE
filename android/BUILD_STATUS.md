@@ -5,7 +5,7 @@
 **Base:** `main` (unchanged).  
 **Latest observed PR CI:** [run #371](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53089198846), commit `c19243112118a1f2f8b48ad8106038d9b936215c`. The current completion batch is on `fitclock-completion-batch-20270101` and has not been run through CI.
 
-## Latest CI #370 — build green, emulator instrumentation compile failed
+## Previous CI #370 — instrumentation compile failure (fixed in PR commit c192431)
 
 | Gate | Run #370 result |
 |---|---|
@@ -19,9 +19,9 @@
 
 **Exact root cause:** `:app:compileDebugAndroidTestKotlin` failed in `LegacyPreferencesMigrationTest.kt` line 13 with `Unresolved reference: toMutablePreferences`. The configured DataStore version exposes the safe `edit { MutablePreferences -> ... }` API; the test imported an unavailable extension. This is an instrumentation-test source compile error, not an emulator boot/navigation failure.
 
-**Code correction in the current untriggered batch:** replace `updateData { current.toMutablePreferences()... }` with `edit { current[...] = ... }` and remove the invalid import. This preserves the idempotency assertion while using the same DataStore API already used by production code. The correction has not yet been verified by CI.
+**Fix applied on the PR branch in commit `c192431` and verified by CI #371:** replace `updateData { current.toMutablePreferences()... }` with `edit { current[...] = ... }` and remove the invalid import. Both migration instrumentation tests passed in #371.
 
-The main Gradle matrix passed on run #370, including phone/Wear unit tests, lint and release artifact generation. The emulator step failed because AndroidTest Kotlin compilation stopped before the navigation smoke test could execute. See [run #370 logs](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53086760222).
+The main Gradle matrix passed on run #370, including phone/Wear unit tests, lint and release artifact generation. The emulator step could not execute tests because AndroidTest Kotlin compilation stopped. The issue was corrected on the PR branch before #371. See [run #370](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53086760222).
 
 Local build was not run in this environment because it has no Android SDK and no Gradle executable. Historical green runs on older commits are not proof for the current branch.
 
