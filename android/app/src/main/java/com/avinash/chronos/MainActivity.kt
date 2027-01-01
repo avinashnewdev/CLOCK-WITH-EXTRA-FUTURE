@@ -1,5 +1,7 @@
 package com.avinash.chronos
 
+import com.avinash.chronos.alarm.TapClickSound
+
 import android.Manifest
 import android.app.Activity
 import android.app.DatePickerDialog
@@ -1767,7 +1769,7 @@ private fun TopHeader(
         Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconButton(
-                onClick = onFullScreen,
+                onClick = { TapClickSound.play(); onFullScreen() },
                 modifier = Modifier.size(42.dp).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
                 Icon(
@@ -1777,7 +1779,7 @@ private fun TopHeader(
                 )
             }
             IconButton(
-                onClick = onThemeToggle,
+                onClick = { TapClickSound.play(); onThemeToggle() },
                 modifier = Modifier.size(42.dp).background(MaterialTheme.colorScheme.surface, CircleShape)
             ) {
                 Icon(
@@ -1800,7 +1802,7 @@ private fun FavoriteShortcut(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable { TapClickSound.play(); onClick() },
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface
     ) {
@@ -3745,7 +3747,7 @@ private fun CalendarTab(
             rangeEvents.forEach { (date, event) ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = event.id >= 0L) { onEdit(event) }.padding(7.dp),
+                        .clickable(enabled = event.id >= 0L) { TapClickSound.play(); onEdit(event) }.padding(7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.size(9.dp).clip(CircleShape).background(
@@ -4025,7 +4027,7 @@ private fun HabitsTab(
                     Box(
                         Modifier.size(32.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (stats.completedToday) habitColor else MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
-                            .clickable(enabled = view == "active") { onToggle(habit) },
+                            .clickable(enabled = view == "active") { TapClickSound.play(); onToggle(habit) },
                         contentAlignment = Alignment.Center
                     ) {
                         if (stats.completedToday) Icon(Icons.Rounded.CheckCircle, null, tint = Color.White)
@@ -4963,7 +4965,7 @@ private fun SegmentedTabs(items: List<String>, selected: String, accent: Color, 
             val active = item == selected
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
                 .testTag("chronos-segment-$item")
-                .clickable { onSelect(item) }.padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+                .clickable { TapClickSound.play(); onSelect(item) }.padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text(item, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
             }
@@ -4973,7 +4975,7 @@ private fun SegmentedTabs(items: List<String>, selected: String, accent: Color, 
 
 @Composable
 private fun PrimaryButton(label: String, accent: Color, modifier: Modifier = Modifier, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth().height(if (compact) 42.dp else 52.dp), enabled = enabled,
+    Button(onClick = { TapClickSound.play(); onClick() }, modifier = modifier.fillMaxWidth().height(if (compact) 42.dp else 52.dp), enabled = enabled,
         shape = RoundedCornerShape(if (compact) 16.dp else 18.dp), colors = ButtonDefaults.buttonColors(containerColor = accent),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp)) {
         Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -4983,7 +4985,7 @@ private fun PrimaryButton(label: String, accent: Color, modifier: Modifier = Mod
 @Composable
 private fun FilterChip(label: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
     Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (selected) accent.copy(alpha = .14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = .05f))
-        .clickable { onClick() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        .clickable { TapClickSound.play(); onClick() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Text(label, color = if (selected) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
