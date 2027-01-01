@@ -364,7 +364,7 @@ private fun ChronosApp(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val selectedTab = currentBackStackEntry?.arguments?.getString("primaryTab") ?: safeInitialTab
     fun navigateToPrimaryTab(tab: String) {
-        if (tab !in primaryTabs) return
+        if (tab !in primaryTabs || tab == selectedTab) return
         navController.navigate("tab/$tab") {
             launchSingleTop = true
             restoreState = true
