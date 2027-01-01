@@ -18,6 +18,7 @@ import android.graphics.RectF
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
+import androidx.glance.appwidget.updateAll
 import com.avinash.chronos.MainActivity
 import com.avinash.chronos.R
 import com.avinash.chronos.alarm.AlarmScheduler

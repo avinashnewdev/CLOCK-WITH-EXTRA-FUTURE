@@ -56,7 +56,7 @@ class FitClockGlanceWidget : GlanceAppWidget() {
             setCharSequence(R.id.fitclock_glance_live_clock, "setFormat12Hour", timePattern)
             setCharSequence(R.id.fitclock_glance_live_clock, "setFormat24Hour", timePattern)
             setTextColor(R.id.fitclock_glance_live_clock, textColor)
-            setTextSize(R.id.fitclock_glance_live_clock, android.util.TypedValue.COMPLEX_UNIT_SP, if (showSeconds) 27f else 33f)
+            setTextViewTextSize(R.id.fitclock_glance_live_clock, android.util.TypedValue.COMPLEX_UNIT_SP, if (showSeconds) 27f else 33f)
         }
 
         provideContent {
