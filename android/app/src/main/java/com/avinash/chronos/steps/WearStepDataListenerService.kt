@@ -33,9 +33,14 @@ class WearStepDataListenerService : WearableListenerService() {
                     data.getInt(WearStepDataProtocol.KEY_SCHEMA)
                 } else -1
                 val nowMinute = System.currentTimeMillis() / 60_000L
-                if (schema != WearStepDataProtocol.SCHEMA_VERSION) continue
-                if (!WearStepDataProtocol.isValidPath(item.uri.path, minuteEpoch)) continue
-                if (!CoreLogic.isValidWearStepMinute(minuteEpoch, steps, nowMinute)) continue
+                if (!WearStepDataProtocol.acceptsMinute(
+                        path = item.uri.path,
+                        schemaVersion = schema,
+                        minuteEpoch = minuteEpoch,
+                        steps = steps,
+                        nowMinuteEpoch = nowMinute
+                    )
+                ) continue
 
                 LocalStore.setWatchStepMinute(this, minuteEpoch, steps)
                 LocalStore.putLong(this, "wear_last_sync_at_ms", System.currentTimeMillis())
@@ -49,7 +54,7 @@ class WearStepDataListenerService : WearableListenerService() {
                     data.getLong(WearStepDataProtocol.KEY_UPDATED_AT)
                 } else 0L
                 val wallNow = System.currentTimeMillis()
-                if (updatedAt in (wallNow - 180_000L)..wallNow) {
+                if (WearStepDataProtocol.isRecentUpdateTimestamp(updatedAt, wallNow)) {
                     LocalStore.putLong(
                         this,
                         "lastStepAtMs",

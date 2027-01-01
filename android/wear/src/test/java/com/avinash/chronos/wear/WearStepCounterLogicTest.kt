@@ -45,6 +45,22 @@ class WearStepCounterLogicTest {
         assertEquals(0, update.snapshot.minuteSteps)
     }
 
+    @Test fun replayingTheSameCounterSampleDoesNotDoubleCountSteps() {
+        val previous = WearStepSnapshot("2026-12-31", 1_009L, 79L, 30_000L, 21, 1_020_000L)
+        val replay = WearStepCounterLogic.fromCounter(previous, "2026-12-31", 1_009L, 30_000L, 1_030_000L)
+        assertEquals(0L, replay.addedSteps)
+        assertEquals(79L, replay.snapshot.dailySteps)
+        assertEquals(21, replay.snapshot.minuteSteps)
+    }
+
+    @Test fun minuteBucketIsCappedWhenCounterDeltaIsImplausiblyLarge() {
+        val previous = WearStepSnapshot("2026-12-31", 1_000L, 3_990L, 30_000L, 3_999, 1_000_000L)
+        val next = WearStepCounterLogic.fromCounter(previous, "2026-12-31", 1_020L, 30_000L, 1_020_000L)
+        assertEquals(20L, next.addedSteps)
+        assertEquals(4_000, next.snapshot.minuteSteps)
+        assertEquals(4_010L, next.snapshot.dailySteps)
+    }
+
     @Test fun stepDetectorFallbackAddsSingleSteps() {
         val previous = WearStepSnapshot("2026-12-31", 0L, 10L, 30_000L, 4, 1_000_000L)
         val update = WearStepCounterLogic.addDetectorStep(previous, "2026-12-31", 30_000L, 1_010_000L)

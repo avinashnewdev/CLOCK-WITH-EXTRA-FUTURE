@@ -13,4 +13,23 @@ object WearStepDataProtocol {
 
     fun isValidPath(path: String?, minuteEpoch: Long): Boolean =
         minuteEpoch > 0L && path == pathForMinute(minuteEpoch)
+
+    fun acceptsMinute(
+        path: String?,
+        schemaVersion: Int,
+        minuteEpoch: Long,
+        steps: Int,
+        nowMinuteEpoch: Long
+    ): Boolean =
+        schemaVersion == SCHEMA_VERSION &&
+            isValidPath(path, minuteEpoch) &&
+            CoreLogic.isValidWearStepMinute(minuteEpoch, steps, nowMinuteEpoch)
+
+    fun isRecentUpdateTimestamp(
+        updatedAtMs: Long,
+        wallNowMs: Long,
+        maximumAgeMs: Long = 180_000L
+    ): Boolean =
+        updatedAtMs > 0L && wallNowMs >= updatedAtMs &&
+            maximumAgeMs > 0L && wallNowMs - updatedAtMs <= maximumAgeMs
 }

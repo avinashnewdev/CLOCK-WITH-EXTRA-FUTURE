@@ -28,9 +28,7 @@ object TimerCountdownNotifications {
     fun sync(context: Context, timers: List<TimerItem>) {
         createChannel(context)
         timers.forEach { timer ->
-            val remaining = if (timer.running) {
-                (timer.endAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
-            } else timer.remainingMs.coerceAtLeast(0L)
+            val remaining = TimerCountdownNotificationLogic.remainingMillis(timer, System.currentTimeMillis())
             if (remaining <= 0L) {
                 cancel(context, timer.id)
                 return@forEach
@@ -40,7 +38,7 @@ object TimerCountdownNotifications {
             val body = buildString {
                 append(timer.label)
                 append(" · ")
-                append(formatCountdown(remaining))
+                append(TimerCountdownNotificationLogic.formatCountdown(remaining))
                 append(if (running) " remaining" else " left")
             }
             val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -132,14 +130,6 @@ object TimerCountdownNotifications {
         }
     }
 
-    private fun formatCountdown(ms: Long): String {
-        val totalSeconds = (ms.coerceAtLeast(0L) + 999L) / 1000L
-        val hours = totalSeconds / 3600L
-        val minutes = (totalSeconds % 3600L) / 60L
-        val seconds = totalSeconds % 60L
-        return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
-        else "%02d:%02d".format(minutes, seconds)
-    }
 }
 
 /** Notification actions are explicit, app-internal broadcasts and operate on persisted timer state. */
@@ -154,31 +144,11 @@ class TimerCountdownActionReceiver : BroadcastReceiver() {
             return
         }
         val now = System.currentTimeMillis()
-        val updated = when (action) {
-            TimerCountdownNotifications.ACTION_PAUSE -> {
-                if (!timer.running) return
-                val remaining = (timer.endAtMs - now).coerceAtLeast(0L)
-                if (remaining <= 0L) return
-                AlarmScheduler.cancel(context, id)
-                timer.copy(running = false, endAtMs = 0L, remainingMs = remaining)
-            }
-            TimerCountdownNotifications.ACTION_RESUME -> {
-                if (timer.running || timer.remainingMs <= 0L) return
-                timer.copy(running = true, endAtMs = now + timer.remainingMs)
-            }
-            TimerCountdownNotifications.ACTION_RESET -> {
-                AlarmScheduler.cancel(context, id)
-                timer.copy(running = false, endAtMs = 0L, remainingMs = timer.durationMs)
-            }
-            TimerCountdownNotifications.ACTION_EXTEND -> {
-                if (timer.running) {
-                    val remaining = (timer.endAtMs - now).coerceAtLeast(0L) + 60_000L
-                    timer.copy(endAtMs = now + remaining, remainingMs = remaining)
-                } else {
-                    timer.copy(remainingMs = timer.remainingMs + 60_000L)
-                }
-            }
-            else -> return
+        val updated = TimerCountdownNotificationLogic.applyAction(timer, action, now) ?: return
+        if (action == TimerCountdownNotifications.ACTION_PAUSE ||
+            action == TimerCountdownNotifications.ACTION_RESET
+        ) {
+            AlarmScheduler.cancel(context, id)
         }
         val next = current.map { if (it.id == id) updated else it }
         LocalStore.saveTimers(context, next)
