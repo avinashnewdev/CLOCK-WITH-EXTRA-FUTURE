@@ -68,3 +68,28 @@ See [run #371](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/
 - PR #1 remains Draft and unmerged.
 - Do not merge to `main` until CI, visual and physical-device acceptance is complete.
 - Never commit or paste a keystore, signing password or release secret into source control.
+
+
+## Navigation smoke test — current investigation (1 January 2027)
+
+**Latest completed failure reviewed:** [CI run #53142952964](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53142952964), commit `74a38384e8981ff42ecd10d4d4f0`.
+
+- Phone/Wear build matrix, lint, debug/release APK and AAB creation completed successfully.
+- `TimerCountdownNotificationsTest` passed.
+- Both `LegacyPreferencesMigrationTest` cases passed.
+- `ChronosNavigationSmokeTest` failed after a 45-second timeout waiting for the Alarm destination marker. This was an instrumentation assertion failure; emulator termination and Netsim messages were cleanup output after the failure.
+- Repeated failures are recorded in [android/FAILURE_TRIAGE_LOG.md](FAILURE_TRIAGE_LOG.md). The exact failing test has not yet been marked fixed.
+
+**Current investigation changes on `native-android/chronos-v1`:**
+
+- Added stable `chronos-destination-content-<Destination>` tags to the nested Clock and Health screen headings.
+- Changed the navigation test to query those tags instead of visible English strings, which are not reliable across the app's Hinglish localization.
+- Changed the nested-tab interaction to a real pointer tap and added a selected-state checkpoint to distinguish an unhandled tap from a destination assertion failure.
+- Kept the Android app design and labels unchanged.
+- Kept one installable phone app artifact named `fitclock-android-app`. The workflow uploads emulator diagnostics only when the CI job fails; normal successful runs publish only the phone APK artifact. Wear and lint outputs remain build/verification steps, not additional phone apps.
+
+**Verification state:** the current source changes are committed, but their exact emulator test has not yet passed in CI. Run #53147902194 and the intermediate runs were canceled when newer branch commits superseded them. Do not call the navigation issue resolved until a run on the current head passes the exact test.
+
+## Skill-guided failure handling
+
+The HTML-to-native skill's Android guide, troubleshooting playbook, failure-triage template and Google's upstream `testing-setup` skill were reviewed read-only. The approach is to preserve the existing Compose stack, change one test oracle at a time, retain failure evidence, and rerun the exact instrumented journey. No broad dependency/toolchain migration was introduced.
