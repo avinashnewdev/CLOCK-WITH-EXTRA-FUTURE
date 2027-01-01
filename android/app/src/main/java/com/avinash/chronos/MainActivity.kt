@@ -771,14 +771,16 @@ private fun ChronosApp(
                 Modifier.fillMaxSize().pointerInput(context) {
                     val clickSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
+                        // This is a passive app-wide sound observer. Observe in Final so
+                        // child controls (tabs, buttons, switches) process the tap first.
                         val down = awaitFirstDown(
                             requireUnconsumed = false,
-                            pass = PointerEventPass.Initial
+                            pass = PointerEventPass.Final
                         )
                         var moved = false
                         var pressed = true
                         while (pressed) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val event = awaitPointerEvent(PointerEventPass.Final)
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change == null) {
                                 pressed = false
