@@ -163,5 +163,5 @@ The authoritative source remains `USE GPT /HTML.TXT`. Native work is Kotlin/Jetp
 - Added a Jetpack Glance live-clock widget. Glance handles the layout and embeds a platform TextClock for live time; the legacy RemoteViews designer continues to support saved per-instance designs.
 - Primary navigation uses a Compose Navigation NavHost for Clock, Calendar, Health, Habits, Widgets and Settings. Existing nested page state is intentionally retained.
 - Data migration tests use isolated named test preferences. They never call clear() on the actual user's `chronos_native_v1` preferences.
-- Current CI #365 failed only at Hilt Java processing: Kotlin metadata 2.5.0 was newer than the reader bundled with Dagger 2.61. A narrowly scoped KSP metadata 2.5.0 dependency has been added as a candidate fix; this batch still needs a consolidated CI confirmation.
+- Current CI #365 failed only at Hilt Java processing: Kotlin metadata 2.5.0 was newer than the reader bundled with Dagger 2.61. A narrowly scoped KSP dependency constraint for `kotlin-metadata-jvm:2.5.0` has been added, following the Dagger maintainer workaround; the consolidated CI run still needs to confirm it.
 - Physical device audio, notifications, GPS, Wear pairing, all 17 visual comparisons and final signed release acceptance remain pending.
