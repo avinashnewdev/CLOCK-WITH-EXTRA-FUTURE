@@ -141,6 +141,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -559,27 +560,70 @@ private fun ChronosApp(
     )
 
     LaunchedEffect(Unit) {
+        data class RefreshSnapshot(
+            val atMs: Long,
+            val steps: Long,
+            val history: List<StepDayRecord>,
+            val walkingSeconds: Long,
+            val runningSeconds: Long,
+            val activityState: String,
+            val stepDetectorAvailable: Boolean,
+            val stepFallbackActive: Boolean,
+            val timers: List<TimerItem>
+        )
+
         while (true) {
-            now = System.currentTimeMillis()
-            LocalStore.archiveStepDayIfNeeded(context)
-            stepCount = LocalStore.mergedStepTotalForDate(context, LocalDate.now(), LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L))
-            stepHistory = LocalStore.stepHistory(context)
-            walkingSeconds = LocalStore.getLong(context, "step_walk_seconds", 0L)
-            runningSeconds = LocalStore.getLong(context, "step_run_seconds", 0L)
-            stepActivityState = LocalStore.getString(context, "step_activity_state", "idle")
-            stepDetectorAvailable = LocalStore.getBoolean(context, "step_detector_available", false)
-            stepFallbackActive = LocalStore.getBoolean(context, "step_fallback_active", false)
-            val refreshed = LocalStore.timers(context).map { timer ->
-                if (timer.running) {
-                    val left = (timer.endAtMs - now).coerceAtLeast(0L)
-                    if (left == 0L) timer.copy(running = false, remainingMs = 0L)
-                    else timer.copy(remainingMs = left)
-                } else timer
+            // SharedPreferences JSON decoding and timer persistence must not run on
+            // the UI thread. The one-second clock refresh used to parse step-minute
+            // buckets and histories on main, causing thousands of skipped emulator
+            // frames and starving navigation/instrumentation gestures.
+            val snapshot = withContext(Dispatchers.IO) {
+                val refreshedAt = System.currentTimeMillis()
+                LocalStore.archiveStepDayIfNeeded(context)
+                val refreshedSteps = LocalStore.mergedStepTotalForDate(
+                    context,
+                    LocalDate.now(),
+                    LocalStore.getLong(context, StepTrackingService.KEY_DAILY, 0L)
+                )
+                val refreshedHistory = LocalStore.stepHistory(context)
+                val refreshedWalkingSeconds = LocalStore.getLong(context, "step_walk_seconds", 0L)
+                val refreshedRunningSeconds = LocalStore.getLong(context, "step_run_seconds", 0L)
+                val refreshedActivityState = LocalStore.getString(context, "step_activity_state", "idle")
+                val refreshedDetectorAvailable = LocalStore.getBoolean(context, "step_detector_available", false)
+                val refreshedFallbackActive = LocalStore.getBoolean(context, "step_fallback_active", false)
+                val storedTimers = LocalStore.timers(context)
+                val refreshedTimers = storedTimers.map { timer ->
+                    if (timer.running) {
+                        val left = (timer.endAtMs - refreshedAt).coerceAtLeast(0L)
+                        if (left == 0L) timer.copy(running = false, remainingMs = 0L)
+                        else timer.copy(remainingMs = left)
+                    } else timer
+                }
+                if (refreshedTimers != storedTimers) {
+                    LocalStore.saveTimers(context, refreshedTimers)
+                }
+                RefreshSnapshot(
+                    atMs = refreshedAt,
+                    steps = refreshedSteps,
+                    history = refreshedHistory,
+                    walkingSeconds = refreshedWalkingSeconds,
+                    runningSeconds = refreshedRunningSeconds,
+                    activityState = refreshedActivityState,
+                    stepDetectorAvailable = refreshedDetectorAvailable,
+                    stepFallbackActive = refreshedFallbackActive,
+                    timers = refreshedTimers
+                )
             }
-            if (refreshed != timers) {
-                timers = refreshed
-                LocalStore.saveTimers(context, refreshed)
-            }
+
+            now = snapshot.atMs
+            stepCount = snapshot.steps
+            stepHistory = snapshot.history
+            walkingSeconds = snapshot.walkingSeconds
+            runningSeconds = snapshot.runningSeconds
+            stepActivityState = snapshot.activityState
+            stepDetectorAvailable = snapshot.stepDetectorAvailable
+            stepFallbackActive = snapshot.stepFallbackActive
+            if (snapshot.timers != timers) timers = snapshot.timers
             delay(1000)
         }
     }
@@ -4995,6 +5039,7 @@ private fun SegmentedTabs(items: List<String>, selected: String, accent: Color, 
             val active = item == selected
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
                 .testTag("chronos-segment-$item")
+                .semantics { selected = active }
                 .clickable { onSelect(item) }.padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text(item, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
