@@ -366,10 +366,16 @@ private fun ChronosApp(
     val selectedTab = currentBackStackEntry?.arguments?.getString("primaryTab") ?: safeInitialTab
     fun navigateToPrimaryTab(tab: String) {
         if (tab !in primaryTabs || tab == selectedTab) return
+        // All six tabs share one parameterized destination. Do not combine
+        // launchSingleTop/restoreState here: Navigation can restore the previous
+        // argument bundle for that shared destination, leaving the requested tab
+        // uncomposed even though the bottom-nav click was accepted.
         navController.navigate("tab/$tab") {
-            launchSingleTop = true
-            restoreState = true
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = false
+            restoreState = false
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = false
+            }
         }
     }
     var clockPage by remember { mutableStateOf(if (safeInitialTab == "Clock") initialPage else "Clock") }
