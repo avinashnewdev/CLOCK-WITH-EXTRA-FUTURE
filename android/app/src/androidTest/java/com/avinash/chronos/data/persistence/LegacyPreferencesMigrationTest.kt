@@ -101,6 +101,7 @@ class LegacyPreferencesMigrationTest {
         assertEquals(1_735_689_600_000L, migrated[longPreferencesKey("lastStepAtMs")])
         assertEquals(0.82f, migrated[floatPreferencesKey("widgetOpacity")] ?: 0f, 0.0001f)
         assertEquals(setOf("Asia/Tokyo", "Europe/London"), migrated[stringSetPreferencesKey("worldCities")])
+        assertEquals(null, migrated[stringPreferencesKey("alarms")])
 
         // The old source stays available for every existing LocalStore consumer.
         assertEquals(

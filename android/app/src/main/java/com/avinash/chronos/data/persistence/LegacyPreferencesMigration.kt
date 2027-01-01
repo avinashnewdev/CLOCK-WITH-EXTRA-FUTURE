@@ -58,7 +58,15 @@ class LegacyPreferencesMigration @Inject constructor(
         dataStore.edit { preferences ->
             source.all.forEach { (key, value) ->
                 when (value) {
-                    is String -> preferences[stringPreferencesKey(key)] = value
+                    // JSON arrays/objects are record payloads, not settings. They
+                    // remain in the Room mirror and the unchanged legacy store until their
+                    // domain repositories are migrated.
+                    is String -> {
+                        val trimmed = value.trimStart()
+                        if (!trimmed.startsWith("[") && !trimmed.startsWith("{")) {
+                            preferences[stringPreferencesKey(key)] = value
+                        }
+                    }
                     is Boolean -> preferences[booleanPreferencesKey(key)] = value
                     is Int -> preferences[intPreferencesKey(key)] = value
                     is Long -> preferences[longPreferencesKey(key)] = value
