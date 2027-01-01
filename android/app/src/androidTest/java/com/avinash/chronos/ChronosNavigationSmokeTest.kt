@@ -132,22 +132,14 @@ class ChronosNavigationSmokeTest {
     }
 
     private fun waitForDestinationContent(label: String) {
-        // Verify the actual destination content rather than relying on the
-        // selected-state semantics node, whose merged representation differs
-        // across Compose versions. Each marker is unique to its destination.
-        val expectedText = when (label) {
-            "Alarm" -> "Alarms"
-            "Timer" -> "Custom timer"
-            "Stopwatch" -> "Lap details"
-            "World" -> "World clock"
-            "Fitness" -> "Body profile"
-            "Breathing" -> "Guided breathing"
-            "Sleep" -> "Bedtime & sleep schedule"
-            "Reminders" -> "Custom reminders"
-            else -> error("No destination content marker configured for '$label'.")
-        }
-        checkpoint("Waiting for destination content: $expectedText")
-        val content = composeRule.onAllNodesWithText(expectedText, substring = true)
+        // Match stable destination tags instead of localized visible strings.
+        // ChronosText intentionally renders Hinglish by default, so English text
+        // assertions can fail even when the requested screen is already visible.
+        val content = composeRule.onAllNodesWithTag(
+            "chronos-destination-content-$label",
+            useUnmergedTree = true
+        )
+        checkpoint("Waiting for destination semantics tag: chronos-destination-content-$label")
         composeRule.waitUntil(timeoutMillis = 45_000L) {
             advanceUiFrame()
             content.fetchSemanticsNodes().isNotEmpty()
