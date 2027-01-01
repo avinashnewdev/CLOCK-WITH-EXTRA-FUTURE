@@ -194,6 +194,7 @@ import com.avinash.chronos.data.TimerItem
 import com.avinash.chronos.data.WorkoutItem
 import com.avinash.chronos.data.WorkoutSession
 import com.avinash.chronos.data.WidgetDesignItem
+import com.avinash.chronos.data.persistence.FitClockSettingsViewModel
 import com.avinash.chronos.data.WalkRoutePoint
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
