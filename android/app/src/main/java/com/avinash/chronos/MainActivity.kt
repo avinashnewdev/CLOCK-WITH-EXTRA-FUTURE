@@ -5039,8 +5039,10 @@ private fun SegmentedTabs(items: List<String>, selectedTab: String, accent: Colo
         items.forEach { item ->
             val active = item == selectedTab
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
-                .testTag("chronos-segment-$item")
                 .selectable(selected = active, role = Role.Tab, onClick = { onSelect(item) })
+                // Keep the test tag inside the selectable semantics node so merged
+                // accessibility/test semantics expose both the tag and selected state.
+                .testTag("chronos-segment-$item")
                 .padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text(item, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
