@@ -41,16 +41,28 @@ class TimerCountdownNotificationsTest {
         try {
             TimerCountdownNotifications.sync(context, listOf(timer))
 
-            val posted = notificationManager.activeNotifications.firstOrNull { active ->
-                active.notification.channelId == TimerCountdownNotifications.CHANNEL_ID &&
-                    active.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-                        ?.contains(label) == true
+            fun findPostedNotification(): Notification? =
+                notificationManager.activeNotifications.firstOrNull { active ->
+                    active.notification.channelId == TimerCountdownNotifications.CHANNEL_ID &&
+                        active.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+                            ?.contains(label) == true
+                }?.notification
+
+            // notify() crosses a Binder boundary; activeNotifications may briefly return
+            // the previous snapshot immediately after sync() returns on a busy emulator.
+            val postingDeadline = SystemClock.uptimeMillis() + 5_000L
+            var postedNotification = findPostedNotification()
+            while (postedNotification == null && SystemClock.uptimeMillis() < postingDeadline) {
+                SystemClock.sleep(50L)
+                postedNotification = findPostedNotification()
             }
-            val postedNotification = requireNotNull(posted) {
-                "Timer countdown notification should be posted"
-            }.notification
-            assertEquals("The running timer notification must expose Pause, Reset and +1 min.", 3, postedNotification.actions.size)
-            assertTrue("Running countdown must remain ongoing.", (postedNotification.flags and Notification.FLAG_ONGOING_EVENT) != 0)
+            val notification = requireNotNull(postedNotification) {
+                "Timer countdown notification should be posted within 5 seconds " +
+                    "(notificationsEnabled=${androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()}, " +
+                    "channelImportance=${notificationManager.getNotificationChannel(TimerCountdownNotifications.CHANNEL_ID)?.importance})"
+            }
+            assertEquals("The running timer notification must expose Pause, Reset and +1 min.", 3, notification.actions.size)
+            assertTrue("Running countdown must remain ongoing.", (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0)
             assertEquals(
                 NotificationManager.IMPORTANCE_LOW,
                 notificationManager.getNotificationChannel(TimerCountdownNotifications.CHANNEL_ID)?.importance
