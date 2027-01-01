@@ -10,6 +10,6 @@
 8. Added a Glance live-clock widget using AndroidRemoteViews/TextClock interoperability. Legacy widget instances remain enabled so saved per-design configuration is not lost; full designer parity is pending.
 9. Prepared optional phone and Wear release signing from the same environment variables and GitHub secrets because Wear Data Layer pairing requires a common signing identity. No keystore or password is committed.
 10. Did not merge PR #1 or label visual/device acceptance complete without screenshot and physical-device evidence.
-11. Fixed the Dagger 2.61 / Kotlin 2.5.0 metadata mismatch by adding `kotlin-metadata-jvm:2.5.0` only to the app KSP configuration, following the Dagger maintainer workaround in [issue #5415](https://github.com/google/dagger/issues/5415). This fix must be verified by the consolidated CI run.
+11. Fixed the Dagger 2.61 / Kotlin 2.5.0 metadata mismatch by adding a `kotlin-metadata-jvm:2.5.0` dependency constraint only to the app KSP configuration, following the Dagger maintainer workaround in [issue #5415](https://github.com/google/dagger/issues/5415). This fix must be verified by the consolidated CI run.
 12. Kept the old RemoteViews custom widget provider active alongside Glance so saved per-instance user widget configuration is preserved.
 13. Did not claim a local Android build: the working environment has no Android SDK and no Gradle executable.
