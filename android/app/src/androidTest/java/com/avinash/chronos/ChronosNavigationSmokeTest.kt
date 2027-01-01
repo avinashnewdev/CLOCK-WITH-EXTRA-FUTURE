@@ -138,15 +138,11 @@ class ChronosNavigationSmokeTest {
         ).fetchSemanticsNode().boundsInRoot
         checkpoint("Nested destination touch bounds: $label target=$targetBounds viewport=$viewportBounds")
 
-        // Dispatch through the selectable node's semantics action. This avoids
-        // coordinate-based pointer taps being lost by the horizontally scrolling
-        // parent on slow software-rendered CI emulators.
+        // Use Compose's actual click action for the selectable tab, then verify
+        // that the requested destination UI is rendered. This checks app behavior,
+        // not just a possibly stale selected-state snapshot in the test semantics tree.
         target.performClick()
-        composeRule.waitUntil(timeoutMillis = 45_000L) {
-            advanceUiFrame()
-            runCatching { target.assertIsSelected(); true }.getOrDefault(false)
-        }
-        checkpoint("Nested destination selected after tap: $label=true")
+        checkpoint("Nested tab click action dispatched: $label")
         waitForDestinationContent(label)
     }
 
