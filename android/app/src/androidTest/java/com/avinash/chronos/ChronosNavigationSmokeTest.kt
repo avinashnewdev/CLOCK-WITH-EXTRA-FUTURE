@@ -132,7 +132,8 @@ class ChronosNavigationSmokeTest {
         }
         checkpoint("Startup splash cleared")
 
-        clickTab("Clock")
+        // The Activity starts on Clock; assert the default nested tab without reselecting it.
+        waitForSegment("Clock")
         listOf("Alarm", "Timer", "Stopwatch", "World").forEach(::clickSegment)
 
         clickTab("Calendar")
