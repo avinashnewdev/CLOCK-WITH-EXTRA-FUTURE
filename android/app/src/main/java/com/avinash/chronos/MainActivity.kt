@@ -2208,7 +2208,7 @@ private fun ClockTab(
             }
             "Alarm" -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Alarms", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Alarms", modifier = Modifier.testTag("chronos-destination-content-Alarm"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     PrimaryButton("+ New alarm", accent, onClick = onAddAlarm, compact = true)
                 }
                 if (alarms.isEmpty()) EmptyHint("No alarms yet. Add your first alarm.")
@@ -2265,7 +2265,7 @@ private fun ClockTab(
                 val validTimer = h in 0..24 && minute in 0..59 && second in 0..59 &&
                     totalSeconds in 1L..86_400L && (h < 24 || (minute == 0 && second == 0))
                 CardSurface {
-                    Text("Custom timer (1 second to 24 hours)", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Custom timer (1 second to 24 hours)", modifier = Modifier.testTag("chronos-destination-content-Timer"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     TimerDialPreview(totalSeconds = totalSeconds, accent = accent)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(timerHours, onTimerHours, label = { Text("Hours") }, singleLine = true,
@@ -2435,7 +2435,7 @@ private fun ClockTab(
                     }
                 }
                 CardSurface {
-                    Text("Lap details", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Lap details", modifier = Modifier.testTag("chronos-destination-content-Stopwatch"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     if (lapSplits.size > 1) {
                         Text("Average lap · ${formatStopwatch(lapSplits.average().toLong())}", color = AppMuted, fontSize = 11.sp)
                     }
@@ -2482,7 +2482,7 @@ private fun ClockTab(
                     )
                 }.take(if (query.isBlank()) 8 else 30).toList()
                 CardSurface {
-                    Text("World clock", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("World clock", modifier = Modifier.testTag("chronos-destination-content-World"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = worldInput,
                         onValueChange = onWorldInput,
@@ -3257,7 +3257,7 @@ private fun HealthTab(
                 val bmi = if (parsedWeight != null && parsedHeight != null) CoreLogic.bmiValue(parsedWeight, parsedHeight) else null
                 val stepLength = parsedHeight?.let(CoreLogic::estimatedStepLengthCm)
                 CardSurface {
-                    Text("Body profile", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Body profile", modifier = Modifier.testTag("chronos-destination-content-Fitness"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             localAge, { localAge = it.filter(Char::isDigit).take(3) },
@@ -3399,7 +3399,7 @@ private fun HealthTab(
                     label = "breathingScale"
                 )
                 CardSurface {
-                    Text("Guided breathing", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Guided breathing", modifier = Modifier.testTag("chronos-destination-content-Breathing"), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
                         Box(
                             Modifier.size((150 * scale).dp)
@@ -3435,7 +3435,7 @@ private fun HealthTab(
                 }
 
                 CardSurface {
-                    Text("Bedtime & sleep schedule", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Bedtime & sleep schedule", modifier = Modifier.testTag("chronos-destination-content-Sleep"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text("Target bedtime and wake-up time", fontSize = 12.sp, color = AppMuted)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -3566,7 +3566,7 @@ private fun HealthTab(
             }
             "Reminders" -> HealthPageContent {
                 CardSurface {
-                    Text("Custom reminders", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Custom reminders", modifier = Modifier.testTag("chronos-destination-content-Reminders"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             OutlinedTextField(reminderText, { reminderText = it }, label = { Text("Reminder text") },
