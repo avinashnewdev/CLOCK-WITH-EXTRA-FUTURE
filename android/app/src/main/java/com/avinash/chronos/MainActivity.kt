@@ -1397,7 +1397,6 @@ private fun ChronosApp(
                 }
                         }
                     }
-                }
                 if (!fullScreenClock) BottomNavigation(selectedTab, accent, isDark, onSelect = ::navigateToPrimaryTab)
             }
         }
