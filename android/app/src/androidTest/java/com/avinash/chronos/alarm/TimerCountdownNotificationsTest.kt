@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -58,14 +59,20 @@ class TimerCountdownNotificationsTest {
             TimerCountdownNotifications.cancel(context, timerId)
         }
 
-        assertFalse(
-            "Cancel must remove the timer's posted notification.",
+        fun hasPostedTimerNotification(): Boolean =
             notificationManager.activeNotifications.any { active ->
                 active.notification.channelId == TimerCountdownNotifications.CHANNEL_ID &&
                     active.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
                         ?.contains(label) == true
             }
-        )
+
+        // NotificationManager updates can cross a Binder boundary; allow its active-list
+        // snapshot to observe the cancellation before asserting on the platform state.
+        val cancellationDeadline = SystemClock.uptimeMillis() + 2_000L
+        while (hasPostedTimerNotification() && SystemClock.uptimeMillis() < cancellationDeadline) {
+            SystemClock.sleep(50L)
+        }
+        assertFalse("Cancel must remove the timer's posted notification.", hasPostedTimerNotification())
     }
 
     private fun grantNotificationPermissionWhenRequired(context: Context) {
