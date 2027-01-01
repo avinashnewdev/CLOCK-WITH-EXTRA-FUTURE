@@ -75,48 +75,11 @@ jobs:
           :wear:assembleRelease
           --continue
           --stacktrace
-      - name: Upload Android Lint reports
-        if: always()
+      - name: Upload the single FitClock Android app APK
         uses: actions/upload-artifact@v7
         with:
-          name: android-lint-reports
-          path: |
-            android/app/build/reports/lint-results-release.html
-            android/app/build/reports/lint-results-release.sarif
-            android/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
-            android/wear/build/reports/lint-results-release.html
-            android/wear/build/reports/lint-results-release.sarif
-            android/wear/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: chronos-debug-apk
+          name: fitclock-android-app
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload Wear OS debug APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: chronos-wear-debug-apk
-          path: android/wear/build/outputs/apk/debug/wear-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload Wear OS release APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: chronos-wear-release
-          path: android/wear/build/outputs/apk/release/wear-release*.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload release APK and AAB (signed only when CI secrets are configured)
-        uses: actions/upload-artifact@v7
-        with:
-          name: chronos-release-app
-          path: |
-            android/app/build/outputs/apk/release/app-release*.apk
-            android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
       - name: Run native navigation smoke test on Android emulator
@@ -149,14 +112,3 @@ jobs:
             adb logcat -d -v time > android/ci-diagnostics/emulator-logcat.txt 2>&1 || true;
             printf 'connectedDebugAndroidTest exit code: %s\n' "$test_status" > android/ci-diagnostics/test-exit-code.txt;
             exit "$test_status"
-      - name: Upload emulator smoke-test diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: emulator-smoke-diagnostics
-          path: |
-            android/app/build/reports/androidTests/connected/debug/**
-            android/app/build/outputs/androidTest-results/connected/debug/**
-            android/ci-diagnostics/**
-          if-no-files-found: ignore
-          retention-days: 14
