@@ -1,58 +1,53 @@
-# Chronos Android native port — build status
+# FitClock native Android — build and acceptance status
 
-**Snapshot:** 31 December 2026  
-**Working branch:** `native-android/chronos-v1`  
-**Pull request:** [Draft PR #1](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/pull/1) — open, unmerged and intentionally Draft.  
-**Base branch:** `main`  
-**Main branch:** unchanged by the native implementation.  
-**Latest verified head:** `9f64b1232a7317379e9e1f67d063f9df51c482b4`
+**Snapshot:** 1 January 2027  
+**PR:** [#1](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/pull/1), open and Draft; not merged.  
+**Base:** `main` (unchanged).  
+**Latest observed PR CI:** [run #365](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53083893506), commit `877f19e556121e6ecc3aadb87bf9d8195aaef154`.
 
-## Source and acceptance rules
+## Latest CI #365 — failed at Hilt processor compilation
 
-- `USE GPT /HTML.TXT` is the authoritative prototype/FRD.
-- The source prototype contains 14 internal screens and six main navigation tabs; the agreed visual acceptance checklist covers 17 screen/flow areas and states.
-- Native implementation is Kotlin + Jetpack Compose. No WebView shortcut is used.
-- Preserve the original HTML design and behavior. Do not merge PR #1 until CI, visual comparison and physical-device acceptance are complete.
+| Gate | Run #365 result |
+|---|---|
+| JDK 17 / Gradle 9.6 setup | Passed |
+| Android SDK installation | Passed |
+| Phone Android Lint | Passed |
+| Wear OS unit tests | Passed |
+| Wear OS Android Lint | Passed |
+| Wear OS debug/release APK | Built |
+| Phone Kotlin debug/release compilation | Passed |
+| Phone Hilt Java compilation | **Failed** for debug and release |
+| Phone unit-test task | Not completed |
+| Phone debug/release APK and release AAB | Not completed |
+| Emulator navigation smoke test | Skipped because the earlier build step failed |
 
-## Latest successful CI verification
+**Root cause:** Kotlin compiler metadata is version 2.5.0, but the Dagger/Hilt 2.61 processor's metadata reader only accepts up to 2.4.0. This is not an Android SDK or source-Kotlin syntax failure.
 
-- Workflow: [Android build, run #321](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/52927838853)
-- Commit: `9f64b1232a7317379e9e1f67d063f9df51c482b4`
-- Result: **success**.
-- Passed steps: JDK/Gradle setup, Android SDK installation, phone app unit tests, phone Android Lint, debug APK build, release APK build, release AAB build, Wear OS unit tests, Wear OS Android Lint, Wear OS debug/release APK builds and artifact uploads.
-- Lint report result: phone app **0 errors, 101 warnings, 2 hints**; Wear OS **0 errors, 24 warnings**. Warnings remain visible and have not been suppressed with a lint baseline.
-- Artifacts from run #321: `chronos-debug-apk` (60,319,563 bytes), `chronos-wear-debug-apk` (2,938,145 bytes), `chronos-release-unsigned` (76,534,011 bytes), `chronos-wear-release-unsigned` (2,455,217 bytes), and `android-lint-reports`.
-- The release APK/AAB artifacts are **unsigned**. Their successful assembly does not mean a signed or release-certified package exists.
+**Candidate fix now in the temporary batch:** add `org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0` only to the app's `ksp` configuration, matching the Dagger maintainer's workaround in [google/dagger#5415](https://github.com/google/dagger/issues/5415). It has not yet been CI-verified; the next workflow run must confirm it.
 
-## Code-only improvements in the latest pass
+The older [run #321](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/52927838853) succeeded on commit `9f64b1232a7317379e9e1f67d063f9df51c482b4`, before the current Hilt/Room/Glance/architecture batch. It is historical green evidence, not proof for the new code.
 
-- Added Android Lint gates for both app and Wear OS, plus CI upload of HTML/SARIF/text lint reports even when a lint task fails.
-- Fixed Wear OS standalone metadata and explicit permission handling around Activity Recognition and legacy GPS provider updates.
-- Replaced API-34-only `LocalDate.ofInstant` usage with API-26-compatible `Instant.atZone(...).toLocalDate()`.
-- Replaced non-observable system-locale reads in Compose screens with `LocalConfiguration` and collected offline map metadata with Compose state.
-- Bundled the official Manrope variable font for offline UI typography and included its SIL Open Font License in app resources. The main app text, clock and widget designer preview use the bundled family by default.
-- Updated the README, toolchain and acceptance records to match the actual branch implementation and build settings.
+## Current implementation batch
 
-These changes are CI-verified on run #321. Pixel-perfect appearance, physical device behavior and OEM integration are not established by CI.
+- Added ten deterministic original PCM16 WAV alarm tunes (44.1 kHz, 10 seconds each), 20-second preview playback, and the original generated 1.2-second tap-click.
+- Added alarm recurrence, timer-notification action, GPS mock-fix and Wear minute-bucket regression tests.
+- Added a Room mirror table, Preferences DataStore provider, Hilt setup, repository and settings ViewModel. The migration test uses an isolated SharedPreferences name and never clears the real `chronos_native_v1` store.
+- Primary destinations now use Compose Navigation `NavHost`; the existing nested page state remains to preserve behavior.
+- Added a Jetpack Glance live-clock widget. Legacy RemoteViews designer instances remain active for compatibility; full per-design Glance parity is incomplete.
+- Added optional environment/CI-secret release signing for phone and Wear modules. No signing secrets or keystore are committed.
 
-## Required acceptance before merge/release
+## Still not release-accepted
 
-1. Compare the agreed 17 visual areas and responsive states against the HTML reference; record screenshots and fix differences without redesigning. No visual area is yet signed off by pixel-level comparison.
-2. Test Calendar/Alarm/Timer notifications, reboot and Doze behavior on a real Android device.
-3. Download an offline route pack and verify it renders with network disabled.
-4. Test GPS, hardware step counter/fallback, fitness calculations and battery/route accuracy.
-5. Pair a Wear OS watch and verify minute-bucket synchronization and deduplication.
-6. Verify Health Connect provider availability, each requested permission and actual Steps/Heart Rate/SpO2 records.
-7. Test Android system speech recognition with microphone/provider available and unavailable.
-8. Test weather online, timeout, offline cache and stale-cache indication.
-9. Check widget creation/update/font/style on supported OEM launchers.
-10. Test the breathing screen with TalkBack and verify phase announcements are understandable and not excessively repeated.
-11. Run final regression on the target physical device and record device acceptance.
-12. Sign only with the owner's private keystore, stored outside the repository and CI logs.
+1. Run the full workflow after promoting the reviewed batch; confirm Hilt KSP compatibility, all phone tests/builds and the emulator navigation job.
+2. Complete the full Room entity/repository cutover and screen-specific ViewModel migration. Current Room table is a safety mirror, not normalized domain storage.
+3. Compare all 17 visual areas against v24 HTML with paired screenshots; the current audit is source-level, not pixel-level sign-off.
+4. Run physical Android tests for alarms/audio, notifications, reboot/Doze, mock/real GPS, sensor behavior, offline map packs and OEM launcher widgets.
+5. Pair a real Wear OS watch and validate synchronization; verify Health Connect on a supported device.
+6. Supply the private signing keystore through GitHub secrets and verify signed phone/Wear artifacts. Until then, release artifacts remain unsigned.
+7. Complete regression, accessibility/TalkBack and device acceptance before considering merge.
 
 ## Release safety
 
-- PR #1 must remain Draft and unmerged until the acceptance list passes.
-- `main` must remain unchanged during this transition.
-- CI release APK/AAB outputs are unsigned. Do not describe them as signed or release-certified.
-- Never commit or paste keystore material, passwords, API tokens or signing secrets into the repository or chat.
+- PR #1 remains Draft and unmerged.
+- Do not merge to `main` until CI, visual and physical-device acceptance is complete.
+- Never commit or paste a keystore, signing password or release secret into source control.
