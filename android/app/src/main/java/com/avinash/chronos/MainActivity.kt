@@ -151,6 +151,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.avinash.chronos.health.HealthConnectRepository
@@ -336,9 +342,21 @@ private fun ChronosApp(
     val context = LocalContext.current
     val activity = context as? Activity
     var startupSplashVisible by remember { mutableStateOf(showStartupSplash) }
-    var selectedTab by remember { mutableStateOf(initialTab) }
-    var clockPage by remember { mutableStateOf(if (initialTab == "Clock") initialPage else "Clock") }
-    var healthPage by remember { mutableStateOf(if (initialTab == "Health") initialPage else "Steps") }
+    val primaryTabs = listOf("Clock", "Calendar", "Health", "Habits", "Widgets", "Settings")
+    val safeInitialTab = initialTab.takeIf { it in primaryTabs } ?: "Clock"
+    val navController = rememberNavController()
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val selectedTab = currentBackStackEntry?.arguments?.getString("primaryTab") ?: safeInitialTab
+    fun navigateToPrimaryTab(tab: String) {
+        if (tab !in primaryTabs) return
+        navController.navigate("tab/$tab") {
+            launchSingleTop = true
+            restoreState = true
+            popUpTo(navController.graph.startDestinationId) { saveState = true }
+        }
+    }
+    var clockPage by remember { mutableStateOf(if (safeInitialTab == "Clock") initialPage else "Clock") }
+    var healthPage by remember { mutableStateOf(if (safeInitialTab == "Health") initialPage else "Steps") }
     var language by remember { mutableStateOf(LocalStore.getString(context, "language", "hi")) }
     var theme by remember { mutableStateOf(LocalStore.getString(context, "theme", "light")) }
     var accentHex by remember { mutableStateOf(LocalStore.getString(context, "accent", "#F2601F")) }
@@ -613,7 +631,7 @@ private fun ChronosApp(
                     context, command.durationMs, timers, timerRepeat, timerTone, timerVibrationMode,
                     timerVolume, timerSoundDuration
                 ) { timers = it }
-                selectedTab = "Clock"
+                navigateToPrimaryTab("Clock")
                 clockPage = "Timer"
                 showLocalizedToast(context, "Voice timer started", Toast.LENGTH_SHORT)
             }
@@ -623,12 +641,12 @@ private fun ChronosApp(
                     AlarmItem(hour = command.hour, minute = command.minute, label = "Voice alarm", repeat = "once"),
                     alarms
                 ) { alarms = it }
-                selectedTab = "Clock"
+                navigateToPrimaryTab("Clock")
                 clockPage = "Alarm"
                 showLocalizedToast(context, "Voice alarm set", Toast.LENGTH_SHORT)
             }
             is VoiceCommand.Stopwatch -> {
-                selectedTab = "Clock"
+                navigateToPrimaryTab("Clock")
                 clockPage = "Stopwatch"
                 when (command.action) {
                     StopwatchAction.START -> {
@@ -720,7 +738,20 @@ private fun ChronosApp(
                     )
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (selectedTab) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = "tab/$safeInitialTab",
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        composable(
+                            route = "tab/{primaryTab}",
+                            arguments = listOf(navArgument("primaryTab") { type = NavType.StringType })
+                        ) { backStackEntry ->
+                            val primaryTab = backStackEntry.arguments
+                                ?.getString("primaryTab")
+                                ?.takeIf { it in primaryTabs }
+                                ?: "Clock"
+                            when (primaryTab) {
                         "Clock" -> ClockTab(
                             page = clockPage, onPage = { clockPage = it }, now = now,
                             clockFont = clockFont, clockSize = clockSize,
@@ -1231,10 +1262,10 @@ private fun ChronosApp(
                             },
                             onTapAction = { action ->
                                 when (action) {
-                                    "alarm" -> { selectedTab = "Clock"; clockPage = "Alarm" }
-                                    "timer" -> { selectedTab = "Clock"; clockPage = "Timer" }
-                                    "sw" -> { selectedTab = "Clock"; clockPage = "Stopwatch" }
-                                    "walk" -> { selectedTab = "Health"; healthPage = "Steps" }
+                                    "alarm" -> { navigateToPrimaryTab("Clock"); clockPage = "Alarm" }
+                                    "timer" -> { navigateToPrimaryTab("Clock"); clockPage = "Timer" }
+                                    "sw" -> { navigateToPrimaryTab("Clock"); clockPage = "Stopwatch" }
+                                    "walk" -> { navigateToPrimaryTab("Health"); healthPage = "Steps" }
                                 }
                             },
                             onAddNative = {
@@ -1332,7 +1363,7 @@ private fun ChronosApp(
                             }
                         )
                 }
-                if (!fullScreenClock) BottomNavigation(selectedTab, accent, isDark) { selectedTab = it }
+                if (!fullScreenClock) BottomNavigation(selectedTab, accent, isDark, onSelect = ::navigateToPrimaryTab)
             }
         }
     
