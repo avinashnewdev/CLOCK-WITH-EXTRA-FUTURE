@@ -129,13 +129,23 @@ class ChronosNavigationSmokeTest {
         }
         check(visible) { "Nested destination '$label' did not become visible after horizontal scrolling." }
         checkpoint("Nested destination is visible: $label")
-        // Exercise the same pointer path as a user tap, not only the semantics
-        // action. Keep a state checkpoint to distinguish a missed click from a
-        // destination-marker lookup failure in any future diagnostic.
+        // Record actual touch target and scroll viewport bounds. This makes
+        // clipped/off-screen tap targets diagnosable from failure-only CI logs.
+        val targetBounds = target.fetchSemanticsNode().boundsInRoot
+        val viewportBounds = composeRule.onNodeWithTag(
+            "chronos-segmented-tabs",
+            useUnmergedTree = true
+        ).fetchSemanticsNode().boundsInRoot
+        checkpoint("Nested destination touch bounds: $label target=$targetBounds viewport=$viewportBounds")
+
+        // Exercise the same pointer path as a user tap, then wait for Compose
+        // to publish the selected state before checking destination content.
         target.performTouchInput { click() }
-        advanceUiFrame()
-        val selected = runCatching { target.assertIsSelected(); true }.getOrDefault(false)
-        checkpoint("Nested destination selected after tap: $label=$selected")
+        composeRule.waitUntil(timeoutMillis = 45_000L) {
+            advanceUiFrame()
+            runCatching { target.assertIsSelected(); true }.getOrDefault(false)
+        }
+        checkpoint("Nested destination selected after tap: $label=true")
         waitForDestinationContent(label)
     }
 
