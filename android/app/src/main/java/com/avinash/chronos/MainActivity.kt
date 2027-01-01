@@ -2161,7 +2161,7 @@ private fun ClockTab(
 
                     Text("Tune", fontSize = 12.sp, color = AppMuted)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising") + GeneratedTuneChoices.forEach { (key, label) ->
+                        (listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising") + GeneratedTuneChoices).forEach { (key, label) ->
                             FilterChip(label, timerTone == key, accent) { onTimerTone(key) }
                         }
                         FilterChip("My audio file", timerTone == "custom", accent) {
@@ -2264,7 +2264,7 @@ private fun ClockTab(
                             Text(formatCountdown(rem), fontSize = 30.sp, fontWeight = FontWeight.Light)
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising") + GeneratedTuneChoices.forEach { (key, label) ->
+                            (listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising") + GeneratedTuneChoices).forEach { (key, label) ->
                                 FilterChip(label, timer.tone == key, accent) { onUpdateTimer(timer.copy(tone = key)) }
                             }
                             if (timer.customAudioUri.isNotBlank()) {
