@@ -23,7 +23,7 @@
 
 **Root cause:** Kotlin compiler metadata is version 2.5.0, but the Dagger/Hilt 2.61 processor's metadata reader only accepts up to 2.4.0. This is not an Android SDK or source-Kotlin syntax failure.
 
-**Candidate fix in the implementation batch:** add `org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0` only to the app's `ksp` configuration, matching the Dagger maintainer's workaround in [google/dagger#5415](https://github.com/google/dagger/issues/5415). It has not yet been CI-verified; the consolidated workflow run must confirm it.
+**Candidate fix in the implementation batch:** constrain `org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0` only in the app's `ksp` dependency constraints, matching the narrow Dagger maintainer workaround in [google/dagger#5415](https://github.com/google/dagger/issues/5415). It has not yet been CI-verified; the consolidated workflow run must confirm it.
 
 Local build was not run in this environment because it has no Android SDK and no Gradle executable. The older [run #321](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/52927838853) succeeded on commit `9f64b1232a7317379e9e1f67d063f9df51c482b4`, before the current Hilt/Room/Glance/architecture batch. It is historical green evidence, not proof for the new code.
 
