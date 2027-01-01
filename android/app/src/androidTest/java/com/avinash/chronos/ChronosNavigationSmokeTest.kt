@@ -5,6 +5,8 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -127,7 +129,13 @@ class ChronosNavigationSmokeTest {
         }
         check(visible) { "Nested destination '$label' did not become visible after horizontal scrolling." }
         checkpoint("Nested destination is visible: $label")
-        target.performClick()
+        // Exercise the same pointer path as a user tap, not only the semantics
+        // action. Keep a state checkpoint to distinguish a missed click from a
+        // destination-marker lookup failure in any future diagnostic.
+        target.performTouchInput { click() }
+        advanceUiFrame()
+        val selected = runCatching { target.assertIsSelected(); true }.getOrDefault(false)
+        checkpoint("Nested destination selected after tap: $label=$selected")
         waitForDestinationContent(label)
     }
 
