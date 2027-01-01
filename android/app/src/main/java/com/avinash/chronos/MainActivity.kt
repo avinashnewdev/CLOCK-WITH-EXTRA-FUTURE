@@ -2847,7 +2847,7 @@ private fun HealthTab(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
         SegmentedTabs(pages, page, accent, onPage)
         when (page) {
-            "Steps" -> {
+            "Steps" -> HealthPageContent {
                 CardSurface {
                     Text("GPS walking session", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Text(
@@ -3189,8 +3189,7 @@ private fun HealthTab(
                         }
                     )
                 }
-            }
-            "Fitness" -> {
+            "Fitness" -> HealthPageContent {
                 var localAge by remember(age) { mutableStateOf(age) }
                 var localWeight by remember(weight) { mutableStateOf(weight) }
                 var localHeight by remember(height) { mutableStateOf(height) }
@@ -3326,8 +3325,7 @@ private fun HealthTab(
                         Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
                     }
                 }
-            }
-            "Breathing" -> {
+            "Breathing" -> HealthPageContent {
                 val phase = CoreLogic.breathingPhaseIndex(breathSeconds)
                 val phaseLabel = if (!breathRunning) "Ready" else listOf("Inhale", "Hold", "Exhale")[phase]
                 val scaleTarget = when {
@@ -3361,8 +3359,7 @@ private fun HealthTab(
                     Text("Cycle: 4 seconds inhale · 4 seconds hold · 4 seconds exhale", fontSize = 11.sp, color = AppMuted)
                     Text("Elapsed ${breathSeconds}s", fontSize = 12.sp, color = AppMuted)
                 }
-            }
-            "Sleep" -> {
+            "Sleep" -> HealthPageContent {
                 var bedtime by remember(sleepSettings.bedtime) { mutableStateOf(sleepSettings.bedtime) }
                 var wakeTime by remember(sleepSettings.wakeTime) { mutableStateOf(sleepSettings.wakeTime) }
                 var reminderLead by remember(sleepSettings.reminderLeadMinutes) { mutableIntStateOf(sleepSettings.reminderLeadMinutes) }
@@ -3505,8 +3502,7 @@ private fun HealthTab(
                             color = AppMuted, fontSize = 11.sp)
                     }
                 }
-            }
-            "Reminders" -> {
+            "Reminders" -> HealthPageContent {
                 CardSurface {
                     Text("Custom reminders", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3604,7 +3600,6 @@ private fun HealthTab(
                     Text("Interval selected: every ${hydrationSettings.intervalMinutes} minutes", fontSize = 11.sp, color = AppMuted)
                     Text("Notifications use Android's local scheduler and are restored after device reboot.", fontSize = 11.sp, color = AppMuted)
                 }
-            }
         }
     }
 }
@@ -4856,6 +4851,11 @@ private fun AlarmEditorDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+@Composable
+private fun HealthPageContent(content: @Composable () -> Unit) {
+    content()
 }
 
 @Composable
