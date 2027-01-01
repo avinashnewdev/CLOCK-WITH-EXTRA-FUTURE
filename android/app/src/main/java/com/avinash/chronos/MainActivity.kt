@@ -3189,6 +3189,7 @@ private fun HealthTab(
                         }
                     )
                 }
+            }
             "Fitness" -> HealthPageContent {
                 var localAge by remember(age) { mutableStateOf(age) }
                 var localWeight by remember(weight) { mutableStateOf(weight) }
@@ -3325,6 +3326,7 @@ private fun HealthTab(
                         Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
                     }
                 }
+            }
             "Breathing" -> HealthPageContent {
                 val phase = CoreLogic.breathingPhaseIndex(breathSeconds)
                 val phaseLabel = if (!breathRunning) "Ready" else listOf("Inhale", "Hold", "Exhale")[phase]
@@ -3359,6 +3361,7 @@ private fun HealthTab(
                     Text("Cycle: 4 seconds inhale · 4 seconds hold · 4 seconds exhale", fontSize = 11.sp, color = AppMuted)
                     Text("Elapsed ${breathSeconds}s", fontSize = 12.sp, color = AppMuted)
                 }
+            }
             "Sleep" -> HealthPageContent {
                 var bedtime by remember(sleepSettings.bedtime) { mutableStateOf(sleepSettings.bedtime) }
                 var wakeTime by remember(sleepSettings.wakeTime) { mutableStateOf(sleepSettings.wakeTime) }
@@ -3502,6 +3505,7 @@ private fun HealthTab(
                             color = AppMuted, fontSize = 11.sp)
                     }
                 }
+            }
             "Reminders" -> HealthPageContent {
                 CardSurface {
                     Text("Custom reminders", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -3600,6 +3604,7 @@ private fun HealthTab(
                     Text("Interval selected: every ${hydrationSettings.intervalMinutes} minutes", fontSize = 11.sp, color = AppMuted)
                     Text("Notifications use Android's local scheduler and are restored after device reboot.", fontSize = 11.sp, color = AppMuted)
                 }
+            }
         }
     }
 }
