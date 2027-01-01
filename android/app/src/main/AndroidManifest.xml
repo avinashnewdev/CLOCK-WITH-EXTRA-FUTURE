@@ -25,6 +25,7 @@
     </queries>
 
     <application
+        android:name=".FitClockApplication"
         android:allowBackup="false"
         android:label="FITCLOCK"
         android:icon="@mipmap/ic_launcher"
