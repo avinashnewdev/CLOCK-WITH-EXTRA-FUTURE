@@ -1,5 +1,7 @@
 package com.avinash.chronos.ui
 
+import com.avinash.chronos.alarm.TapClickSound
+
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
@@ -144,7 +146,7 @@ private fun WidgetConfigScreen(
                     else -> FontWeight.Normal
                 }
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable { selectedId = design.id },
+                    modifier = Modifier.fillMaxWidth().clickable { TapClickSound.play(); selectedId = design.id },
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFFF2601F)) else null
@@ -154,7 +156,7 @@ private fun WidgetConfigScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        RadioButton(selected = isSelected, onClick = { selectedId = design.id })
+                        RadioButton(selected = isSelected, onClick = { TapClickSound.play(); selectedId = design.id })
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 "#${design.id} · ${design.type.replaceFirstChar(Char::uppercase)} · ${design.size}",
@@ -212,10 +214,10 @@ private fun WidgetConfigScreen(
 
             Spacer(Modifier.size(2.dp))
             Button(
-                onClick = { onConfirm(selectedId) },
+                onClick = { TapClickSound.play(); onConfirm(selectedId) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Add widget") }
-            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+            TextButton(onClick = { TapClickSound.play(); onCancel() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
         }
     }
 }
