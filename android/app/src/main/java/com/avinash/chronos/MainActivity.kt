@@ -3441,7 +3441,7 @@ private fun HealthTab(
                 CardSurface {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Night mode (screen dim)", fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                        Switch(checked = nightMode, onCheckedChange = { onNightMode() })
+                        Switch(checked = nightMode, onCheckedChange = onNightMode)
                     }
                 }
 
