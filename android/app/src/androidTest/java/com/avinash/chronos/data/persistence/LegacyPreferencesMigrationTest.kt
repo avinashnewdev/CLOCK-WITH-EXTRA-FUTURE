@@ -6,11 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.core.toMutablePreferences
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -122,10 +122,8 @@ class LegacyPreferencesMigrationTest {
     @Test
     fun repeatedMigrationIsIdempotentAndDoesNotOverwriteNewerDataStoreValues() = runBlocking {
         migration.migrateIfNeeded()
-        dataStore.updateData { current ->
-            current.toMutablePreferences().apply {
-                this[stringPreferencesKey("theme")] = "light"
-            }
+        dataStore.edit { current ->
+            current[stringPreferencesKey("theme")] = "light"
         }
 
         val repeated = migration.migrateIfNeeded()
