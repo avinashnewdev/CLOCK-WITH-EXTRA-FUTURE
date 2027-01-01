@@ -143,6 +143,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -5040,7 +5041,8 @@ private fun SegmentedTabs(items: List<String>, selectedTab: String, accent: Colo
         items.forEach { item ->
             val active = item == selectedTab
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
-                .selectable(selected = active, role = Role.Tab, onClick = { onSelect(item) })
+                .clickable(role = Role.Tab, onClick = { onSelect(item) })
+                .semantics { selected = active }
                 // Keep the test tag inside the selectable semantics node so merged
                 // accessibility/test semantics expose both the tag and selected state.
                 .testTag("chronos-segment-$item")
