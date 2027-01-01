@@ -196,6 +196,29 @@ object CoreLogic {
     }
 
     /** Haversine distance for GPS walk samples; ignores inaccurate fixes and teleport spikes. */
+    /**
+     * Pure gate for GPS fixes. Mock-location tests can exercise stale timestamps,
+     * poor accuracy and teleport spikes without a live location provider.
+     */
+    fun isAcceptableWalkLocationFix(
+        hasElapsedRealtimeTimestamp: Boolean,
+        fixAgeNanos: Long,
+        maxFixAgeNanos: Long,
+        accuracyMeters: Float,
+        distanceFromPreviousMeters: Float? = null
+    ): Boolean {
+        if (hasElapsedRealtimeTimestamp &&
+            (fixAgeNanos < 0L || maxFixAgeNanos <= 0L || fixAgeNanos > maxFixAgeNanos)
+        ) return false
+        if (!accuracyMeters.isFinite() || accuracyMeters < 0f || accuracyMeters > 35f) return false
+        if (distanceFromPreviousMeters != null &&
+            (!distanceFromPreviousMeters.isFinite() ||
+                distanceFromPreviousMeters < 0f ||
+                distanceFromPreviousMeters > 80f)
+        ) return false
+        return true
+    }
+
     fun acceptedWalkDistanceDelta(
         previousLatitude: Double,
         previousLongitude: Double,

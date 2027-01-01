@@ -256,11 +256,16 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     override fun onLocationChanged(location: Location) {
+        val hasElapsedRealtimeTimestamp = location.elapsedRealtimeNanos > 0L
         val fixAgeNanos = android.os.SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
-        if (location.elapsedRealtimeNanos > 0L &&
-            (fixAgeNanos < 0L || fixAgeNanos > MAX_LOCATION_FIX_AGE_NANOS)
+        if (!CoreLogic.isAcceptableWalkLocationFix(
+                hasElapsedRealtimeTimestamp,
+                fixAgeNanos,
+                MAX_LOCATION_FIX_AGE_NANOS,
+                location.accuracy
+            )
         ) return
-        if (location.accuracy <= 35f) {
+        run {
             val previous = previousLocation
             if (previous == null) {
                 appendRoutePoint(location)
@@ -268,7 +273,14 @@ class WalkTrackingService : Service(), LocationListener, SensorEventListener {
             } else {
                 // Keep the last trusted fix when a GPS jump exceeds the service's 80 m spike limit.
                 val rawDistance = previous.distanceTo(location)
-                if (rawDistance <= 80f) {
+                if (CoreLogic.isAcceptableWalkLocationFix(
+                        hasElapsedRealtimeTimestamp = false,
+                        fixAgeNanos = 0L,
+                        maxFixAgeNanos = MAX_LOCATION_FIX_AGE_NANOS,
+                        accuracyMeters = location.accuracy,
+                        distanceFromPreviousMeters = rawDistance
+                    )
+                ) {
                     val acceptedDelta = CoreLogic.acceptedWalkDistanceDelta(
                         previous.latitude, previous.longitude,
                         location.latitude, location.longitude,

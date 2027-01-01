@@ -104,6 +104,46 @@ class CoreLogicTest {
         assertEquals(null, empty.latestNightMinutes)
     }
 
+    @Test fun mockGpsFixPolicyRejectsStaleFutureInaccurateAndTeleportSamples() {
+        val maxAge = 12_000_000_000L
+        assertEquals(true, CoreLogic.isAcceptableWalkLocationFix(true, 1_000_000L, maxAge, 5f))
+        assertEquals(false, CoreLogic.isAcceptableWalkLocationFix(true, maxAge + 1L, maxAge, 5f))
+        assertEquals(false, CoreLogic.isAcceptableWalkLocationFix(true, -1L, maxAge, 5f))
+        assertEquals(false, CoreLogic.isAcceptableWalkLocationFix(true, 1_000_000L, maxAge, 45f))
+        assertEquals(false, CoreLogic.isAcceptableWalkLocationFix(true, 1_000_000L, maxAge, Float.NaN))
+        assertEquals(false, CoreLogic.isAcceptableWalkLocationFix(true, 1_000_000L, maxAge, 5f, 81f))
+        assertEquals(false, CoreLogic.isAcceptableWalkLocationFix(true, 1_000_000L, maxAge, 5f, Float.POSITIVE_INFINITY))
+        // Some providers do not set elapsedRealtimeNanos; in that case only the age
+        // gate is skipped, while accuracy and jump gates still apply.
+        assertEquals(true, CoreLogic.isAcceptableWalkLocationFix(false, -1L, maxAge, 5f, 10f))
+        assertEquals(false, CoreLogic.isAcceptableWalkLocationFix(false, -1L, maxAge, 5f, 90f))
+    }
+
+    @Test fun mockGpsCoordinatesAccumulateOnlyPlausibleWalkDistances() {
+        val shortStep = CoreLogic.acceptedWalkDistanceDelta(
+            previousLatitude = 18.5204,
+            previousLongitude = 73.8567,
+            latitude = 18.5205,
+            longitude = 73.8567,
+            accuracyMeters = 4f
+        )
+        assertEquals(true, shortStep in 10.0..12.5)
+        assertEquals(0.0, CoreLogic.acceptedWalkDistanceDelta(
+            previousLatitude = 18.5204,
+            previousLongitude = 73.8567,
+            latitude = 18.5220,
+            longitude = 73.8567,
+            accuracyMeters = 4f
+        ), 0.0)
+        assertEquals(0.0, CoreLogic.acceptedWalkDistanceDelta(
+            previousLatitude = 18.5204,
+            previousLongitude = 73.8567,
+            latitude = 18.5205,
+            longitude = 73.8567,
+            accuracyMeters = 80f
+        ), 0.0)
+    }
+
     @Test fun savedWalkAverageSpeedRequiresValidDistanceAndDuration() {
         assertEquals(6.0, CoreLogic.averageWalkSpeedKmh(1_000.0, 10 * 60_000L)!!, 0.001)
         assertEquals(null, CoreLogic.averageWalkSpeedKmh(0.0, 600_000L))
