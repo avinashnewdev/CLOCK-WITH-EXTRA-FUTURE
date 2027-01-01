@@ -1,6 +1,6 @@
 # FitClock autonomous decisions log
 
-1. Built the implementation as a single review batch on `fitclock-batch-work-20270101`; it is based on the PR work and includes the latest PR-side Glance/Room compatibility fix. The batch is promoted to `native-android/chronos-v1` only after final checks. `main` remains untouched and PR #1 remains Draft.
+1. Developed the changes on a temporary review batch branch and promoted the reviewed result to `native-android/chronos-v1` in one final ref update. The batch includes the newest PR-side Glance/Room compatibility fix. `main` remains untouched and PR #1 remains Draft.
 2. Stabilized the emulator navigation test with stable tab tags and explicit destination waits. The test still performs actual horizontal swipe gestures; it is not skipped or weakened.
 3. Kept the legacy `chronos_native_v1` SharedPreferences file intact. Room/DataStore receive an idempotent mirror, and the migration marker is committed only after the Room transaction.
 4. Added a generic Room mirror table first rather than bulk-converting every JSON record in one destructive migration. Existing services continue using LocalStore until each domain has parity tests.
