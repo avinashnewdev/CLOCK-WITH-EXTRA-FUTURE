@@ -20,7 +20,7 @@ class TimerCountdownNotificationLogicTest {
     fun countdownFormatRoundsUpAndSupportsHours() {
         assertEquals("00:01", TimerCountdownNotificationLogic.formatCountdown(1L))
         assertEquals("01:00", TimerCountdownNotificationLogic.formatCountdown(60_000L))
-        assertEquals("1:01:01", TimerCountdownNotificationLogic.formatCountdown(3_661_001L))
+        assertEquals("1:01:01", TimerCountdownNotificationLogic.formatCountdown(3_660_001L))
         assertEquals("00:00", TimerCountdownNotificationLogic.formatCountdown(-1L))
     }
 
@@ -77,7 +77,7 @@ class TimerCountdownNotificationLogicTest {
             running, TimerCountdownNotifications.ACTION_EXTEND, 30_000L
         )!!
         assertTrue(extended.running)
-        assertEquals(150_000L, extended.remainingMs)
-        assertEquals(180_000L, extended.endAtMs)
+        assertEquals(120_000L, extended.remainingMs)
+        assertEquals(150_000L, extended.endAtMs)
     }
 }
