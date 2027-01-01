@@ -95,7 +95,11 @@ object TimerCountdownNotifications {
     }
 
     fun cancel(context: Context, timerId: Long) {
-        NotificationManagerCompat.from(context).cancel(notificationId(timerId))
+        // FitClock's minimum SDK is 26, so use the platform manager directly. Keeping
+        // cancellation on the same service that exposes activeNotifications also makes
+        // the cancel observable immediately to callers that inspect system state.
+        context.getSystemService(NotificationManager::class.java)
+            .cancel(notificationId(timerId))
     }
 
     private fun actionPending(context: Context, timerId: Long, action: String): PendingIntent {
