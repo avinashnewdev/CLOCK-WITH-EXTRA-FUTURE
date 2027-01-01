@@ -45,11 +45,15 @@ class TimerCountdownNotificationsTest {
                     active.notification.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
                         ?.contains(label) == true
             }
-            assertNotNull("Timer countdown notification should be posted", posted)
-            assertEquals("The running timer notification must expose Pause, Reset and +1 min.", 3, posted!!.notification.actions.size)
-            assertTrue("Running countdown must remain ongoing.", (posted.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0)
-            assertEquals(NotificationManager.IMPORTANCE_LOW,
-                notificationManager.getNotificationChannel(TimerCountdownNotifications.CHANNEL_ID)?.importance)
+            val postedNotification = requireNotNull(posted) {
+                "Timer countdown notification should be posted"
+            }.notification
+            assertEquals("The running timer notification must expose Pause, Reset and +1 min.", 3, postedNotification.actions.size)
+            assertTrue("Running countdown must remain ongoing.", (postedNotification.flags and Notification.FLAG_ONGOING_EVENT) != 0)
+            assertEquals(
+                NotificationManager.IMPORTANCE_LOW,
+                notificationManager.getNotificationChannel(TimerCountdownNotifications.CHANNEL_ID)?.importance
+            )
         } finally {
             TimerCountdownNotifications.cancel(context, timerId)
         }
