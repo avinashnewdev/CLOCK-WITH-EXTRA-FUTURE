@@ -112,3 +112,14 @@ jobs:
             adb logcat -d -v time > android/ci-diagnostics/emulator-logcat.txt 2>&1 || true;
             printf 'connectedDebugAndroidTest exit code: %s\n' "$test_status" > android/ci-diagnostics/test-exit-code.txt;
             exit "$test_status"
+      - name: Upload emulator diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fitclock-failure-diagnostics
+          path: |
+            android/app/build/reports/androidTests/connected/debug/**
+            android/app/build/outputs/androidTest-results/connected/debug/**
+            android/ci-diagnostics/**
+          if-no-files-found: ignore
+          retention-days: 14
