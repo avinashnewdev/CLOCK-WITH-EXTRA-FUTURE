@@ -103,11 +103,11 @@ jobs:
           path: android/wear/build/outputs/apk/debug/wear-debug.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Upload unsigned Wear OS release APK
+      - name: Upload Wear OS release APK
         uses: actions/upload-artifact@v4
         with:
-          name: chronos-wear-release-unsigned
-          path: android/wear/build/outputs/apk/release/wear-release-unsigned.apk
+          name: chronos-wear-release
+          path: android/wear/build/outputs/apk/release/wear-release*.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload unsigned release APK and AAB

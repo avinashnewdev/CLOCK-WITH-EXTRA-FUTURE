@@ -1,9 +1,31 @@
+val fitClockReleaseStoreFile = providers.environmentVariable("FITCLOCK_RELEASE_STORE_FILE").orNull
+val fitClockReleaseStorePassword = providers.environmentVariable("FITCLOCK_RELEASE_STORE_PASSWORD").orNull
+val fitClockReleaseKeyAlias = providers.environmentVariable("FITCLOCK_RELEASE_KEY_ALIAS").orNull
+val fitClockReleaseKeyPassword = providers.environmentVariable("FITCLOCK_RELEASE_KEY_PASSWORD").orNull
+val fitClockReleaseSigningAvailable = listOf(
+    fitClockReleaseStoreFile,
+    fitClockReleaseStorePassword,
+    fitClockReleaseKeyAlias,
+    fitClockReleaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 plugins {
     id("com.android.application")
 }
 
 android {
     namespace = "com.avinash.chronos.wear"
+
+    signingConfigs {
+        create("fitClockRelease") {
+            if (fitClockReleaseSigningAvailable) {
+                storeFile = file(fitClockReleaseStoreFile!!)
+                storePassword = fitClockReleaseStorePassword!!
+                keyAlias = fitClockReleaseKeyAlias!!
+                keyPassword = fitClockReleaseKeyPassword!!
+            }
+        }
+    }
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -21,7 +43,12 @@ android {
 
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            if (fitClockReleaseSigningAvailable) {
+                signingConfig = signingConfigs.getByName("fitClockRelease")
+            }
+        }
     }
 
     compileOptions {
