@@ -43,7 +43,7 @@ class FitClockGlanceWidget : GlanceAppWidget() {
             AndroidColor.parseColor(preferences.getString("accent", "#F2601F") ?: "#F2601F")
         }.getOrDefault(AndroidColor.parseColor("#F2601F"))
         val format24 = preferences.getString("clockFormat", "12") == "24"
-        val showSeconds = preferences.getBoolean("clockSeconds", false)
+        val showSeconds = preferences.getBoolean("clockSeconds", true)
         val timePattern = when {
             format24 && showSeconds -> "HH:mm:ss"
             format24 -> "HH:mm"

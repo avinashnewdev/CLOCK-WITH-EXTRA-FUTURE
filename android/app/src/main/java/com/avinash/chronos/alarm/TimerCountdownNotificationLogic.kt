@@ -20,17 +20,19 @@ object TimerCountdownNotificationLogic {
     }
 
     /** Returns null for stale/inapplicable actions; callers then leave alarms and storage untouched. */
-    fun applyAction(timer: TimerItem, action: String, nowMs: Long): TimerItem? =
-        when (action) {
+    fun applyAction(timer: TimerItem, action: String, nowMs: Long): TimerItem? {
+        return when (action) {
             TimerCountdownNotifications.ACTION_PAUSE -> {
-                if (!timer.running) return null
-                val remaining = remainingMillis(timer, nowMs)
-                if (remaining <= 0L) return null
-                timer.copy(running = false, endAtMs = 0L, remainingMs = remaining)
+                if (!timer.running) null
+                else {
+                    val remaining = remainingMillis(timer, nowMs)
+                    if (remaining <= 0L) null
+                    else timer.copy(running = false, endAtMs = 0L, remainingMs = remaining)
+                }
             }
             TimerCountdownNotifications.ACTION_RESUME -> {
-                if (timer.running || timer.remainingMs <= 0L) return null
-                timer.copy(running = true, endAtMs = nowMs + timer.remainingMs)
+                if (timer.running || timer.remainingMs <= 0L) null
+                else timer.copy(running = true, endAtMs = nowMs + timer.remainingMs)
             }
             TimerCountdownNotifications.ACTION_RESET ->
                 timer.copy(running = false, endAtMs = 0L, remainingMs = timer.durationMs)
@@ -44,4 +46,5 @@ object TimerCountdownNotificationLogic {
             }
             else -> null
         }
+    }
 }
