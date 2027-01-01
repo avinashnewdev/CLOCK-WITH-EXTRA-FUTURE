@@ -2036,7 +2036,7 @@ private fun ClockTab(
         }
     }
     val pages = listOf("Clock", "Alarm", "Timer", "Stopwatch", "World")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp).testTag("chronos-primary-content-Clock")) {
         SegmentedTabs(pages, page, accent, onPage)
         when (page) {
             "Clock" -> {
@@ -2851,7 +2851,7 @@ private fun HealthTab(
     var editingReminder by remember { mutableStateOf<ReminderItem?>(null) }
     var editReminderText by remember { mutableStateOf("") }
     var editReminderTime by remember { mutableStateOf("13:00") }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp).testTag("chronos-primary-content-Health")) {
         SegmentedTabs(pages, page, accent, onPage)
         when (page) {
             "Steps" -> HealthPageContent {
@@ -3690,7 +3690,7 @@ private fun CalendarTab(
         .filter { query.isBlank() || it.second.title.lowercase(locale).contains(query) }
         .take(6).toList()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp).testTag("chronos-primary-content-Calendar")) {
         CardSurface {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
@@ -3960,7 +3960,7 @@ private fun HabitsTab(
     val visible = (if (view == "active") active else habits.filter { it.archived })
         .let { list -> categoryFilter?.let { cat -> list.filter { it.category == cat } } ?: list }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp).testTag("chronos-primary-content-Habits")) {
         CardSurface {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
@@ -4180,7 +4180,7 @@ private fun WidgetsTab(
     } ?: Color.Black
     val typeLabel = selected?.let { item -> types.firstOrNull { it.first == item.type }?.second ?: item.type } ?: ""
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp).testTag("chronos-primary-content-Widgets")) {
         CardSurface {
             Text("Widgets · customization", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Text("Create separate designs and keep each widget's settings independent.", color = AppMuted, fontSize = 12.sp)
@@ -4576,7 +4576,7 @@ private fun SettingsTab(
     var localEmergencyMessage by remember(emergencyMessage) { mutableStateOf(emergencyMessage) }
     var localEmergencyContact by remember(emergencyContact) { mutableStateOf(emergencyContact) }
     val accent = MaterialTheme.colorScheme.primary
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 20.dp).testTag("chronos-primary-content-Settings")) {
         CardSurface {
             Text("Appearance", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Text("Language", fontSize = 12.sp, color = AppMuted)
