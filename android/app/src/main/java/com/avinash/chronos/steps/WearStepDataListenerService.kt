@@ -1,6 +1,5 @@
 package com.avinash.chronos.steps
 
-import com.avinash.chronos.data.CoreLogic
 import com.avinash.chronos.data.LocalStore
 import com.avinash.chronos.data.WearStepDataProtocol
 import com.avinash.chronos.ui.ChronosClockWidgetProvider
