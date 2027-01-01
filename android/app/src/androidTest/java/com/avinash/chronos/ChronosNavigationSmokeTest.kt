@@ -111,9 +111,12 @@ class ChronosNavigationSmokeTest {
     private fun clickSegment(label: String) {
         checkpoint("Opening nested destination: $label")
         waitForSegment(label)
+        // Use the merged selectable node for the click. The unmerged node
+        // carrying only the test tag is a semantics child and may not dispatch
+        // the parent's selectable onClick action on every Compose version.
         val target = composeRule.onNodeWithTag(
             "chronos-segment-$label",
-            useUnmergedTree = true
+            useUnmergedTree = false
         )
         var visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
         for (attempt in 0 until 12) {
