@@ -37,11 +37,13 @@ class LegacyPreferencesMigrationTest {
     private lateinit var dataStoreFile: File
     private lateinit var dataStoreScope: CoroutineScope
     private lateinit var migration: LegacyPreferencesMigration
+    private lateinit var testPreferencesName: String
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+        testPreferencesName = "fitclock_migration_test_${System.nanoTime()}"
+        context.getSharedPreferences(testPreferencesName, Context.MODE_PRIVATE)
             .edit()
             .clear()
             .putString("theme", "dark")
@@ -64,7 +66,7 @@ class LegacyPreferencesMigrationTest {
             scope = dataStoreScope,
             produceFile = { dataStoreFile }
         )
-        migration = LegacyPreferencesMigration(context, database, dataStore)
+        migration = LegacyPreferencesMigration(context, database, dataStore, testPreferencesName)
     }
 
     @After
@@ -72,7 +74,7 @@ class LegacyPreferencesMigrationTest {
         database.close()
         dataStoreScope.cancel()
         dataStoreFile.delete()
-        context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(testPreferencesName, Context.MODE_PRIVATE)
             .edit()
             .clear()
             .commit()
@@ -106,11 +108,11 @@ class LegacyPreferencesMigrationTest {
         // The old source stays available for every existing LocalStore consumer.
         assertEquals(
             "dark",
-            context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE).getString("theme", null)
+            context.getSharedPreferences(testPreferencesName, Context.MODE_PRIVATE).getString("theme", null)
         )
         assertEquals(
             """[{"id":7,"hour":7,"minute":30}]""",
-            context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE).getString("alarms", null)
+            context.getSharedPreferences(testPreferencesName, Context.MODE_PRIVATE).getString("alarms", null)
         )
     }
 
@@ -131,7 +133,5 @@ class LegacyPreferencesMigrationTest {
         assertEquals(7, database.legacyPreferenceMirrorDao().count())
     }
 
-    private companion object {
-        const val LEGACY_PREFS_NAME = "chronos_native_v1"
-    }
+
 }
