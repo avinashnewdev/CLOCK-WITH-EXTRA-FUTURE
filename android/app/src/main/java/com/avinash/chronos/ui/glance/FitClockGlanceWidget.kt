@@ -40,10 +40,10 @@ class FitClockGlanceWidget : GlanceAppWidget() {
         val textColor = if (isDark) AndroidColor.parseColor("#F3F2EE") else AndroidColor.parseColor("#151515")
         val mutedColor = if (isDark) AndroidColor.parseColor("#A5A39D") else AndroidColor.parseColor("#77756E")
         val accentColor = runCatching {
-            AndroidColor.parseColor(preferences.getString("accentColor", "#F2601F") ?: "#F2601F")
+            AndroidColor.parseColor(preferences.getString("accent", "#F2601F") ?: "#F2601F")
         }.getOrDefault(AndroidColor.parseColor("#F2601F"))
-        val format24 = preferences.getString("timeFormat", "12") == "24"
-        val showSeconds = preferences.getBoolean("showSeconds", false)
+        val format24 = preferences.getString("clockFormat", "12") == "24"
+        val showSeconds = preferences.getBoolean("clockSeconds", false)
         val timePattern = when {
             format24 && showSeconds -> "HH:mm:ss"
             format24 -> "HH:mm"
