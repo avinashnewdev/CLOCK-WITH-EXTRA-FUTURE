@@ -2576,6 +2576,19 @@ private fun WalkOfflineMapCard(points: List<WalkRoutePoint>, accent: Color, allo
         }
     }
     val hasRoute = validPoints.size >= 2
+    if (!hasRoute) {
+        // Do not initialize MapLibre's offline storage until there is a route to save.
+        // The empty-route state is the normal first-run experience and should stay lightweight.
+        CardSurface {
+            Text("Offline map", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Save the latest recorded GPS route area to use the same map without an internet connection.",
+                fontSize = 11.sp, color = AppMuted
+            )
+            Text("No recorded GPS route is available yet.", color = AppMuted, fontSize = 11.sp)
+        }
+        return
+    }
     val offlineStorage = remember { DefaultMapRuntime.instance.offlineStorage }
     val offlineState by offlineStorage.state.collectAsState()
     val density = LocalDensity.current.density
