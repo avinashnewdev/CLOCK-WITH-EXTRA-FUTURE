@@ -94,6 +94,9 @@ dependencies {
     implementation("com.google.dagger:hilt-android:2.61")
     ksp("androidx.room:room-compiler:2.8.5")
     ksp("com.google.dagger:hilt-compiler:2.61")
+    // Dagger 2.61's bundled metadata reader tops out at 2.4.0; align the KSP
+    // processor classpath with the Kotlin 2.5.0 compiler metadata version.
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
