@@ -40,6 +40,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,6 +141,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -154,6 +158,8 @@ import com.avinash.chronos.alarm.AlarmRingService
 import com.avinash.chronos.alarm.AlarmScheduler
 import com.avinash.chronos.alarm.TimerCountdownNotifications
 import com.avinash.chronos.alarm.TimerAudioPreviewer
+import com.avinash.chronos.alarm.GeneratedAlarmTunes
+import com.avinash.chronos.alarm.TapClickSound
 import com.avinash.chronos.alarm.RingingActivity
 import com.avinash.chronos.calendar.EventScheduler
 import com.avinash.chronos.calendar.CalendarProviderRepository
@@ -221,6 +227,18 @@ private val AppSurface = Color(0xFFF7F6F3)
 private val AppInk = Color(0xFF151515)
 private val AppMuted = Color(0xFF8A8880)
 private val DefaultAccent = Color(0xFFF2601F)
+private val GeneratedTuneChoices = listOf(
+    "sunrise_bells" to "Sunrise Bells",
+    "morning_walk" to "Morning Walk",
+    "calm_waves" to "Calm Waves",
+    "pulse_run" to "Pulse Run",
+    "glass_drops" to "Glass Drops",
+    "night_echo" to "Night Echo",
+    "ocean_breeze" to "Ocean Breeze",
+    "quick_step" to "Quick Step",
+    "crystal_path" to "Crystal Path",
+    "soft_landing" to "Soft Landing"
+)
 private val DarkBg = Color(0xFF121211)
 private val DarkSurface = Color(0xFF1C1C1B)
 private val DarkInk = Color(0xFFF3F2EE)
@@ -663,7 +681,30 @@ private fun ChronosApp(
     ChronosLanguageProvider(language = language) {
         MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.fillMaxSize().pointerInput(context) {
+                    val clickSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        var moved = false
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                pressed = false
+                            } else {
+                                if ((change.position - down.position).getDistance() > clickSlop) moved = true
+                                pressed = change.pressed
+                            }
+                        }
+                        if (!moved) TapClickSound.play()
+                    }
+                }
+            ) {
             Column(Modifier.fillMaxSize()) {
                 if (!fullScreenClock) {
                     TopHeader(
@@ -852,7 +893,7 @@ private fun ChronosApp(
                                 }
                                 timers = timers.filterNot { it.id == item.id }; LocalStore.saveTimers(context, timers)
                                 TimerCountdownNotifications.sync(context, timers)
-                            }, onPreviewTimerTone = { tone, volume -> previewTimerTone(if (tone == "def") defaultTimerTone else tone, volume) },
+                            }, onPreviewTimerTone = { tone, volume -> previewTimerTone(context, if (tone == "def") defaultTimerTone else tone, volume) },
                             stopwatchElapsed = stopwatchElapsed, stopwatchRunning = stopwatchRunning,
                             stopwatchLaps = laps, stopwatchSaved = stopwatchSaved,
                             onStopwatchStart = { stopwatchBase = SystemClock.elapsedRealtime(); stopwatchRunning = true },
@@ -1620,7 +1661,13 @@ private fun addFocusTimer(
     AlarmScheduler.scheduleAt(context, item.id, item.endAtMs, item.label)
 }
 
-private fun previewTimerTone(tone: String, volume: Int) {
+private fun previewTimerTone(context: Context, tone: String, volume: Int) {
+    if (GeneratedAlarmTunes.isGenerated(tone)) {
+        TimerAudioPreviewer.playGenerated(context, tone, volume) {
+            showLocalizedToast(context, "Could not preview this generated tune", Toast.LENGTH_LONG)
+        }
+        return
+    }
     runCatching {
         val generator = ToneGenerator(AudioManager.STREAM_ALARM, volume.coerceIn(10, 100))
         val kind = when (tone) {
@@ -2114,7 +2161,7 @@ private fun ClockTab(
 
                     Text("Tune", fontSize = 12.sp, color = AppMuted)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
+                        listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising") + GeneratedTuneChoices.forEach { (key, label) ->
                             FilterChip(label, timerTone == key, accent) { onTimerTone(key) }
                         }
                         FilterChip("My audio file", timerTone == "custom", accent) {
@@ -2217,7 +2264,7 @@ private fun ClockTab(
                             Text(formatCountdown(rem), fontSize = 30.sp, fontWeight = FontWeight.Light)
                         }
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
+                            listOf("def" to "Default", "chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising") + GeneratedTuneChoices.forEach { (key, label) ->
                                 FilterChip(label, timer.tone == key, accent) { onUpdateTimer(timer.copy(tone = key)) }
                             }
                             if (timer.customAudioUri.isNotBlank()) {
@@ -4470,7 +4517,7 @@ private fun SettingsTab(
             Text("Used by timers that keep the Default option selected.", color = AppMuted, fontSize = 11.sp)
             Text("Default tune", fontSize = 12.sp, color = AppMuted)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising").forEach { (key, label) ->
+                (listOf("chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising") + GeneratedTuneChoices).forEach { (key, label) ->
                     FilterChip(label, defaultTimerTone == key, accent) { onDefaultTimerTone(key) }
                 }
             }
@@ -4590,7 +4637,7 @@ private fun AlarmEditorDialog(
     var repeat by remember(initial?.id) { mutableStateOf(initial?.repeat ?: "custom") }
     var daysMask by remember(initial?.id) { mutableIntStateOf(initial?.daysMask ?: ((1 shl 2) or (1 shl 3) or (1 shl 4) or (1 shl 5) or (1 shl 6))) }
     var date by remember(initial?.id) { mutableStateOf(initial?.date ?: LocalDate.now().toString()) }
-    var tone by remember(initial?.id) { mutableStateOf(initial?.tone?.takeIf { it in listOf("chime", "beep", "pulse", "rise", "custom") } ?: "chime") }
+    var tone by remember(initial?.id) { mutableStateOf(initial?.tone?.takeIf { it in (listOf("chime", "beep", "pulse", "rise", "custom") + GeneratedTuneChoices.map { option -> option.first }) } ?: "chime") }
     var volume by remember(initial?.id) { mutableIntStateOf(initial?.toneVolume ?: 40) }
     var fade by remember(initial?.id) { mutableIntStateOf(initial?.fadeInSeconds ?: 30) }
     var vibration by remember(initial?.id) { mutableStateOf(initial?.vibration ?: true) }
@@ -4649,7 +4696,7 @@ private fun AlarmEditorDialog(
                 }
                 Text("Tune", color = AppMuted, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising", "custom" to "My audio").forEach { (key, text) ->
+                    (listOf("chime" to "Chime", "beep" to "Beep", "pulse" to "Pulse", "rise" to "Rising", "custom" to "My audio") + GeneratedTuneChoices).forEach { (key, text) ->
                         FilterChip(text, tone == key, MaterialTheme.colorScheme.primary) { tone = key }
                     }
                 }
@@ -4658,7 +4705,7 @@ private fun AlarmEditorDialog(
                         Text(if (customAudio.isBlank()) "Choose audio file" else "Change audio file")
                     }
                 } else {
-                    OutlinedButton(onClick = { previewTimerTone(tone, volume) }, modifier = Modifier.fillMaxWidth()) { Text("Preview tune") }
+                    OutlinedButton(onClick = { previewTimerTone(context, tone, volume) }, modifier = Modifier.fillMaxWidth()) { Text("Preview tune") }
                 }
                 Text("Volume · $volume%", color = AppMuted, fontSize = 12.sp)
                 Slider(value = volume.toFloat(), onValueChange = { volume = it.roundToInt() }, valueRange = 10f..100f, steps = 17)

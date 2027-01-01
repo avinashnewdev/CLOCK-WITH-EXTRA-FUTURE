@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.media.ToneGenerator
@@ -25,6 +26,7 @@ import com.avinash.chronos.localization.localizeChronosText
 
 class AlarmRingService : Service() {
     private var ringtone: Ringtone? = null
+    private var generatedPlayer: MediaPlayer? = null
     private var toneGenerator: ToneGenerator? = null
     private var toneRunner: Runnable? = null
     private var fadeRunner: Runnable? = null
@@ -99,15 +101,15 @@ class AlarmRingService : Service() {
         vibrationPattern: String,
         durationMillis: Long
     ) {
-        if (tone == "custom" && customUri.isNotBlank()) {
-            startCustomRingtone(Uri.parse(customUri), volume, fadeSeconds)
-        } else if (tone == "system") {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            startCustomRingtone(uri, volume, fadeSeconds)
-        } else {
-            startGeneratedFeedback(tone, volume, fadeSeconds, vibrate, vibrationPattern, durationMillis)
-            if (durationMillis > 0L) return
+        when {
+            GeneratedAlarmTunes.isGenerated(tone) -> startGeneratedTune(tone, volume, fadeSeconds)
+            tone == "custom" && customUri.isNotBlank() -> startCustomRingtone(Uri.parse(customUri), volume, fadeSeconds)
+            tone == "system" -> {
+                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                startCustomRingtone(uri, volume, fadeSeconds)
+            }
+            else -> startGeneratedFeedback(tone, volume, fadeSeconds)
         }
         if (vibrate) startVibration(vibrationPattern)
         scheduleSoundStop(durationMillis)
@@ -138,17 +140,14 @@ class AlarmRingService : Service() {
                 }
             }
         } catch (_: Exception) {
-            startGeneratedFeedback("chime", volume, fadeSeconds, true, "short", 0L)
+            startGeneratedFeedback("chime", volume, fadeSeconds)
         }
     }
 
     private fun startGeneratedFeedback(
         tone: String,
         volume: Int,
-        fadeSeconds: Int,
-        vibrate: Boolean,
-        vibrationPattern: String,
-        durationMillis: Long
+        fadeSeconds: Int
     ) {
         ringtone?.stop()
         ringtone = null
@@ -186,8 +185,62 @@ class AlarmRingService : Service() {
         }
         toneRunner = runner
         runner.run()
-        if (vibrate) startVibration(vibrationPattern)
-        scheduleSoundStop(durationMillis)
+    }
+
+    private fun startGeneratedTune(tuneId: String, volume: Int, fadeSeconds: Int) {
+        ringtone?.stop()
+        ringtone = null
+        stopToneLoop()
+        val file = GeneratedAlarmTunes.fileFor(this, tuneId)
+        val next = MediaPlayer()
+        generatedPlayer = next
+        try {
+            next.setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            next.setDataSource(file.absolutePath)
+            next.isLooping = true
+            next.setOnPreparedListener { prepared ->
+                if (generatedPlayer !== prepared) {
+                    runCatching { prepared.release() }
+                    return@setOnPreparedListener
+                }
+                val maximum = volume.coerceIn(10, 100) / 100f
+                prepared.setVolume(if (fadeSeconds > 0) 0f else maximum, if (fadeSeconds > 0) 0f else maximum)
+                prepared.start()
+                if (fadeSeconds > 0) {
+                    val startedAt = System.currentTimeMillis()
+                    val fade = object : Runnable {
+                        override fun run() {
+                            if (generatedPlayer !== prepared || !prepared.isPlaying) return
+                            val elapsed = System.currentTimeMillis() - startedAt
+                            val fraction = (elapsed.toFloat() / (fadeSeconds * 1000L)).coerceIn(0f, 1f)
+                            val value = maximum * fraction
+                            prepared.setVolume(value, value)
+                            if (fraction < 1f) handler.postDelayed(this, 250L)
+                        }
+                    }
+                    fadeRunner = fade
+                    fade.run()
+                }
+            }
+            next.setOnErrorListener { failed, _, _ ->
+                if (generatedPlayer === failed) {
+                    generatedPlayer = null
+                    runCatching { failed.release() }
+                }
+                true
+            }
+            next.prepareAsync()
+        } catch (error: Exception) {
+            if (generatedPlayer === next) generatedPlayer = null
+            runCatching { next.release() }
+            android.util.Log.e("FitClockAudio", "Generated tune could not start: $tuneId", error)
+            startGeneratedFeedback("chime", volume, 0)
+        }
     }
 
     private fun startVibration(pattern: String) {
@@ -233,6 +286,13 @@ class AlarmRingService : Service() {
         soundStopper = null
         ringtone?.stop()
         ringtone = null
+        val activeGeneratedPlayer = generatedPlayer
+        generatedPlayer = null
+        if (activeGeneratedPlayer != null) {
+            runCatching { if (activeGeneratedPlayer.isPlaying) activeGeneratedPlayer.stop() }
+            runCatching { activeGeneratedPlayer.reset() }
+            runCatching { activeGeneratedPlayer.release() }
+        }
         stopToneLoop()
         try { vibrator?.cancel() } catch (_: Exception) { }
         vibrator = null

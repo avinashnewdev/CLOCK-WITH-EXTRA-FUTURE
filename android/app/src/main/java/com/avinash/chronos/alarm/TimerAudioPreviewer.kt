@@ -6,8 +6,9 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import java.io.File
 
-/** Short, foreground-only preview for a user-selected timer audio document. */
+/** Foreground-only preview for user-selected audio and original generated FitClock tunes. */
 object TimerAudioPreviewer {
     private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
@@ -19,6 +20,36 @@ object TimerAudioPreviewer {
             onError()
             return
         }
+        playSource(
+            context = context,
+            volume = volume,
+            looping = false,
+            onError = onError
+        ) { next -> next.setDataSource(context, Uri.parse(uriValue)) }
+    }
+
+    /** The ten-second generated tune loops for a full twenty-second preview. */
+    fun playGenerated(context: Context, tuneId: String, volume: Int, onError: () -> Unit = {}) {
+        stop()
+        val file = runCatching { GeneratedAlarmTunes.fileFor(context, tuneId) }.getOrElse {
+            onError()
+            return
+        }
+        playSource(
+            context = context,
+            volume = volume,
+            looping = true,
+            onError = onError
+        ) { next -> next.setDataSource(file.absolutePath) }
+    }
+
+    private fun playSource(
+        context: Context,
+        volume: Int,
+        looping: Boolean,
+        onError: () -> Unit,
+        setDataSource: (MediaPlayer) -> Unit
+    ) {
         val next = MediaPlayer()
         player = next
         try {
@@ -28,7 +59,8 @@ object TimerAudioPreviewer {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
-            next.setDataSource(context, Uri.parse(uriValue))
+            setDataSource(next)
+            next.isLooping = looping
             val safeVolume = volume.coerceIn(10, 100) / 100f
             next.setOnPreparedListener { prepared ->
                 if (player !== prepared) {
@@ -39,7 +71,7 @@ object TimerAudioPreviewer {
                 prepared.start()
                 val timeout = Runnable { stop() }
                 stopTask = timeout
-                handler.postDelayed(timeout, 15_000L)
+                handler.postDelayed(timeout, PREVIEW_DURATION_MS)
             }
             next.setOnCompletionListener { completed ->
                 if (player === completed) stop()
@@ -67,4 +99,6 @@ object TimerAudioPreviewer {
             runCatching { old.release() }
         }
     }
+
+    private const val PREVIEW_DURATION_MS = 20_000L
 }

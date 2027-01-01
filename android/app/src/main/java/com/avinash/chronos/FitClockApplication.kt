@@ -3,6 +3,8 @@ package com.avinash.chronos
 import android.app.Application
 import android.util.Log
 import com.avinash.chronos.data.persistence.LegacyPreferencesMigration
+import com.avinash.chronos.alarm.GeneratedAlarmTunes
+import com.avinash.chronos.alarm.TapClickSound
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +28,7 @@ class FitClockApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        applicationScope.launch {
+        applicationScope.launch(Dispatchers.IO) {
             runCatching { legacyPreferencesMigration.migrateIfNeeded() }
                 .onSuccess { result ->
                     Log.i(
@@ -38,6 +40,15 @@ class FitClockApplication : Application() {
                     // Do not block app startup or touch the original preference file on failure.
                     Log.e(TAG, "Legacy preference mirror could not complete; it will retry next launch.", error)
                 }
+
+            runCatching {
+                GeneratedAlarmTunes.prepareAll(this@FitClockApplication)
+                TapClickSound.prepare(this@FitClockApplication)
+                Log.i(TAG, "Generated alarm tunes and tap feedback prepared.")
+            }.onFailure { error ->
+                // A missing cache file never prevents the app or legacy alarms from starting.
+                Log.w(TAG, "Generated audio preparation failed; it will retry on the next launch.", error)
+            }
         }
     }
 
