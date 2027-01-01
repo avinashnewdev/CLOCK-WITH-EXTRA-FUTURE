@@ -46,11 +46,25 @@ class ChronosNavigationSmokeTest {
         }
         nodes.onFirst().performClick()
         advanceUiFrame()
+        waitForPrimaryContent(description)
 
         when (description) {
             "Clock" -> waitForSegment("Clock")
             "Health" -> waitForSegment("Steps")
         }
+    }
+
+    private fun waitForPrimaryContent(tab: String) {
+        checkpoint("Waiting for primary content: $tab")
+        val content = composeRule.onAllNodesWithTag(
+            "chronos-primary-content-$tab",
+            useUnmergedTree = true
+        )
+        composeRule.waitUntil(timeoutMillis = 60_000L) {
+            advanceUiFrame()
+            content.fetchSemanticsNodes().isNotEmpty()
+        }
+        checkpoint("Primary screen content rendered: $tab")
     }
 
     private fun waitForSegment(label: String) {
