@@ -22,6 +22,8 @@ import android.os.Looper
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.VideoView
@@ -43,8 +45,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -146,8 +146,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -299,6 +297,30 @@ private fun showLocalizedToast(context: Context, message: String, duration: Int)
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val settingsViewModel: FitClockSettingsViewModel by viewModels()
+    private var tapDownX = 0f
+    private var tapDownY = 0f
+    private var trackingTap = false
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            tapDownX = event.x
+            tapDownY = event.y
+            trackingTap = true
+        }
+        val handled = super.dispatchTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                val dx = event.x - tapDownX
+                val dy = event.y - tapDownY
+                val slop = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+                val isTap = trackingTap && dx * dx + dy * dy <= slop * slop
+                trackingTap = false
+                if (isTap) TapClickSound.play()
+            }
+            MotionEvent.ACTION_CANCEL -> trackingTap = false
+        }
+        return handled
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -767,32 +789,9 @@ private fun ChronosApp(
     ChronosLanguageProvider(language = language) {
         MaterialTheme(colorScheme = colors) {
         Surface(Modifier.fillMaxSize(), color = colors.background) {
-            Box(
-                Modifier.fillMaxSize().pointerInput(context) {
-                    val clickSlop = viewConfiguration.touchSlop
-                    awaitEachGesture {
-                        // This is a passive app-wide sound observer. Observe in Final so
-                        // child controls (tabs, buttons, switches) process the tap first.
-                        val down = awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Final
-                        )
-                        var moved = false
-                        var pressed = true
-                        while (pressed) {
-                            val event = awaitPointerEvent(PointerEventPass.Final)
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null) {
-                                pressed = false
-                            } else {
-                                if ((change.position - down.position).getDistance() > clickSlop) moved = true
-                                pressed = change.pressed
-                            }
-                        }
-                        if (!moved) TapClickSound.play()
-                    }
-                }
-            ) {
+            // Tap sound is observed by MainActivity.dispatchTouchEvent after the
+            // Compose child has handled input; no pointer-input modifier sits above controls.
+            Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 if (!fullScreenClock) {
                     TopHeader(
