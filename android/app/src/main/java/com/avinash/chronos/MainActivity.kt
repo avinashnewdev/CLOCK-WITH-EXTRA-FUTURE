@@ -1787,8 +1787,14 @@ private fun BottomNavigation(selected: String, accent: Color, isDark: Boolean, o
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             items.forEach { (label, icon) ->
                 val active = selected == label
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { onSelect(label) }.padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .testTag("chronos-primary-tab-$label")
+                        .clickable { onSelect(label) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Icon(icon, contentDescription = label, tint = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .7f), modifier = Modifier.size(21.dp))
                     Text(label, fontSize = 9.sp, color = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = .72f), fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                 }
