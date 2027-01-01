@@ -61,7 +61,9 @@ class ChronosNavigationSmokeTest {
         // This test deliberately disables automatic clock advancement so the app's
         // one-second refresh cannot starve gestures. Drive frames while waiting for
         // state changes to reach the semantics tree after a segment click.
-        composeRule.waitUntil(timeoutMillis = 15_000L) {
+        // HealthTab is a large Compose destination on software-rendered CI emulators.
+        // Cold JIT/layout work can take longer than the normal 15 s UI assertion window.
+        composeRule.waitUntil(timeoutMillis = 45_000L) {
             advanceUiFrame()
             nodes.fetchSemanticsNodes().isNotEmpty()
         }
