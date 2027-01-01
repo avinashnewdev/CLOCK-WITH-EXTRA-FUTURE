@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -48,44 +47,59 @@ class ChronosNavigationSmokeTest {
         nodes.onFirst().performClick()
         advanceUiFrame()
 
-        if (description == "Clock" || description == "Health") {
-            waitForSegmentedTabs()
+        when (description) {
+            "Clock" -> waitForSegment("Clock")
+            "Health" -> waitForSegment("Steps")
         }
     }
 
-    private fun waitForSegmentedTabs() {
-        val containers = composeRule.onAllNodesWithTag(
-            "chronos-segmented-tabs",
-            useUnmergedTree = true
-        )
-        composeRule.waitUntil(timeoutMillis = 15_000L) {
-            containers.fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
-    private fun clickSegment(label: String) {
-        checkpoint("Opening nested destination: $label")
-        // Wait for the destination screen to finish composing before injecting input.
-        // On the software-rendered CI emulator, a tab click can take several frames.
-        waitForSegmentedTabs()
-        val containers = composeRule.onAllNodesWithTag(
-            "chronos-segmented-tabs",
-            useUnmergedTree = true
-        )
-        val targets = composeRule.onAllNodesWithTag(
+    private fun waitForSegment(label: String) {
+        val nodes = composeRule.onAllNodesWithTag(
             "chronos-segment-$label",
             useUnmergedTree = true
         )
         composeRule.waitUntil(timeoutMillis = 15_000L) {
-            targets.fetchSemanticsNodes().isNotEmpty()
+            nodes.fetchSemanticsNodes().isNotEmpty()
         }
-        val target = composeRule.onNodeWithTag("chronos-segment-$label", useUnmergedTree = true)
+    }
+
+    private fun swipeFromVisibleSegment() {
+        // The scrolling Row's own semantics node is not stable on every Compose frame.
+        // Start the swipe on a visible tagged child; the horizontalScroll parent receives
+        // the same drag gesture through normal pointer hit-testing.
+        val candidates = listOf(
+            "Clock", "Alarm", "Timer", "Stopwatch", "World",
+            "Steps", "Fitness", "Breathing", "Sleep", "Reminders"
+        )
+        val source = candidates.firstOrNull { label ->
+            runCatching {
+                composeRule.onNodeWithTag(
+                    "chronos-segment-$label",
+                    useUnmergedTree = true
+                ).assertIsDisplayed()
+                true
+            }.getOrDefault(false)
+        } ?: error("No visible segmented tab is available for horizontal swipe input.")
+        checkpoint("Swiping from visible segment: $source")
+        composeRule.onNodeWithTag(
+            "chronos-segment-$source",
+            useUnmergedTree = true
+        ).performTouchInput { swipeLeft() }
+        advanceUiFrame()
+    }
+
+    private fun clickSegment(label: String) {
+        checkpoint("Opening nested destination: $label")
+        waitForSegment(label)
+        val target = composeRule.onNodeWithTag(
+            "chronos-segment-$label",
+            useUnmergedTree = true
+        )
         var visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
-        for (attempt in 0 until 5) {
+        for (attempt in 0 until 12) {
             if (visible) break
             checkpoint("Swiping segmented tabs to reveal $label (attempt ${attempt + 1})")
-            containers.onFirst().performTouchInput { swipeLeft() }
-            advanceUiFrame()
+            swipeFromVisibleSegment()
             visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
         }
         check(visible) { "Nested destination '$label' did not become visible after horizontal scrolling." }
