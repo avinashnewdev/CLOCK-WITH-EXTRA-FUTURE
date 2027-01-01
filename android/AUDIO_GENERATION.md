@@ -23,7 +23,7 @@ Generated tune previews loop for 20 seconds. Existing Chime, Beep, Pulse, Rising
 
 ## Tap click
 
-The fixed tap sound is a 1.2-second PCM16 WAV containing two short resonant clicks separated by 280 ms and a low-level decaying tail. SoundPool is used for low-latency UI playback.
+The fixed tap sound is a 1.2-second PCM16 WAV containing two short resonant clicks separated by 280 ms and a low-level decaying tail. SoundPool is used for low-latency UI playback. MainActivity already routes ordinary screen taps through one global gesture handler; WidgetConfigActivity now invokes the same sound for design selection, radio selection, Add widget and Cancel. Avoid adding a second explicit sound call to MainActivity controls because that would double-play under the global handler.
 
 ## Source and tests
 
@@ -32,6 +32,6 @@ The fixed tap sound is a 1.2-second PCM16 WAV containing two short resonant clic
 - Alarm playback: `AlarmRingService.kt`
 - Preview playback: `TimerAudioPreviewer.kt`
 - Startup preparation: `FitClockApplication.kt`
-- Regression tests: `GeneratedAlarmTunesTest.kt`
+- Regression tests: `GeneratedAlarmTunesTest.kt` (including RMS-window checks for the first click, quiet gap and second click at 280 ms)
 
 Synthesis is deterministic for each tune ID; the same code and sample rate produce the same PCM samples.
