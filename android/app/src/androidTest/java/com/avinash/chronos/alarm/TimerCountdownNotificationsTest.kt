@@ -47,7 +47,7 @@ class TimerCountdownNotificationsTest {
             }
             assertNotNull("Timer countdown notification should be posted", posted)
             assertEquals("The running timer notification must expose Pause, Reset and +1 min.", 3, posted!!.notification.actions.size)
-            assertTrue("Running countdown must remain ongoing.", posted.notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+            assertTrue("Running countdown must remain ongoing.", (posted.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0)
             assertEquals(NotificationManager.IMPORTANCE_LOW,
                 notificationManager.getNotificationChannel(TimerCountdownNotifications.CHANNEL_ID)?.importance)
         } finally {
