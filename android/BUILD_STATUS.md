@@ -3,33 +3,31 @@
 **Snapshot:** 1 January 2027  
 **PR:** [#1](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/pull/1), open and Draft; not merged.  
 **Base:** `main` (unchanged).  
-**Latest observed PR CI:** [run #365](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53083893506), commit `877f19e556121e6ecc3aadb87bf9d8195aaef154`.
+**Latest observed PR CI:** [run #370](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53086760222), commit `c9c11f7ee76fc94543ec0e71b9d352314137b12e`.
 
-## Latest CI #365 — failed at Hilt processor compilation
+## Latest CI #370 — build green, emulator instrumentation compile failed
 
-| Gate | Run #365 result |
+| Gate | Run #370 result |
 |---|---|
 | JDK 17 / Gradle 9.6 setup | Passed |
 | Android SDK installation | Passed |
-| Phone Android Lint | Passed |
-| Wear OS unit tests | Passed |
-| Wear OS Android Lint | Passed |
-| Wear OS debug/release APK | Built |
-| Phone Kotlin debug/release compilation | Passed |
-| Phone Hilt Java compilation | **Failed** for debug and release |
-| Phone unit-test task | Not completed |
-| Phone debug/release APK and release AAB | Not completed |
-| Emulator navigation smoke test | Skipped because the earlier build step failed |
+| Optional signing preparation | Passed (no signing secrets configured) |
+| Phone unit tests / Android Lint / debug-release APK / release AAB | Passed |
+| Wear OS unit tests / Android Lint / debug-release APK | Passed |
+| Artifact uploads | Passed |
+| Emulator navigation smoke test | **Failed before tests executed** |
 
-**Root cause:** Kotlin compiler metadata is version 2.5.0, but the Dagger/Hilt 2.61 processor's metadata reader only accepts up to 2.4.0. This is not an Android SDK or source-Kotlin syntax failure.
+**Exact root cause:** `:app:compileDebugAndroidTestKotlin` failed in `LegacyPreferencesMigrationTest.kt` line 13 with `Unresolved reference: toMutablePreferences`. The configured DataStore version exposes the safe `edit { MutablePreferences -> ... }` API; the test imported an unavailable extension. This is an instrumentation-test source compile error, not an emulator boot/navigation failure.
 
-**Candidate fix in the implementation batch:** constrain `org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0` only in the app's `ksp` dependency constraints, matching the narrow Dagger maintainer workaround in [google/dagger#5415](https://github.com/google/dagger/issues/5415). It has not yet been CI-verified; the consolidated workflow run must confirm it.
+**Code correction in the current untriggered batch:** replace `updateData { current.toMutablePreferences()... }` with `edit { current[...] = ... }` and remove the invalid import. This preserves the idempotency assertion while using the same DataStore API already used by production code. The correction has not yet been verified by CI.
 
-Local build was not run in this environment because it has no Android SDK and no Gradle executable. The older [run #321](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/52927838853) succeeded on commit `9f64b1232a7317379e9e1f67d063f9df51c482b4`, before the current Hilt/Room/Glance/architecture batch. It is historical green evidence, not proof for the new code.
+The main Gradle matrix passed on run #370, including phone/Wear unit tests, lint and release artifact generation. The emulator step failed because AndroidTest Kotlin compilation stopped before the navigation smoke test could execute. See [run #370 logs](https://github.com/avinashnewdev/CLOCK-WITH-EXTRA-FUTURE/actions/runs/53086760222).
+
+Local build was not run in this environment because it has no Android SDK and no Gradle executable. Historical green runs on older commits are not proof for the current branch.
 
 ## Current implementation batch
 
-- Added ten deterministic original PCM16 WAV alarm tunes (44.1 kHz, 10 seconds each), 20-second preview playback, and the original generated 1.2-second tap-click.
+- Added ten deterministic original PCM16 WAV alarm tunes (44.1 kHz, 10 seconds each) and 20-second preview playback. The 1.2-second click sample and SoundPool loader exist, but app-wide click integration and real-device timing verification are still pending.
 - Added alarm recurrence, timer-notification action, GPS mock-fix and Wear minute-bucket regression tests.
 - Added a Room mirror table, Preferences DataStore provider, Hilt setup, repository and settings ViewModel. The migration test uses an isolated SharedPreferences name and never clears the real `chronos_native_v1` store.
 - Primary destinations now use Compose Navigation `NavHost`; the existing nested page state remains to preserve behavior.
@@ -38,7 +36,7 @@ Local build was not run in this environment because it has no Android SDK and no
 
 ## Still not release-accepted
 
-1. Run the full workflow after promoting the reviewed batch; confirm Hilt KSP compatibility, all phone tests/builds and the emulator navigation job.
+1. Run the full workflow after the current batch is complete; confirm the AndroidTest compile correction and actual emulator navigation job.
 2. Complete the full Room entity/repository cutover and screen-specific ViewModel migration. Current Room table is a safety mirror, not normalized domain storage.
 3. Compare all 17 visual areas against v24 HTML with paired screenshots; the current audit is source-level, not pixel-level sign-off.
 4. Run physical Android tests for alarms/audio, notifications, reboot/Doze, mock/real GPS, sensor behavior, offline map packs and OEM launcher widgets.
