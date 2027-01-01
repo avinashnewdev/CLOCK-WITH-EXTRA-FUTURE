@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
     env:
       FITCLOCK_RELEASE_KEYSTORE_BASE64: ${{ secrets.FITCLOCK_RELEASE_KEYSTORE_BASE64 }}
       FITCLOCK_RELEASE_STORE_PASSWORD: ${{ secrets.FITCLOCK_RELEASE_STORE_PASSWORD }}
@@ -143,7 +143,7 @@ jobs:
             set +e;
             adb shell wm size 390x844;
             adb shell wm density 160;
-            gradle -p android :app:connectedDebugAndroidTest --info --stacktrace;
+            timeout 20m gradle -p android :app:connectedDebugAndroidTest --info --stacktrace;
             test_status=$?;
             mkdir -p android/ci-diagnostics;
             adb logcat -d -v time > android/ci-diagnostics/emulator-logcat.txt 2>&1 || true;
