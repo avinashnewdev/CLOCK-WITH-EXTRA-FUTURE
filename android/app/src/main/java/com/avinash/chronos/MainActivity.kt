@@ -31,6 +31,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -291,6 +292,8 @@ private fun showLocalizedToast(context: Context, message: String, duration: Int)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val settingsViewModel: FitClockSettingsViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val widgetLaunch = intent?.hasExtra("widget_tab") == true || intent?.hasExtra("widget_page") == true
@@ -306,7 +309,14 @@ class MainActivity : ComponentActivity() {
     private fun renderForIntent(source: Intent?, showStartupSplash: Boolean) {
         val tab = source?.getStringExtra("widget_tab") ?: "Clock"
         val page = source?.getStringExtra("widget_page") ?: "Clock"
-        setContent { ChronosApp(initialTab = tab, initialPage = page, showStartupSplash = showStartupSplash) }
+        setContent {
+            ChronosApp(
+                initialTab = tab,
+                initialPage = page,
+                showStartupSplash = showStartupSplash,
+                settingsViewModel = settingsViewModel
+            )
+        }
     }
 
     override fun onResume() {
@@ -339,7 +349,8 @@ class MainActivity : ComponentActivity() {
 private fun ChronosApp(
     initialTab: String = "Clock",
     initialPage: String = "Clock",
-    showStartupSplash: Boolean = false
+    showStartupSplash: Boolean = false,
+    settingsViewModel: FitClockSettingsViewModel
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -736,6 +747,7 @@ private fun ChronosApp(
                         onThemeToggle = {
                             theme = if (isDark) "light" else "dark"
                             LocalStore.putString(context, "theme", theme)
+                            settingsViewModel.updateStringPreference("theme", theme)
                         }
                     )
                 }
@@ -1343,11 +1355,24 @@ private fun ChronosApp(
                             defaultTimerDuration = defaultTimerDuration,
                             onDefaultTimerDuration = { defaultTimerDuration = it; LocalStore.putInt(context, "defaultTimerDuration", it) },
                             language = language,
-                            onLanguage = { language = it; LocalStore.putString(context, "language", it); ChronosClockWidgetProvider.refreshAll(context) },
+                            onLanguage = {
+                                language = it
+                                LocalStore.putString(context, "language", it)
+                                settingsViewModel.updateStringPreference("language", it)
+                                ChronosClockWidgetProvider.refreshAll(context)
+                            },
                             theme = theme,
-                            onTheme = { theme = it; LocalStore.putString(context, "theme", it) },
+                            onTheme = {
+                                theme = it
+                                LocalStore.putString(context, "theme", it)
+                                settingsViewModel.updateStringPreference("theme", it)
+                            },
                             accentHex = accentHex,
-                            onAccent = { accentHex = it; LocalStore.putString(context, "accent", it) },
+                            onAccent = {
+                                accentHex = it
+                                LocalStore.putString(context, "accent", it)
+                                settingsViewModel.updateStringPreference("accent", it)
+                            },
                             weight = bodyWeight,
                             height = bodyHeight,
                             goal = dailyGoal,
