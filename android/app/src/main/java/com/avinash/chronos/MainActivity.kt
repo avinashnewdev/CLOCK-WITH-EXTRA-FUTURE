@@ -2083,7 +2083,7 @@ private fun ClockTab(
                     Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Night mode", fontSize = 14.sp)
-                        Switch(checked = nightMode, onCheckedChange = { onNightMode() })
+                        Switch(checked = nightMode, onCheckedChange = { TapClickSound.play(); onNightMode() })
                     }
                 }
                 val activeHabits = habits.filterNot { it.archived }
@@ -2181,7 +2181,7 @@ private fun ClockTab(
                                     fontSize = 10.sp, color = AppMuted
                                 )
                             }
-                            Switch(checked = item.enabled, onCheckedChange = { onToggleAlarm(item) })
+                            Switch(checked = item.enabled, onCheckedChange = { TapClickSound.play(); onToggleAlarm(item) })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = { onSkipAlarm(item) }) { Text(if (item.skipNext) "Cancel skip" else "Skip next", color = accent) }
@@ -2961,7 +2961,7 @@ private fun HealthTab(
                             Text("Phone step tracking", fontWeight = FontWeight.SemiBold)
                             Text("Uses the hardware step counter; no demo values are added.", fontSize = 11.sp, color = AppMuted)
                         }
-                        Switch(checked = tracking, onCheckedChange = onTracking)
+                        Switch(checked = tracking, onCheckedChange = { TapClickSound.play(); onTracking(it) })
                     }
                     if (tracking) Text("Tracking service is active. Android may show an ongoing notification.", fontSize = 11.sp, color = accent)
                     else Text("Carry your phone with you. If this device has no step-counter sensor, tracking remains unavailable.", fontSize = 11.sp, color = AppMuted)
@@ -3065,7 +3065,7 @@ private fun HealthTab(
                             Text("Inactivity reminder", fontWeight = FontWeight.SemiBold)
                             Text("Remind me when no movement is detected during my waking hours.", color = AppMuted, fontSize = 11.sp)
                         }
-                        Switch(checked = inactivityReminderEnabled, onCheckedChange = { onInactivityReminderChange(it, inactivityReminderMinutes) })
+                        Switch(checked = inactivityReminderEnabled, onCheckedChange = { TapClickSound.play(); onInactivityReminderChange(it, inactivityReminderMinutes) })
                     }
                     if (inactivityReminderEnabled) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3443,7 +3443,7 @@ private fun HealthTab(
                 CardSurface {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Night mode (screen dim)", fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                        Switch(checked = nightMode, onCheckedChange = onNightMode)
+                        Switch(checked = nightMode, onCheckedChange = { TapClickSound.play(); onNightMode() })
                     }
                 }
 
@@ -3523,6 +3523,7 @@ private fun HealthTab(
                                 Text(if (item.enabled) "Every day · ${item.time}" else "Paused · ${item.time}", color = AppMuted, fontSize = 11.sp)
                             }
                             Switch(checked = item.enabled, onCheckedChange = { enabled ->
+                                TapClickSound.play()
                                 onUpdateReminder(item.copy(enabled = enabled))
                             })
                             TextButton(onClick = {
@@ -3579,7 +3580,7 @@ private fun HealthTab(
                         }
                         Switch(
                             checked = hydrationSettings.enabled,
-                            onCheckedChange = { onHydrationSettings(it, hydrationSettings.intervalMinutes) }
+                            onCheckedChange = { TapClickSound.play(); onHydrationSettings(it, hydrationSettings.intervalMinutes) }
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3836,7 +3837,7 @@ private fun EventEditorDialog(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("All day")
-                    Switch(checked = allDay, onCheckedChange = { allDay = it })
+                    Switch(checked = allDay, onCheckedChange = { TapClickSound.play(); allDay = it })
                 }
                 if (!allDay) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3872,7 +3873,7 @@ private fun EventEditorDialog(
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Important event")
-                    Switch(checked = important, onCheckedChange = { important = it })
+                    Switch(checked = important, onCheckedChange = { TapClickSound.play(); important = it })
                 }
                 OutlinedTextField(description, { description = it }, label = { Text("Description") },
                     minLines = 2, modifier = Modifier.fillMaxWidth())
@@ -4451,7 +4452,7 @@ private fun WidgetsTab(
                 Slider(value = item.borderWidth.toFloat(), onValueChange = { value -> changeSelected { it.copy(borderWidth = value.roundToInt()) } }, valueRange = 0f..4f, steps = 3)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Shadow")
-                    Switch(checked = item.shadow, onCheckedChange = { value -> changeSelected { it.copy(shadow = value) } })
+                    Switch(checked = item.shadow, onCheckedChange = { value -> TapClickSound.play(); changeSelected { it.copy(shadow = value) } })
                 }
             }
 
@@ -4467,6 +4468,7 @@ private fun WidgetsTab(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(label, fontSize = 13.sp)
                         Switch(checked = checked, onCheckedChange = { value ->
+                            TapClickSound.play()
                             changeSelected { current ->
                                 when (label) {
                                     "Show date" -> current.copy(showDate = value)
@@ -4590,7 +4592,7 @@ private fun SettingsTab(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Default vibration", fontSize = 13.sp)
-                Switch(checked = defaultTimerVibration, onCheckedChange = onDefaultTimerVibration)
+                Switch(checked = defaultTimerVibration, onCheckedChange = { TapClickSound.play(); onDefaultTimerVibration(it) })
             }
             Text("Default volume · $defaultTimerVolume%", fontSize = 12.sp, color = AppMuted)
             Slider(value = defaultTimerVolume.toFloat(), onValueChange = { onDefaultTimerVolume(it.roundToInt()) }, valueRange = 10f..100f, steps = 17)
@@ -4610,7 +4612,7 @@ private fun SettingsTab(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Show seconds", fontSize = 13.sp)
-                Switch(checked = showSeconds, onCheckedChange = onShowSeconds)
+                Switch(checked = showSeconds, onCheckedChange = { TapClickSound.play(); onShowSeconds() })
             }
         }
         CardSurface {
@@ -4651,7 +4653,7 @@ private fun SettingsTab(
                     Text("Battery saver")
                     Text("Reduce app refresh work while enabled.", color = AppMuted, fontSize = 10.sp)
                 }
-                Switch(checked = batterySaver, onCheckedChange = onBatterySaver)
+                Switch(checked = batterySaver, onCheckedChange = { TapClickSound.play(); onBatterySaver(it) })
             }
             Divider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f))
             listOf(
@@ -4663,6 +4665,7 @@ private fun SettingsTab(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(label, fontSize = 13.sp)
                     Switch(checked = checked, onCheckedChange = { value ->
+                        TapClickSound.play()
                         when (label) {
                             "Motion / steps" -> onPrivacyMotion(value)
                             "GPS route" -> onPrivacyGps(value)
@@ -4784,7 +4787,7 @@ private fun AlarmEditorDialog(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Vibration")
-                    Switch(checked = vibration, onCheckedChange = { vibration = it })
+                    Switch(checked = vibration, onCheckedChange = { TapClickSound.play(); vibration = it })
                 }
                 Text("Vibration pattern", color = AppMuted, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
