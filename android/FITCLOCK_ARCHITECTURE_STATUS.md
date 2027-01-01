@@ -1,7 +1,7 @@
 # FitClock architecture migration status
 
 Snapshot: 1 January 2027  
-Working candidate: `fitclock-batch-work-20270101` (review batch; promoted to PR #1 only after source audit).  
+PR source branch: `native-android/chronos-v1` (review batch promoted as a single ref update).  
 PR #1: Draft, open, not merged.
 
 ## Implemented foundation
