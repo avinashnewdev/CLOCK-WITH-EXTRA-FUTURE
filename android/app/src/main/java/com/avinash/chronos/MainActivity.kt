@@ -105,6 +105,7 @@ import com.avinash.chronos.localization.ChronosLanguageProvider
 import com.avinash.chronos.localization.ChronosManropeFontFamily
 import com.avinash.chronos.localization.ChronosText as Text
 import com.avinash.chronos.localization.localizeChronosText
+import dagger.hilt.android.AndroidEntryPoint
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -262,6 +263,7 @@ private fun showLocalizedToast(context: Context, message: String, duration: Int)
     Toast.makeText(context, localizeChronosText(context, message), duration).show()
 }
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
