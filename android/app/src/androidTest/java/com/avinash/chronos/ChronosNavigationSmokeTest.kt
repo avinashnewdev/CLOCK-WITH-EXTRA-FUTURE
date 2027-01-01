@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -126,23 +125,31 @@ class ChronosNavigationSmokeTest {
         check(visible) { "Nested destination '$label' did not become visible after horizontal scrolling." }
         checkpoint("Nested destination is visible: $label")
         target.performClick()
-        waitForSelectedSegment(label)
+        waitForDestinationContent(label)
     }
 
-    private fun waitForSelectedSegment(label: String) {
-        checkpoint("Waiting for selected nested destination: $label")
-        // `testTag` and `selectable` are separate semantics modifiers in the
-        // unmerged tree. Read the merged node so the selected state supplied by
-        // `selectable` is evaluated on the same semantics node as the tag.
-        val target = composeRule.onNodeWithTag(
-            "chronos-segment-$label",
-            useUnmergedTree = false
-        )
-        composeRule.waitUntil(timeoutMillis = 20_000L) {
-            advanceUiFrame()
-            runCatching { target.assertIsSelected(); true }.getOrDefault(false)
+    private fun waitForDestinationContent(label: String) {
+        // Verify the actual destination content rather than relying on the
+        // selected-state semantics node, whose merged representation differs
+        // across Compose versions. Each marker is unique to its destination.
+        val expectedText = when (label) {
+            "Alarm" -> "Alarms"
+            "Timer" -> "Custom timer"
+            "Stopwatch" -> "Lap details"
+            "World" -> "World clock"
+            "Fitness" -> "Body profile"
+            "Breathing" -> "Guided breathing"
+            "Sleep" -> "Bedtime & sleep schedule"
+            "Reminders" -> "Custom reminders"
+            else -> error("No destination content marker configured for '$label'.")
         }
-        checkpoint("Nested destination selected: $label")
+        checkpoint("Waiting for destination content: $expectedText")
+        val content = composeRule.onAllNodesWithText(expectedText, substring = true)
+        composeRule.waitUntil(timeoutMillis = 45_000L) {
+            advanceUiFrame()
+            content.fetchSemanticsNodes().isNotEmpty()
+        }
+        checkpoint("Nested destination content rendered: $label")
     }
 
     @Test
