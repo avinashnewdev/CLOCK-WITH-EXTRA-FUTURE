@@ -131,9 +131,12 @@ class ChronosNavigationSmokeTest {
 
     private fun waitForSelectedSegment(label: String) {
         checkpoint("Waiting for selected nested destination: $label")
+        // `testTag` and `selectable` are separate semantics modifiers in the
+        // unmerged tree. Read the merged node so the selected state supplied by
+        // `selectable` is evaluated on the same semantics node as the tag.
         val target = composeRule.onNodeWithTag(
             "chronos-segment-$label",
-            useUnmergedTree = true
+            useUnmergedTree = false
         )
         composeRule.waitUntil(timeoutMillis = 20_000L) {
             advanceUiFrame()
