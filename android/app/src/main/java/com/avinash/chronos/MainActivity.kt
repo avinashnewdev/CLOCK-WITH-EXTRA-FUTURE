@@ -5028,7 +5028,7 @@ private fun CardSurface(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SegmentedTabs(items: List<String>, selected: String, accent: Color, onSelect: (String) -> Unit) {
+private fun SegmentedTabs(items: List<String>, selectedTab: String, accent: Color, onSelect: (String) -> Unit) {
     Row(Modifier.fillMaxWidth()
         .testTag("chronos-segmented-tabs")
         .horizontalScroll(rememberScrollState())
@@ -5036,7 +5036,7 @@ private fun SegmentedTabs(items: List<String>, selected: String, accent: Color, 
         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = .06f), RoundedCornerShape(24.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         items.forEach { item ->
-            val active = item == selected
+            val active = item == selectedTab
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
                 .testTag("chronos-segment-$item")
                 .semantics { selected = active }
