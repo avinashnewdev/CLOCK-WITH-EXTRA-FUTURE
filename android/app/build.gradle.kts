@@ -72,6 +72,11 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        // Hilt 2.61's processor reads Kotlin 2.5 metadata; keep its parser aligned with KGP.
+        ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
+    }
+
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     androidTestImplementation(composeBom)
