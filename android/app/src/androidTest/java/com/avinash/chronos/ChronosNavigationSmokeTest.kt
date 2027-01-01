@@ -58,7 +58,11 @@ class ChronosNavigationSmokeTest {
             "chronos-segment-$label",
             useUnmergedTree = true
         )
+        // This test deliberately disables automatic clock advancement so the app's
+        // one-second refresh cannot starve gestures. Drive frames while waiting for
+        // state changes to reach the semantics tree after a segment click.
         composeRule.waitUntil(timeoutMillis = 15_000L) {
+            advanceUiFrame()
             nodes.fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -105,7 +109,8 @@ class ChronosNavigationSmokeTest {
         check(visible) { "Nested destination '$label' did not become visible after horizontal scrolling." }
         checkpoint("Nested destination is visible: $label")
         target.performClick()
-        advanceUiFrame()
+        repeat(3) { advanceUiFrame() }
+        waitForSegment(label)
     }
 
     @Test
