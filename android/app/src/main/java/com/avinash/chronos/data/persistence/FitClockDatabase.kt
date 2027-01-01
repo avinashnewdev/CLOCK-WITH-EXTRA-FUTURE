@@ -6,7 +6,7 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [LegacyPreferenceMirrorEntity::class],
     version = 1,
-    exportSchema = true
+    exportSchema = false
 )
 abstract class FitClockDatabase : RoomDatabase() {
     abstract fun legacyPreferenceMirrorDao(): LegacyPreferenceMirrorDao

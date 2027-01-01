@@ -14,6 +14,7 @@ import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
@@ -43,7 +44,7 @@ class FitClockGlanceWidget : GlanceAppWidget() {
             AndroidColor.parseColor(preferences.getString("accent", "#F2601F") ?: "#F2601F")
         }.getOrDefault(AndroidColor.parseColor("#F2601F"))
         val format24 = preferences.getString("clockFormat", "12") == "24"
-        val showSeconds = preferences.getBoolean("clockSeconds", true)
+        val showSeconds = preferences.getBoolean("clockSeconds", false)
         val timePattern = when {
             format24 && showSeconds -> "HH:mm:ss"
             format24 -> "HH:mm"
@@ -56,7 +57,7 @@ class FitClockGlanceWidget : GlanceAppWidget() {
             setCharSequence(R.id.fitclock_glance_live_clock, "setFormat12Hour", timePattern)
             setCharSequence(R.id.fitclock_glance_live_clock, "setFormat24Hour", timePattern)
             setTextColor(R.id.fitclock_glance_live_clock, textColor)
-            setTextSize(R.id.fitclock_glance_live_clock, android.util.TypedValue.COMPLEX_UNIT_SP, if (showSeconds) 27f else 33f)
+            setTextViewTextSize(R.id.fitclock_glance_live_clock, android.util.TypedValue.COMPLEX_UNIT_SP, if (showSeconds) 27f else 33f)
         }
 
         provideContent {
