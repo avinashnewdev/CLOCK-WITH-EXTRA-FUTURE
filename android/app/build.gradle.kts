@@ -1,3 +1,14 @@
+val fitClockReleaseStoreFile = providers.environmentVariable("FITCLOCK_RELEASE_STORE_FILE").orNull
+val fitClockReleaseStorePassword = providers.environmentVariable("FITCLOCK_RELEASE_STORE_PASSWORD").orNull
+val fitClockReleaseKeyAlias = providers.environmentVariable("FITCLOCK_RELEASE_KEY_ALIAS").orNull
+val fitClockReleaseKeyPassword = providers.environmentVariable("FITCLOCK_RELEASE_KEY_PASSWORD").orNull
+val fitClockReleaseSigningAvailable = listOf(
+    fitClockReleaseStoreFile,
+    fitClockReleaseStorePassword,
+    fitClockReleaseKeyAlias,
+    fitClockReleaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -7,6 +18,17 @@ plugins {
 
 android {
     namespace = "com.avinash.chronos"
+
+    signingConfigs {
+        create("fitClockRelease") {
+            if (fitClockReleaseSigningAvailable) {
+                storeFile = file(fitClockReleaseStoreFile!!)
+                storePassword = fitClockReleaseStorePassword!!
+                keyAlias = fitClockReleaseKeyAlias!!
+                keyPassword = fitClockReleaseKeyPassword!!
+            }
+        }
+    }
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -25,6 +47,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            if (fitClockReleaseSigningAvailable) {
+                signingConfig = signingConfigs.getByName("fitClockRelease")
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug { applicationIdSuffix = ".debug" }

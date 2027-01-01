@@ -26,6 +26,11 @@ import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.localization.localizeChronosText
 import com.avinash.chronos.steps.StepTrackingService
 import com.avinash.chronos.weather.WeatherRepository
+import com.avinash.chronos.ui.glance.FitClockGlanceWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -55,6 +60,7 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private val glanceRefreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         const val PREFERENCES = "fitclock_home_widgets"
         fun designKey(appWidgetId: Int) = "design_$appWidgetId"
 
@@ -63,6 +69,9 @@ class ChronosClockWidgetProvider : AppWidgetProvider() {
             val provider = ComponentName(context, ChronosClockWidgetProvider::class.java)
             val ids = manager.getAppWidgetIds(provider)
             if (ids.isNotEmpty()) ChronosClockWidgetProvider().onUpdate(context, manager, ids)
+            glanceRefreshScope.launch {
+                runCatching { FitClockGlanceWidget().updateAll(context.applicationContext) }
+            }
         }
 
         fun createRemoteViews(context: Context, appWidgetId: Int): RemoteViews {
