@@ -154,6 +154,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
@@ -366,7 +367,7 @@ private fun ChronosApp(
         navController.navigate("tab/$tab") {
             launchSingleTop = true
             restoreState = true
-            popUpTo(navController.graph.startDestinationId) { saveState = true }
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
         }
     }
     var clockPage by remember { mutableStateOf(if (safeInitialTab == "Clock") initialPage else "Clock") }
