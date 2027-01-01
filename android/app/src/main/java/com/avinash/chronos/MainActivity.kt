@@ -197,6 +197,8 @@ import com.avinash.chronos.data.WorkoutSession
 import com.avinash.chronos.data.WidgetDesignItem
 import com.avinash.chronos.data.persistence.FitClockSettingsViewModel
 import com.avinash.chronos.data.WalkRoutePoint
+import com.avinash.chronos.data.WalkSessionSnapshot
+import com.avinash.chronos.data.WalkHistoryItem
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expression.dsl.const
@@ -2813,8 +2815,8 @@ private fun HealthTab(
     val locale = LocalConfiguration.current.locales[0]
     var stepReportDays by remember { mutableIntStateOf(7) }
     var showClearStepHistory by remember { mutableStateOf(false) }
-    var walkSnapshot by remember { mutableStateOf(LocalStore.walkSnapshot(context)) }
-    var walkHistory by remember { mutableStateOf(LocalStore.walkHistory(context)) }
+    var walkSnapshot by remember { mutableStateOf(WalkSessionSnapshot()) }
+    var walkHistory by remember { mutableStateOf(emptyList<WalkHistoryItem>()) }
     val walkPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -2829,11 +2831,16 @@ private fun HealthTab(
             )
         }
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            walkSnapshot = LocalStore.walkSnapshot(context)
-            walkHistory = LocalStore.walkHistory(context)
-            delay(1000L)
+    LaunchedEffect(page) {
+        if (page == "Steps") {
+            while (true) {
+                val latestWalkData = withContext(Dispatchers.IO) {
+                    LocalStore.walkSnapshot(context) to LocalStore.walkHistory(context)
+                }
+                walkSnapshot = latestWalkData.first
+                walkHistory = latestWalkData.second
+                delay(1000L)
+            }
         }
     }
     val pages = listOf("Steps", "Fitness", "Breathing", "Sleep", "Reminders")
