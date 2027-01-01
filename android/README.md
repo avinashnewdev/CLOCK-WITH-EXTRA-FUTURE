@@ -26,7 +26,7 @@ Open the `android/` directory in Android Studio, or run:
 gradle -p android :app:testDebugUnitTest :app:lintRelease :app:assembleDebug :app:assembleRelease :app:bundleRelease :wear:testDebugUnitTest :wear:lintRelease :wear:assembleDebug :wear:assembleRelease
 ```
 
-GitHub Actions runs the same test, lint and build checks and uploads debug APKs plus unsigned release APK/AAB artifacts. A green workflow proves the checks included in that run; it does not prove physical-device acceptance.
+GitHub Actions runs the same test, lint and build checks. It uploads debug APKs and release APK/AAB artifacts; release artifacts are signed only when the owner supplies the same private keystore and passwords through the documented CI secrets, otherwise they remain unsigned. A green workflow proves only the checks included in that run; it does not prove physical-device acceptance.
 
 ## Implemented native areas
 
@@ -51,3 +51,12 @@ Never commit a private keystore, passwords or signing secrets. The CI release ou
 - [FEATURE_STATUS.md](FEATURE_STATUS.md) — implementation and remaining feature/device checks.
 - [BUILD_STATUS.md](BUILD_STATUS.md) — branch, PR and CI acceptance snapshot.
 - [CI_TOOLCHAIN.md](CI_TOOLCHAIN.md) — exact versions used by the project and workflow.
+
+
+## FitClock stability batch (1 January 2027)
+
+- Primary navigation now uses Compose Navigation `NavHost`; existing nested screen state remains to preserve the current 14 screens and behavior.
+- Hilt/Room/Preferences DataStore and a non-destructive legacy preference mirror are present. This is a staged migration, not a completed domain-data migration.
+- Ten original generated alarm tunes and a 1.2-second original tap-click are synthesized locally; see [AUDIO_GENERATION.md](AUDIO_GENERATION.md).
+- Jetpack Glance provides a live-clock widget while the existing RemoteViews custom designer remains enabled for saved per-instance layouts.
+- See [FITCLOCK_ARCHITECTURE_STATUS.md](FITCLOCK_ARCHITECTURE_STATUS.md), [FITCLOCK_UI_PARITY_AUDIT.md](FITCLOCK_UI_PARITY_AUDIT.md), [MANUAL_DEVICE_TEST_CHECKLIST.md](MANUAL_DEVICE_TEST_CHECKLIST.md), [DECISIONS_LOG.md](DECISIONS_LOG.md) and [BUILD_STATUS.md](BUILD_STATUS.md) for precise implementation status and acceptance gaps.
