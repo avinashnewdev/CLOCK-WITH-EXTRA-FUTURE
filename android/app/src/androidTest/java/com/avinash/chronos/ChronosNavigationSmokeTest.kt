@@ -2,6 +2,7 @@ package com.avinash.chronos
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
@@ -37,26 +38,53 @@ class ChronosNavigationSmokeTest {
 
     private fun clickTab(description: String) {
         checkpoint("Opening primary tab: $description")
-        val nodes = composeRule.onAllNodesWithContentDescription(description)
-        composeRule.waitUntil(timeoutMillis = 10_000L) {
+        val nodes = composeRule.onAllNodesWithTag(
+            "chronos-primary-tab-$description",
+            useUnmergedTree = true
+        )
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
             nodes.fetchSemanticsNodes().isNotEmpty()
         }
-        if (description == "Settings") nodes.onLast().performClick()
-        else nodes.onFirst().performClick()
+        nodes.onFirst().performClick()
         advanceUiFrame()
+
+        if (description == "Clock" || description == "Health") {
+            waitForSegmentedTabs()
+        }
+    }
+
+    private fun waitForSegmentedTabs() {
+        val containers = composeRule.onAllNodesWithTag(
+            "chronos-segmented-tabs",
+            useUnmergedTree = true
+        )
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            containers.fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun clickSegment(label: String) {
         checkpoint("Opening nested destination: $label")
-        // Use real horizontal swipe input so the test follows the same path as a user
-        // and does not depend on off-screen semantics nodes being materialized.
-        val container = composeRule.onNodeWithTag("chronos-segmented-tabs", useUnmergedTree = true)
+        // Wait for the destination screen to finish composing before injecting input.
+        // On the software-rendered CI emulator, a tab click can take several frames.
+        waitForSegmentedTabs()
+        val containers = composeRule.onAllNodesWithTag(
+            "chronos-segmented-tabs",
+            useUnmergedTree = true
+        )
+        val targets = composeRule.onAllNodesWithTag(
+            "chronos-segment-$label",
+            useUnmergedTree = true
+        )
+        composeRule.waitUntil(timeoutMillis = 15_000L) {
+            targets.fetchSemanticsNodes().isNotEmpty()
+        }
         val target = composeRule.onNodeWithTag("chronos-segment-$label", useUnmergedTree = true)
         var visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
         for (attempt in 0 until 5) {
             if (visible) break
             checkpoint("Swiping segmented tabs to reveal $label (attempt ${attempt + 1})")
-            container.performTouchInput { swipeLeft() }
+            containers.onFirst().performTouchInput { swipeLeft() }
             advanceUiFrame()
             visible = runCatching { target.assertIsDisplayed(); true }.getOrDefault(false)
         }
