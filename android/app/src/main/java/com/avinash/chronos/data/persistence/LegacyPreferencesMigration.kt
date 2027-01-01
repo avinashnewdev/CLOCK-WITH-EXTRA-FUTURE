@@ -37,13 +37,25 @@ class LegacyPreferencesMigration @Inject constructor(
     private val database: FitClockDatabase,
     private val dataStore: DataStore<Preferences>
 ) {
+    private var sourcePreferencesName: String = LEGACY_PREFS_NAME
+
+    /** Constructor for isolated migration tests; production injection always uses the legacy app store. */
+    internal constructor(
+        context: Context,
+        database: FitClockDatabase,
+        dataStore: DataStore<Preferences>,
+        sourcePreferencesName: String
+    ) : this(context, database, dataStore) {
+        this.sourcePreferencesName = sourcePreferencesName
+    }
+
     suspend fun migrateIfNeeded(): LegacyMigrationResult {
         val current = dataStore.data.first()
         if (current[MIGRATION_COMPLETE] == true && current[MIGRATION_VERSION] == CURRENT_VERSION) {
             return LegacyMigrationResult(copiedEntries = 0, alreadyComplete = true)
         }
 
-        val source = context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE)
+        val source = context.getSharedPreferences(sourcePreferencesName, Context.MODE_PRIVATE)
         val timestamp = System.currentTimeMillis()
         val snapshot = source.all.entries.map { (key, value) ->
             serializeEntry(key, value, timestamp)
