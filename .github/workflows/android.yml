@@ -118,15 +118,16 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            set +e
-            adb shell wm size 390x844
-            adb shell wm density 160
-            gradle -p android :app:connectedDebugAndroidTest --info --stacktrace
-            test_status=$?
-            mkdir -p android/ci-diagnostics
-            adb logcat -d -v time > android/ci-diagnostics/emulator-logcat.txt 2>&1 || true
-            printf 'connectedDebugAndroidTest exit code: %s\n' "$test_status" > android/ci-diagnostics/test-exit-code.txt
+          # Keep the whole command sequence in one shell so test_status survives.
+          script: >-
+            set +e;
+            adb shell wm size 390x844;
+            adb shell wm density 160;
+            gradle -p android :app:connectedDebugAndroidTest --info --stacktrace;
+            test_status=$?;
+            mkdir -p android/ci-diagnostics;
+            adb logcat -d -v time > android/ci-diagnostics/emulator-logcat.txt 2>&1 || true;
+            printf 'connectedDebugAndroidTest exit code: %s\n' "$test_status" > android/ci-diagnostics/test-exit-code.txt;
             exit "$test_status"
       - name: Upload emulator smoke-test diagnostics
         if: always()
