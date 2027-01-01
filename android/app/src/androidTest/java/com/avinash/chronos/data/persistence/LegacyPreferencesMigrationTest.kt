@@ -94,7 +94,10 @@ class LegacyPreferencesMigrationTest {
 
         val alarmsMirror = database.legacyPreferenceMirrorDao().findByKey("alarms")
         assertEquals("string", alarmsMirror?.valueType)
-        assertEquals("""[{"id":7,"hour":7,"minute":30}]""", alarmsMirror?.serializedValue)
+        assertEquals(
+            org.json.JSONObject.quote("""[{"id":7,"hour":7,"minute":30}]"""),
+            alarmsMirror?.serializedValue
+        )
 
         val migrated = dataStore.data.first()
         assertEquals("dark", migrated[stringPreferencesKey("theme")])
