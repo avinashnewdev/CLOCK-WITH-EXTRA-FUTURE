@@ -1,0 +1,125 @@
+name: Android build
+
+on:
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep one authoritative run per PR/ref; cancel stale emulator jobs after each push.
+concurrency:
+  group: chronos-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FITCLOCK_RELEASE_KEYSTORE_BASE64: ${{ secrets.FITCLOCK_RELEASE_KEYSTORE_BASE64 }}
+      FITCLOCK_RELEASE_STORE_PASSWORD: ${{ secrets.FITCLOCK_RELEASE_STORE_PASSWORD }}
+      FITCLOCK_RELEASE_KEY_ALIAS: ${{ secrets.FITCLOCK_RELEASE_KEY_ALIAS }}
+      FITCLOCK_RELEASE_KEY_PASSWORD: ${{ secrets.FITCLOCK_RELEASE_KEY_PASSWORD }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platform-tools" "platforms;android-37.2" "build-tools;36.0.0"
+      - name: Prepare optional release signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${FITCLOCK_RELEASE_KEYSTORE_BASE64:-}" ]]; then
+            key_path="$RUNNER_TEMP/fitclock-release-key.jks"
+            printf '%s' "$FITCLOCK_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+            chmod 600 "$key_path"
+            echo "FITCLOCK_RELEASE_STORE_FILE=$key_path" >> "$GITHUB_ENV"
+            echo "Optional FitClock release signing key configured."
+          else
+            echo "No release keystore secret configured; release artifacts will remain unsigned."
+          fi
+      - name: Run unit tests, Android Lint and build debug/release artifacts
+        run: >-
+          gradle -p android
+          :app:testDebugUnitTest
+          :app:lintRelease
+          :app:assembleDebug
+          :app:assembleRelease
+          :app:bundleRelease
+          :wear:testDebugUnitTest
+          :wear:lintRelease
+          :wear:assembleDebug
+          :wear:assembleRelease
+          --continue
+          --stacktrace
+      - name: Upload the single FitClock Android app APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: fitclock-android-app
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Run native navigation smoke test on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 32
+          # AOSP/x86 avoids the Google Play setup services that repeatedly timed out
+          # and killed system_server under software TCG on the hosted Linux runner.
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          # The native Health destination has a large first composition; give the
+          # software-rendered x86_64 emulator enough CPU and memory for deterministic UI checks.
+          cores: 4
+          ram-size: 4096M
+          heap-size: 1024M
+          emulator-boot-timeout: 600
+          emulator-options: -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          # Keep the whole command sequence in one shell so test_status survives.
+          script: >-
+            set +e;
+            adb shell wm size 390x844;
+            adb shell wm density 160;
+            timeout 20m gradle -p android :app:connectedDebugAndroidTest --info --stacktrace;
+            test_status=$?;
+            mkdir -p android/ci-diagnostics;
+            adb logcat -d -v time > android/ci-diagnostics/emulator-logcat.txt 2>&1 || true;
+            printf 'connectedDebugAndroidTest exit code: %s\n' "$test_status" > android/ci-diagnostics/test-exit-code.txt;
+            exit "$test_status"
+      - name: Upload emulator diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fitclock-failure-diagnostics
+          path: |
+            android/app/build/reports/androidTests/connected/debug/**
+            android/app/build/outputs/androidTest-results/connected/debug/**
+            android/ci-diagnostics/**
+          if-no-files-found: ignore
+          retention-days: 14

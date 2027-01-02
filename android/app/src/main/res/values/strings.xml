@@ -1,0 +1,5 @@
+<resources>
+    <string name="chronos_widget_description">FITCLOCK digital clock widget</string>
+    <string name="chronos_widget_brand" translatable="false">FITCLOCK</string>
+    <string name="fitclock_glance_widget_description">FITCLOCK live clock and alarm summary</string>
+</resources>
